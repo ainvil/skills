@@ -31,7 +31,7 @@
 //   setup_file(rel) the front end's partial rel, as "setup/pi/audit/run.njk",
 //                  or setup/default's when the front end has none of its own
 //   titles         whether the session can set its title: in the desktop
-//                  app, or with the user's stage_command
+//                  app, under pi, or with the user's stage_command
 //   models         the model of each tier in ../models.yml, as
 //                  models.standard. Under Claude Code it is Claude Code's
 //                  alias (sonnet). Under pi it is the model that the
@@ -196,7 +196,7 @@ async function loadSetup() {
   context.frontend = named && named !== "auto" ? named : detectFrontend();
   context.setup_dir = fs.existsSync(path.join(layersDir, "setup", context.frontend)) ? `setup/${context.frontend}` : "setup/default";
   context.setup_file = (rel) => fs.existsSync(path.join(layersDir, context.setup_dir, rel)) ? `${context.setup_dir}/${rel}` : `setup/default/${rel}`;
-  context.titles = context.frontend === "desktop" || Boolean(context.user.stage_command);
+  context.titles = ["desktop", "pi"].includes(context.frontend) || Boolean(context.user.stage_command);
   context.models = await loadModels();
 }
 

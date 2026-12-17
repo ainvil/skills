@@ -61,6 +61,10 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     try { out = execFileSync(script, [sk], { cwd, env, encoding: "utf8" }); }
     catch (e) { out = `RENDER FAILED: ${e.message}`; }
     const problems = [];
+    if (pi && name === "fix" && (!/^## Session title$/m.test(out)
+      || !out.includes("`set_session_title` with `title` set to `Fix <repo>#<issue>: [1/8] exploring`"))) {
+      problems.push("missing pi title tool or initial stage");
+    }
     if (/RENDER FAILED|could not run|unrendered|renderer failed|template failed/.test(out)) problems.push("renderer did not run");
     if (/were not applied/.test(out)) problems.push(out.split("\n")[0].slice(0, 200));
     if (/^> \*\*ERROR/m.test(out)) problems.push("above the size limit");

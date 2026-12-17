@@ -121,6 +121,24 @@ function ownSkill(file) {
 }
 
 export default function wf(pi) {
+  pi.registerTool({
+    name: "set_session_title",
+    label: "Set session title",
+    description: "Set the current pi session's display title.",
+    parameters: {
+      type: "object",
+      properties: { title: { type: "string", minLength: 1 } },
+      required: ["title"],
+      additionalProperties: false,
+    },
+    async execute(_toolCallId, { title }) {
+      const name = title.trim();
+      if (!name) throw new Error("The session title must not be blank.");
+      pi.setSessionName(name);
+      return { content: [{ type: "text", text: "Session title set." }], details: undefined };
+    },
+  });
+
   const hooks = loadHooks();
   const state = { context: "", models: {}, notes: new Map() };
 

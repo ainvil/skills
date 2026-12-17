@@ -13,7 +13,7 @@ frontend:
 stage_command:
   type: path
   default: ""
-  description: A command that sets the session's title on this machine, run with the stage as its one argument, as ~/bin/session-stage. Empty means none; the desktop app's own tool is used there regardless.
+  description: A command such as ~/bin/session-stage that sets the session title. The workflow passes the stage as the command's only argument. Leave stage_command empty if you have no title command. The desktop app and pi use their own tools instead.
 
 models:
   type: map

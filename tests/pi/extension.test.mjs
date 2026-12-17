@@ -21,7 +21,13 @@ delete process.env.CLAUDE_CODE_ENTRYPOINT;
 
 function fakePi({ models = [], provider = "openai" } = {}) {
   const handlers = {};
-  const pi = { on: (event, h) => { (handlers[event] ||= []).push(h); } };
+  const tools = {};
+  const names = [];
+  const pi = {
+    on: (event, h) => { (handlers[event] ||= []).push(h); },
+    registerTool: (tool) => { tools[tool.name] = tool; },
+    setSessionName: (name) => { names.push(name); },
+  };
   wf(pi);
   let n = 0;
   const ctx = {
@@ -38,8 +44,17 @@ function fakePi({ models = [], provider = "openai" } = {}) {
     for (const h of handlers[event] || []) result = (await h(payload, ctx)) ?? result;
     return result;
   };
-  return { handlers, ctx, emit };
+  return { handlers, ctx, emit, tools, names };
 }
+
+test("the title tool sets the pi session name as the stage changes", async () => {
+  const { tools, names } = fakePi();
+  const { execute } = tools.set_session_title;
+  await execute("title-1", { title: "Fix pkg#42: [1/8] exploring" });
+  await execute("title-2", { title: "Fix pkg#42: [2/8] building" });
+  await assert.rejects(execute("title-3", { title: " " }), /must not be blank/);
+  assert.deepEqual(names, ["Fix pkg#42: [1/8] exploring", "Fix pkg#42: [2/8] building"]);
+});
 
 test("the extension handles the events that hooks.json needs", () => {
   const { handlers } = fakePi();

@@ -80,7 +80,7 @@ What differs by language, release target or front end lives in `plugins/wf/layer
 | `release/<target>/` | `release.target` in the profile | the target's body of each `release` phase, its checklist and references |
 | `setup/<frontend>/` | the front end, detected from `$CLAUDE_CODE_ENTRYPOINT`, or pi | how the session sets its title and links a file, and for pi the tools that stand in for Claude Code's; `setup/default/` serves a front end without its own |
 
-Facts about the machine rather than the project go in a user config, `~/.config/claude-skills/user.yml`, which [`user.schema.yml`](plugins/wf/user.schema.yml) describes: the front end, if detection gets it wrong; `stage_command`, a command that sets the session's title outside the desktop app; and `models`, a model of the user's choice for a tier.
+Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.schema.yml`](plugins/wf/user.schema.yml) for the available settings. Set `frontend` if automatic detection gets it wrong, and `models` to choose a model for a tier. Use `stage_command` to set the session title when you use neither the desktop app nor pi.
 
 ## Rules
 
