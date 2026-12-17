@@ -29,9 +29,10 @@ esac
 With no PR number given and no open PR for the current branch, ask the user for the number.
 If you lack merge rights on the repo (`viewerPermission` `READ` or `TRIAGE`), a maintainer lands the PR: say so and stop.
 
-**A PR is marked ready only after its review, and once the user has settled its departures.**
+**A PR is marked ready only after its review, and once its departures are settled.**
 If this session has not run `/review` on the PR since its last push, as `/fix` does, run it now, before the steps below; it may push, and then CI has to go green again.
-If the PR is still a draft, nobody has settled its departures yet: compare it with its issue, and with the design pages or the spec behind it, if any, and take each noteworthy departure to the user, one at a time, before going on.
+If the PR is still a draft, nobody has settled its departures yet: compare the PR with its issue, and with the design pages or the spec behind the issue, if any.
+Take to the user, one at a time, each departure that needs their judgement, before going on.
 {% endblock %}
 
 {% block ride_along %}

@@ -218,9 +218,12 @@ From inside the worktree:
 - `/review <PR>`, once `/pr` returns green: subagents audit the change against the habit catalogue, and the review fixes on the branch what it agrees with, since the PR is your own.
   What it leaves goes in the PR body with its reason, or to the user as a question.
   After it pushes, `/pr`'s watch of CI applies again.
-- **Departures**, after the review, without waiting to be asked: compare the PR as it now stands with the issue{% if project.design_pages %} and the design pages it builds on{% endif %}, bring the body's list of departures up to date, and go over the noteworthy ones with the user, as [references/departures.md](references/departures.md) describes.
-- **Mark it ready** with `gh pr ready "$PR"`, once every departure is settled and what is agreed is pushed and green.
-  With no noteworthy departure, mark it ready right after the review and say that there was none.
+- **Departures**, after the review, without waiting to be asked, as [references/departures.md](references/departures.md) describes:
+  1. Compare the PR as it now stands with the issue{% if project.design_pages %} and the design pages the issue builds on{% endif %}.
+  2. Bring the body's list of departures up to date.
+  3. Take to the user, one at a time, only the departures that need their judgement.
+- **Mark it ready** with `gh pr ready "$PR"`, without asking, once no departure waits on the user and what is agreed is pushed and green.
+  If no departure needs the user's judgement, mark the PR ready right after the review, and name the departures in a line of the report.
 
 Leave the closing link to `/merge`: do not check whether GitHub linked the trailer, and never patch the body when it has not.
 
@@ -249,7 +252,7 @@ If this session did not create that env, adopting it needs explicit operator app
 
 Stage 1 once the issue is resolved, or `scope?` instead when you have to ask the user something before starting.
 Then 2 `building` while implementing, and 3 `PR open` once `/pr` has run.
-While you go over the departures, the title is `departures?`, which waits on the user.
+While a departure waits on the user's judgement, the title is `departures?`.
 The later stages belong to `/pr`, `/review` and `/merge`{% if project.integration_branches %}, unless the rewrite's guide says otherwise{% endif %}.
 {% endif %}
 {% endblock %}
