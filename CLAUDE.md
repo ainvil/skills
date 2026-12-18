@@ -25,9 +25,8 @@ Shared skills, consumed by several projects. See README.md for the layout.
   illustration are not. Examples carry no links to the PRs or issues
   they came from, and rules no "Taught by" lines: the sentence holds the
   lesson.
-- Project-only skills (one project's release target, its spec or rewrite
-  process, its dev servers), its rules, guidance and settings live with the
-  project, not here.
+- Project-only skills (one project's release target, its dev servers),
+  its rules, guidance and settings live with the project, not here.
 - **This repo is meant to be public.** Nothing goes in that a private repo
   holds, no link into one, and no detail of a client's data, deployment or
   infrastructure. Check against the `public-text` rule before committing.
@@ -249,6 +248,9 @@ package. Nothing exists twice:
   same text vary between runs. A check that passes locally then passes in
   the merge queue too, as a rule. Every change to this repo passes this check
   before the commit, as the `contribute` skill's review step says.
+  With `--draft <gh args>` it runs the stand-in's check on the text that
+  `gh` would post, without running `gh`. The `pr`, `report` and `review`
+  skills check a draft this way before they post it.
   The script sets the judge's effort, or the judge would run at the effort
   that the user set for their sessions. The judge reads only some parts of
   each entry (`ENTRY_PARTS`), and it does not get the habits that the text
