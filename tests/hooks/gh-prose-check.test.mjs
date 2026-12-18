@@ -162,6 +162,49 @@ test("the judge runs only on a call that posts a text", () => {
   }
 });
 
+test("the draft check judges the text that gh would post, as the stand-in does, and does not run gh", () => {
+  const draft = `python3 '${script}' --draft`;
+  const files = { "body.md": "The body.\n" };
+  const clean = run(`${draft} pr create --title 'The title' --body-file body.md`, verdict(), { files });
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.equal(clean.judged, '<title n="1">\nThe title\n</title>\n\n<body n="1">\nThe body.\n</body>');
+  assert.equal(clean.posted, null);
+  const hook = run("gh pr create --title 'The title' --body-file body.md", verdict(), { files });
+  assert.equal(clean.judged, hook.judged);
+  assert.equal(clean.arg("--system-prompt"), hook.arg("--system-prompt"));
+
+  const found = run(`${draft} issue create --title 'The title' --body-file body.md`, verdict(finding), { files });
+  assert.equal(found.status, 1);
+  assert.equal(found.posted, null);
+});
+
+test("the draft check stops on a mechanical finding without a model", () => {
+  const r = run(`python3 '${script}' --draft issue create --title 'make it work' --body 'The body.'`);
+  assert.equal(r.status, 1);
+  assert.equal(r.judged, null);
+  assert.equal(r.posted, null);
+});
+
+test("the draft check exits 2 when the judge fails or the arguments post no text", () => {
+  const failed = run(`python3 '${script}' --draft ${comment.slice(3)}`, { is_error: true, result: "overloaded" });
+  assert.equal(failed.status, 2);
+  assert.equal(failed.posted, null);
+  const none = run(`python3 '${script}' --draft pr view 3`);
+  assert.equal(none.status, 2);
+  assert.equal(none.judged, null);
+});
+
+test("the draft check exits 2 on a file that it cannot read, and does not read stdin", () => {
+  const missing = run(`python3 '${script}' --draft pr create --title 'The title' --body-file missing.md`);
+  assert.equal(missing.status, 2);
+  assert.equal(missing.judged, null);
+  const stdin = run(`printf 'The body.\\n' | python3 '${script}' --draft issue comment 3 --body-file -`);
+  assert.equal(stdin.status, 2);
+  assert.equal(stdin.judged, null);
+  const review = run(`python3 '${script}' --draft api repos/o/r/pulls/3/reviews --input missing.json`);
+  assert.equal(review.status, 2);
+});
+
 test("the SessionStart hook puts the stand-in first on PATH once", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wf-prose-path-"));
   const envFile = path.join(dir, "env.sh");

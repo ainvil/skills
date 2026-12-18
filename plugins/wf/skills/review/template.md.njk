@@ -210,7 +210,19 @@ After each, the user may approve, edit or skip; don't move on until they've resp
 After all inline comments are settled, draft the **summary body** and pick the **verdict** together: they're a pair.
 The body sets the framing the verdict lands in: an `APPROVE` reads very differently with "LGTM, a few thoughts inline" than with a wall of caveats, and a `REQUEST_CHANGES` needs the body to spell out what the author has to do before re-review.
 
-Draft the body, check it and the inline comments with the `writing` skill (`/writing check`), if it is installed, then propose a verdict and present both to the user in the same turn.
+Draft the body, and write it with the inline comments to the payload of section 7, `$SCRATCH/pr{N}-review.json`.
+Check the payload with the prose check.
+It runs the check that the stand-in for `gh` runs on the post, but does not post:
+
+```sh
+python3 "{{ skill_dir }}/../../scripts/gh-prose-check.py" --draft api repos/{OWNER}/{REPO}/pulls/{N}/reviews --input "$SCRATCH/pr{N}-review.json"
+```
+
+Rewrite each finding as the habit's entry in the `writing` skill says, then run the check again until it prints `clean`.
+The check does not judge `coined-term` and `borrowed-phrasing`, because it does not see the conversation.
+Run `/writing check <payload> coined-term borrowed-phrasing` for those two.
+If the check cannot run (exit 2), run `/writing check` on the payload instead.
+Then propose a verdict, and present the body and the verdict to the user in the same turn.
 Fold into the body:
 
 - A one-line overall take that matches the verdict.
