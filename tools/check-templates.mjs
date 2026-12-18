@@ -10,7 +10,8 @@
 // rules (rules/ in its settings) as the wf plugin's hooks do with
 // --project, and fails on a part at or
 // above the hook's cap, more parts than hooks.json has entries, a leftover
-// tag or a profile problem.
+// tag or a profile problem. It also fails on a call to agent() in a skill's
+// script that names no tier of models.yml.
 //   node tools/check-templates.mjs [<skill-config dir>...]
 // e.g. node tools/check-templates.mjs ~/src/*/.claude/skill-config
 import { execFileSync } from "node:child_process";
@@ -143,4 +144,33 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
   }
 }
 fs.rmSync(tmp, { recursive: true, force: true });
+
+// Every subtask that a skill's workflow script starts names a tier of
+// models.yml, as `...tier('standard')`, since one that names none runs on the
+// session's model. The script's tier() reads the model from the args.
+const tierRe = /\btier\('(light|standard|strong)'\)/;
+for (const p of fs.readdirSync(path.join(root, "plugins"))) {
+  const sk = path.join(root, "plugins", p, "skills");
+  if (!fs.existsSync(sk)) continue;
+  for (const s of fs.readdirSync(sk)) {
+    const dir = path.join(sk, s, "scripts");
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir).filter((f) => /\.(m?js)$/.test(f))) {
+      const file = path.join(dir, f);
+      const src = fs.readFileSync(file, "utf8");
+      const untiered = [];
+      for (const m of src.matchAll(/\bagent\(/g)) {
+        let depth = 0, i = m.index + m[0].length - 1;
+        for (; i < src.length; i++) {
+          if (src[i] === "(") depth++;
+          else if (src[i] === ")" && --depth === 0) break;
+        }
+        if (!tierRe.test(src.slice(m.index, i))) untiered.push(src.slice(0, m.index).split("\n").length);
+      }
+      const label = path.relative(root, file);
+      console.log(`${untiered.length ? "FAIL" : "ok  "} ${label}${untiered.length ? `  agent() names no tier on line ${untiered.join(", ")}` : ""}`);
+      if (untiered.length) failed++;
+    }
+  }
+}
 process.exit(failed ? 1 : 0);

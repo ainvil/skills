@@ -103,7 +103,7 @@ With no command, or with an ID that no habit has, print the table and ask.
    ```
 
 5. **Read.**
-   Write the `args` to `<env>/scratch/args.json`: `habit`, the ID; `entry`, the absolute path of the habit's entry: `{{ skill_dir }}/references/habits/<id>.md`, or the project's `{{ settings_dir or ".claude/skill-config" }}/audit/habits/<id>.md` for a habit of the project's own, or, where both have one, `<env>/scratch/entry-<id>.md` with the general entry followed by the project's; `repo`; `branch`; `base`, the commit from step 2; `env` and `worktree`, the absolute paths of the env and of the repo's worktree in it; `parts`, the parts from step 3; `readers`, 2; `filed`, the issues from step 4; and `notes`, the lines below, with their paths filled in.
+   Write the `args` to `<env>/scratch/args.json`: `habit`, the ID; `entry`, the absolute path of the habit's entry: `{{ skill_dir }}/references/habits/<id>.md`, or the project's `{{ settings_dir or ".claude/skill-config" }}/audit/habits/<id>.md` for a habit of the project's own, or, where both have one, `<env>/scratch/entry-<id>.md` with the general entry followed by the project's; `repo`; `branch`; `base`, the commit from step 2; `env` and `worktree`, the absolute paths of the env and of the repo's worktree in it; `parts`, the parts from step 3; `readers`, 2; `filed`, the issues from step 4; `models`, `{{ models | dump }}`; and `notes`, the lines below, with their paths filled in.
 {% block read_notes %}
 {% if project.language == "r" or "<repo>" in project.repos.checkout %}
    Give each reading subtask these `notes`, with the paths filled in:
@@ -118,8 +118,8 @@ With no command, or with an ID that no habit has, print the table and ask.
    The project gives the reading subtasks no notes: leave `notes` out.
 {% endif %}
 {% endblock %}
-   The script starts two subtasks that read each part in full for the habit.
-   It starts one more subtask that merges the duplicates across all parts.
+   The script starts two subtasks that read each part in full for the habit, on the model of the `strong` tier.
+   It starts one more subtask that merges the duplicates across all parts, on the model of the `standard` tier.
    Each subtask that reads verifies each candidate.
    It reads the code and every caller.
    Then it constructs one input that someone could give the code, and states the wrong outcome that the input produces.
@@ -190,7 +190,7 @@ python3 {{ skill_dir }}/scripts/split-diff.py <diff> <scratch>/code.diff
 The script writes the diff of the code files to `code.diff`, and prints the paths of the other files.
 If it writes no code file, run no subtask, and tell the caller that the change holds no code.
 
-Call the {{ "SubagentWorkflow" if frontend == "pi" else "Workflow" }} tool with `{{ skill_dir }}/scripts/run.js` as `scriptPath`, as an absolute path, and these `args`: `mode`, `issue` or `change`; `repo`; `tree`, the checkout or the head; `issue`, the number; `diff`, for a change the absolute path of `code.diff`; `catalogues`, a list with `{{ skill_dir }}/references`{% if settings_dir %} and, if it exists, `{{ settings_dir }}/audit`{% endif %};{% if models.standard %} `model`, `{{ models.standard }}`;{% endif %} and `notes` as in [Run](#run), if the project gives any.
+Call the {{ "SubagentWorkflow" if frontend == "pi" else "Workflow" }} tool with `{{ skill_dir }}/scripts/run.js` as `scriptPath`, as an absolute path, and these `args`: `mode`, `issue` or `change`; `repo`; `tree`, the checkout or the head; `issue`, the number; `diff`, for a change the absolute path of `code.diff`; `catalogues`, a list with `{{ skill_dir }}/references`{% if settings_dir %} and, if it exists, `{{ settings_dir }}/audit`{% endif %}; `models`, `{{ models | dump }}`; and `notes` as in [Run](#run), if the project gives any.
 This instruction, and the skill that called it, are the user's opt-in to the tool.
 The run takes a minute or a few, and its notice starts a turn of its own: take nothing further of the calling skill's steps before it, and carry on with them once it comes.
 
