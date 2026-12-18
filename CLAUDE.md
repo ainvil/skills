@@ -223,6 +223,13 @@ package. Nothing exists twice:
   judges the lines that a change adds and its commit message instead.
   Every change to this repo passes this check before the commit, as the
   `contribute` skill's review step says.
+  The judge gets the whole command. It finds the posted text itself, so the
+  script does not parse shell. The script sets the judge's effort, or the
+  judge would run at the effort that the user set for their sessions. The
+  judge reads only some parts of each entry (`ENTRY_PARTS`), and it does not
+  get the habits that the text alone cannot show (`UNSEEN`).
+  Its tests run the script with a stand-in for the judge:
+  `node --test tests/hooks/gh-prose-check.test.mjs`.
 - `hooks/compact.md` is printed by the PreCompact hook and becomes part of
   the compaction instructions: what the summary must keep verbatim.
 - Skills name a rule as "the `<name>` rule"; each part labels its rules so.

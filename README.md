@@ -126,6 +126,7 @@ The `contribute` skill takes an accepted habit to this repo as a PR.
 ```
 .claude-plugin/marketplace.json   catalogue of the plugin below
 package.json                      the pi package: the extension and the skills below
+tests/hooks/                      the prose check's tests, against a stand-in for its judge
 tests/pi/                         the extension's tests, against a stand-in for pi
 plugins/wf/
   .claude-plugin/plugin.json      name, description
@@ -150,6 +151,7 @@ CI runs these on every PR and every push to main; run them locally before pushin
 node tools/check-templates.mjs
 tools/validate.sh
 tools/install-check.sh
+node --test tests/hooks/gh-prose-check.test.mjs
 node --test tests/pi/extension.test.mjs
 node tools/check-pi.mjs
 ```

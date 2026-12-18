@@ -3,23 +3,17 @@
 writing habits before it is posted, and refuse the call with the findings
 when it breaks one, so that the agent rewrites the text and posts again.
 
-It reads the hook's JSON on stdin. For a Bash call it acts only on writes
-to GitHub (gh issue/pr create, edit, comment, review; gh release
-create/edit; gh api with a field or input). It collects the title and the body:
---title/--body values, heredocs in the command, and the files that
---body-file, -F/--field @file and --input name.
+It reads the hook's JSON on stdin. A Bash call that may post a text with gh
+goes to a model, the judge, as it stands. The judge finds the titles and the
+bodies that the command posts, and reads the files that it takes them from.
+It checks them against the catalogue of the plugin's writing skill
+(skills/writing/references), and reports only clear violations, each with the
+sentence and a rewrite. It also reports a title or a sentence that opens on a
+lower-case word or inline code, and a paragraph hard-wrapped over lines.
 
-Checks, in order:
-1. Mechanical: a sentence or a title that opens on a lower-case word or
-   inline code (case-audit.py), and a paragraph hard-wrapped over lines.
-2. The writing habits: a model judges the text against the catalogue of
-   the plugin's writing skill (skills/writing/references) and reports only
-   clear violations, each with the sentence and a rewrite.
-
-A text that passed is remembered by its hash, so that a retry for another
-reason is not checked again. If a check cannot run (no catalogue, no
-claude CLI, a timeout), the call goes through with a note to the agent:
-the check must never be what keeps a post from GitHub.
+If the check cannot run (no catalogue, no claude CLI, a timeout), the call
+goes through with a note to the agent: the check must never be what keeps a
+post from GitHub.
 
 GH_PROSE_CLAUDE names the claude command to judge with (default: claude),
 GH_PROSE_MODEL the model (default: the standard tier of models.yml,
@@ -27,8 +21,7 @@ sonnet). The plugin's extension marks a pi session with
 PI_CODING_AGENT=true. Under pi, the judge is `pi -p` instead, and
 GH_PROSE_PI names the command. It uses the standard tier that the extension
 resolved for the session's provider, or pi's default model if there is
-none. GH_PROSE_JUDGE names a whole command to run instead, for tests; it
-gets the prompt on stdin and prints the JSON verdict.
+none.
 
 Run by hand as `gh-prose-check.py --diff <repo> <base> [<message file>]`,
 it checks a change to a repo instead. It reads the lines that the working
@@ -41,11 +34,9 @@ exits 1; without, it prints "clean" and exits 0; if it cannot run, it says
 why and exits 2."""
 
 import glob
-import hashlib
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -53,7 +44,6 @@ import tempfile
 PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGUE = os.path.join(PLUGIN, "skills/writing/references")
 CASE_AUDIT = os.path.join(PLUGIN, "scripts/case-audit.py")
-PASSED = os.path.join(os.environ.get("TMPDIR", "/tmp"), "claude-gh-prose-passed")
 PI = os.environ.get("PI_CODING_AGENT") == "true"
 
 
@@ -70,13 +60,22 @@ def standard_model():
 
 
 MODEL = os.environ.get("GH_PROSE_MODEL") or standard_model()
+# At low effort the judge finds about as much as at the highest one, in seconds
+# instead of minutes.
+EFFORT = "low"
+# The judge sees neither the code nor the page that a sentence came from, so it
+# cannot judge these habits.
+UNSEEN = ("coined-term", "borrowed-phrasing")
+# The parts of a habit's entry that the judge reads: its heading and these
+# paragraphs. With the whole entry it finds no more, and it flags more sentences
+# that are fine.
+ENTRY_PARTS = ("# ", "**What the writer does.**", "**Examples.**", "**Not this habit.**")
 
-GH_WRITE = re.compile(
-    r"\bgh\s+(?:(?:issue|pr)\s+(?:create|edit|comment|review)|release\s+(?:create|edit)|api\b)"
-)
-HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n(.*?)\n\s*\1\b", re.S)
-FILE_FLAGS = ("--body-file", "--input", "-F", "--field", "-f", "--raw-field", "--notes-file")
-TEXT_FLAGS = ("--title", "-t", "--body", "-b", "--notes", "-n")
+# A line of a shell command that may post a text to GitHub.
+POST = re.compile(r"""\bgh\s+(?:
+    (?:(?:issue|pr)\s+(?:create|edit|comment|review)|release\s+(?:create|edit))\b
+        (?:\\\n|[^\n|])*?\s(?:--title|--body|--notes|-[tbnF])\b
+  | api\b (?:\\\n|[^\n|])*?(?:--input\b|\b(?:title|body)=))""", re.X)
 # How the claude CLI words a missing or expired sign-in.
 SIGN_IN = re.compile(r"authenticat|not logged in|/login|invalid api key|401", re.I)
 
@@ -100,68 +99,11 @@ def read_file(path):
         return ""
 
 
-def texts_from_bash(cmd):
-    """The title and body texts that a gh command posts."""
-    if not GH_WRITE.search(cmd):
-        return None
-    if re.search(r"\bgh\s+api\b", cmd) and not re.search(r"\s(-f|-F|--field|--raw-field|--input)\b", cmd):
-        return None  # a read
-    title, parts = "", []
-    parts += [m.group(2) for m in HEREDOC.finditer(cmd)]
-    stripped = HEREDOC.sub("", cmd)
-    try:
-        tokens = shlex.split(stripped, posix=True)
-    except ValueError:
-        tokens = stripped.split()
-    for i, tok in enumerate(tokens):
-        nxt = tokens[i + 1] if i + 1 < len(tokens) else ""
-        flag, _, val = tok.partition("=")
-        if not val and tok in TEXT_FLAGS + FILE_FLAGS:
-            val = nxt
-        if not val:
-            continue
-        if flag in ("--title", "-t"):
-            title = val
-        elif flag in ("--body", "-b", "--notes", "-n") and not val.startswith("$("):
-            parts.append(val)
-        elif flag in ("--body-file", "--input", "--notes-file") and val != "-":
-            parts.append(read_file(val))
-        elif flag in ("-F", "--field", "-f", "--raw-field"):
-            key, _, v = val.partition("=")
-            if key in ("title", "name") and not v.startswith("@"):
-                title = v
-            elif key in ("body", "notes") or v.startswith("@"):
-                parts.append(read_file(v[1:]) if v.startswith("@") else v)
-    return title, "\n\n".join(p for p in parts if p.strip())
-
-
-def mechanical(title, body):
-    findings = []
-    text = (f"# {title}\n\n" if title else "") + body
-    try:
-        r = subprocess.run(["python3", CASE_AUDIT, "/dev/stdin"], input=text,
-                           capture_output=True, text=True, timeout=20)
-        # It prints "clean", or one line per hit as "<file>:<line>: [<where>] <text>".
-        for line in r.stdout.splitlines():
-            m = re.match(r"[^:]+:\d+: \[([^\]]+)\] (.*)", line)
-            if m:
-                findings.append(f"Opens on a lower-case word or inline code ({m.group(1)}): \"{m.group(2)[:100]}\"")
-    except Exception:
-        pass
-    in_code = False
-    lines = body.splitlines()
-    for i, line in enumerate(lines[:-1]):
-        if line.lstrip().startswith("```"):
-            in_code = not in_code
-        nxt = lines[i + 1]
-        prose = lambda l: l.strip() and not re.match(r"\s*([-*+>|#]|\d+[.)]|```|<)", l) and not l.startswith("    ")
-        if not in_code and prose(line) and prose(nxt):
-            findings.append(f"Hard-wrapped paragraph (GitHub turns each line break into a break): \"{line.strip()[:80]}\"")
-            break
-    return findings
-
-
-GH_TEXT = "text that is about to be posted to GitHub"
+GH_TEXT = """the text that a shell command is about to post to GitHub with gh.
+Find the titles, bodies and comments that the command posts. If it takes one from a file, read that file, unless the command writes the file itself.
+Judge nothing else in the command: a script, the text of another command or a commit message is not posted. If the command posts no text, return an empty list.
+Report each title, sentence or list item that opens on a lower-case word or on inline code, as the habit `sentence-start`. A title such as "fix(parser): read empty files" is fine.
+Report each paragraph that is broken over several lines, as the habit `hard-wrap`"""
 DIFF_TEXT = ("a change to the source of Claude Code skills: the lines it adds to each file, and its commit message. "
              "Judge the prose only: Markdown text, comments, and messages that a person or a model reads. "
              "Leave code, template tags such as {% block %}, and frontmatter keys alone")
@@ -173,48 +115,60 @@ Answer with one JSON object and nothing else, of the form
 {"findings": [{"habit": "<ID>", "sentence": "<the sentence>", "rewrite": "<the rewrite>"}]}."""
 
 
-def judge(sections, what=GH_TEXT):
+def catalogue():
+    """The habits' entries, as the judge reads them."""
+    entries = []
+    for path in sorted(glob.glob(os.path.join(CATALOGUE, "habits", "*.md"))):
+        if os.path.splitext(os.path.basename(path))[0] not in UNSEEN:
+            parts = re.split(r"\n\n(?=\*\*)", read_file(path).strip())
+            entries.append("\n\n".join(p for p in parts if p.startswith(ENTRY_PARTS)))
+    return "\n\n".join(entries)
+
+
+def judge(sections, what, read=False):
     """The writing habits, judged by a model. The argument sections maps an
-    opening tag, attributes included, to its text.
+    opening tag, attributes included, to its text. With read, the judge may
+    read files.
     Returns (findings, error)."""
-    files = sorted(glob.glob(os.path.join(CATALOGUE, "habits", "*.md")))
-    if not files:
+    habits = catalogue()
+    if not habits:
         return [], "the writing skill's catalogue is not installed"
-    catalogue = "\n\n".join(read_file(f) for f in files)
     texts = "\n\n".join(f"<{tag}>\n{text}\n</{tag.split()[0]}>" for tag, text in sections.items())
-    prompt = f"""You check {what} against a catalogue of writing habits.
-Report only clear violations: a sentence that a careful reader would have to read twice because of one of these habits.
+    # As the system prompt, the rules and the catalogue replace the harness's own
+    # instructions, and the next run reads them from the prompt cache.
+    rules = f"""You check {what}.
+Report clear violations of the writing habits in the catalogue: a sentence that a careful reader would have to read twice because of one of these habits.
 Do not report matters of taste, code, commands, quotations, names, or anything the habit's "Not this habit" excludes.
 For each violation give the habit's ID, the sentence as it stands, and a rewrite that keeps its meaning, facts and links.
 If there are none, return an empty list.{ANSWER if PI else ""}
 
 <catalogue>
-{catalogue}
-</catalogue>
-
-{texts}"""
-    schema = {"type": "object", "required": ["findings"], "properties": {"findings": {"type": "array", "items": {
-        "type": "object", "required": ["habit", "sentence", "rewrite"],
-        "properties": {"habit": {"type": "string"}, "sentence": {"type": "string"}, "rewrite": {"type": "string"}}}}}}
-    judge_cmd = os.environ.get("GH_PROSE_JUDGE")
-    if judge_cmd:
-        cmd = shlex.split(judge_cmd)
-    elif PI:
-        # The judge gets nothing of the session: no tools, no extensions (this
-        # hook's included), no skills, no context files, no saved session.
-        cmd = [os.environ.get("GH_PROSE_PI", "pi"), "-p", "--no-tools", "--no-extensions", "--no-skills",
-               "--no-prompt-templates", "--no-context-files", "--no-mcp", "--no-session",
-               *(["--model", MODEL] if MODEL else []), "Judge the text above as it asks."]
+{habits}
+</catalogue>"""
+    if PI:
+        # The judge gets nothing of the session: no extensions (this hook's
+        # included), no skills, no context files, no saved session.
+        tools = ["--tools", "read"] if read else ["--no-tools"]
+        cmd = [os.environ.get("GH_PROSE_PI", "pi"), "-p", "--system-prompt", rules, "--thinking", EFFORT,
+               *tools, "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files",
+               "--no-mcp", "--no-session", *(["--model", MODEL] if MODEL else []), "Judge the text above."]
     else:
-        cmd = [os.environ.get("GH_PROSE_CLAUDE", "claude"), "-p", "--model", MODEL, "--tools", "", "--setting-sources", "",
-               "--no-session-persistence", "--output-format", "json", "--json-schema", json.dumps(schema)]
-    judge_name = "pi" if PI and not judge_cmd else "claude CLI"
+        schema = {"type": "object", "required": ["findings"], "properties": {"findings": {"type": "array", "items": {
+            "type": "object", "required": ["habit", "sentence", "rewrite"], "properties": {
+                "habit": {"type": "string"}, "sentence": {"type": "string"}, "rewrite": {"type": "string"}}}}}}
+        tools = ["--tools", "Read", "--allowedTools", "Read"] if read else ["--tools", ""]
+        cmd = [os.environ.get("GH_PROSE_CLAUDE", "claude"), "-p", "--system-prompt", rules, "--model", MODEL,
+               *tools, "--setting-sources", "", "--no-session-persistence",
+               "--output-format", "json", "--json-schema", json.dumps(schema)]
+    # The judge inherits the effort that the user set for their sessions with
+    # this variable, and the variable overrides the flag --effort.
+    env = {**os.environ, "CLAUDE_CODE_EFFORT_LEVEL": EFFORT}
     try:
         # From an empty directory, so that the model reads no CLAUDE.md that the
         # checked change may add: in CI that change is untrusted.
         with tempfile.TemporaryDirectory() as empty:
-            r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=150, cwd=empty)
-        if PI and not judge_cmd:
+            r = subprocess.run(cmd, input=texts, capture_output=True, text=True, timeout=150, cwd=empty, env=env)
+        if PI:
             # Pi prints the model's answer as text, with the JSON object in it.
             if r.returncode != 0:
                 return [], f"pi failed: {(r.stderr.strip() or 'no reason given')[:300]}"
@@ -229,12 +183,9 @@ If there are none, return an empty list.{ANSWER if PI else ""}
                             "sign it in once with `claude auth login` in a terminal, or set GH_PROSE_CLAUDE "
                             "to a command that is signed in")
             return [], f"the claude CLI failed: {reason}"
-        verdict = data.get("structured_output") or data
-        if isinstance(verdict.get("result"), str) and "findings" not in verdict:
-            verdict = json.loads(verdict["result"])
-        return verdict["findings"], None
+        return data["structured_output"]["findings"], None
     except FileNotFoundError:
-        return [], f"the {judge_name} is not on PATH"
+        return [], f"the {'pi' if PI else 'claude CLI'} is not on PATH"
     except subprocess.TimeoutExpired:
         return [], "the model took longer than 150 s"
     except Exception as e:
@@ -343,27 +294,17 @@ def main():
         event = json.load(sys.stdin)
     except Exception:
         sys.exit(0)
-    tool, ti = event.get("tool_name", ""), event.get("tool_input") or {}
-    got = texts_from_bash(ti.get("command", "")) if tool == "Bash" else None
-    if not got or not (got[0].strip() or got[1].strip()):
+    cmd = (event.get("tool_input") or {}).get("command", "") if event.get("tool_name") == "Bash" else ""
+    if not POST.search(cmd):
         sys.exit(0)
-    title, body = got
-    key = hashlib.sha256(f"{title}\0{body}".encode()).hexdigest()
-    os.makedirs(PASSED, exist_ok=True)
-    if os.path.exists(os.path.join(PASSED, key)):
-        sys.exit(0)
-
-    findings = mechanical(title, body)
-    habits, error = judge({"title": title, "body": body})
-    findings += [f"`{f['habit']}`: \"{f['sentence']}\" → \"{f['rewrite']}\"" for f in habits]
+    habits, error = judge({f'command directory="{event.get("cwd", "")}"': cmd}, GH_TEXT, read=True)
+    findings = [f"`{f['habit']}`: \"{f['sentence']}\" → \"{f['rewrite']}\"" for f in habits]
     if findings:
         out("deny", "The text for GitHub breaks the writing habits (the writing skill has each habit's entry). "
             "Rewrite these sentences, keeping their meaning, then post again:\n- " + "\n- ".join(findings))
-    open(os.path.join(PASSED, key), "w").close()
     if error:
         out(context=f"The writing check for GitHub could not run: {error}. The text was posted unchecked; "
             "check it with /writing check and edit the post if needed.")
-    sys.exit(0)
 
 
 if __name__ == "__main__":
