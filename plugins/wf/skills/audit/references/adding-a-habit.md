@@ -3,7 +3,8 @@
 When `/retro` looks back over a session, or the user asks to add a habit, look for a habit that the catalogue does not hold yet, the general one or the project's.
 The catalogue covers most of what sessions show by now, so most look-backs find none: propose a habit only when one passes every point below, and otherwise say nothing about it.
 
-- **What qualifies.** A habit that shows in the code that an assistant writes, which the user corrected, more than once or as something obvious in hindsight, because it runs counter to how they want code written.
+- **What qualifies.** A habit shows in the code that an assistant writes, and runs counter to how the user wants code written.
+  The user corrected it more than once, or it was obvious in hindsight.
   A one-off mistake is an issue, and a habit of conduct or of prose, which does not show in code, is a rule.
 - **As general as it holds.** State what the assistant does, not what it did in the session: no names, values or cases from the session's code.
 - **One already here.** Read the indexes, `habits.md` next to this file and the project's `audit/habits.md`, then the entries of the habits that the session's case may belong to.
@@ -13,7 +14,7 @@ The catalogue covers most of what sessions show by now, so most look-backs find 
   If it fits one already in the catalogue under another name, it is that habit, not a new one.
   If nothing known fits, say so: the habit may still be real, but say why.
 - **General or the project's.** A habit that holds beyond the project goes to the general catalogue, if the `public-text` rule allows it there: the general catalogue is public.
-  One that only the project's code shows, or whose examples rest on a private repo or a detail of a client's, goes to the project's.
+  A habit goes to the project's catalogue if only the project's code shows it, or if its examples rest on a private repo or a detail of a client's.
 - **An entry** is a new file, `habits/<id>.md` in the catalogue, headed ``# <Name> (`<id>`)``, with the habit's name and its ID, a word or two that the user agrees to.
   Under the heading, a "Known as" line names the established concept, as above.
   It gives what the assistant does, what the user wants instead, why it fails, its examples, what is not the habit and the question that decides a candidate, as the existing files do.
