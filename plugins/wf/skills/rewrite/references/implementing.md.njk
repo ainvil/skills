@@ -1,0 +1,71 @@
+{% import "vars.njk" as v with context %}
+# Implementing a part of a rewrite
+
+Follow `/spec` from drafting the spec through opening its issues, with these differences:
+
+- **The spec links rather than restates.**
+  It takes the part's name as its title.
+  Its Problem and Proposal say in a few sentences what the part changes and link the part and its design pages for the argument, and its Work list is the part's, moved: from here the spec is the list's home.
+  The spec is a discussion, so the moved list goes through `python3 {{ plugin_root }}/scripts/join-lines.py`, which puts each item back on one line.
+- **Label the spec and every issue** with the root's label.
+  A repo without it gets it first, in the color it has elsewhere:
+
+  ```sh
+  gh label create <label> -R <owner>/<repo> --color <color> \
+    --description "<rewrite name>: <root page URL>"
+  ```
+
+- **Each issue is blocked by the issues it builds on,** those whose PRs have to merge before its own.
+  It names only the issues it waits on directly.
+  It leaves out any issue that another of them builds on, directly or not.
+  Then the issues that GitHub shows it waiting on are the ones it waits on next.
+  The Work list runs in an order in which each item builds only on items above it.
+  Create the issues in that order, so that each can cite the issues it builds on by number.
+  The `gh issue create` command links them, and it takes an issue in another repo by its URL:
+
+  ```sh
+  gh issue create -R <owner>/<repo> --title "<title>" --body-file <draft> --label <label> \
+    --blocked-by 120,https://github.com/<owner>/<other repo>/issues/93
+  ```
+
+- **A change that many callers feel** gets the issues of expand, migrate and contract: one that adds the new API, one per batch of callers, and one that removes the old API, blocked by every batch.
+  If the batches share the integration branch, a last issue integrates and verifies, blocked by every batch.
+- **The body** links each design-page section it relies on, next to the text that relies on it, names what must not change, and lists under "To settle here:" the questions only building or measuring can answer.
+  It ends with:
+
+  ```markdown
+  This builds on <each issue it waits on directly, as #120 or <owner>/<other repo>#93>.
+
+  Design: <every design page that shapes the issue, by full URL>
+
+  Read the spec, the part page and the design pages before starting. If the implementation has to depart from them, say how in the PR body, so the pages can follow.
+
+  <the root's issue footer>
+
+  Spec: <spec URL>
+  ```
+
+  The sentence on what the issue builds on names nothing else, since the check below reads it against the links, and an issue that builds on none leaves it out.
+  An issue that no design page shapes has no Design line, and asks only for the spec and the part page to be read first.
+  A design page's opening paragraph names the issues it shapes, which keeps the two in step.
+- **Check the links once the issues exist,** and again whenever an issue joins the spec or what one builds on changes:
+
+  ```sh
+  python3 {{ skill_dir }}/scripts/spec-deps.py {{ v.specs }} <spec number>
+  ```
+
+  It reports four problems:
+  1. An issue whose sentence and links name different issues.
+  2. An issue blocked by one that another of its blockers already builds on.
+  3. An item listed above an item it builds on.
+  4. An issue whose Spec line names the spec, while the Work list lacks it.
+
+  For a wrong link, it also gives the `gh issue edit` command that fixes it.
+  It passes over an issue closed as not planned, since an item given up leaves the Work list.
+  Then it prints the open issues by wave, the first wave holding those that no open issue blocks.
+  It also prints their longest chain, which bounds how soon the part can land, however many sessions take it on.
+  When its items gain their issues' refs, add a sentence above the spec's Work list on which items can start at once and what its longest chain is, and list the issues for the user by wave.
+- **Mark the part:** its status line becomes `implementing in [<repo>#<n>](<spec URL>)`, and its Work section becomes one line that links the spec.
+  Make both changes in one commit.
+
+Show the user the spec and the issues together, then post the spec and create the issues on one go-ahead.

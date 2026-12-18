@@ -71,7 +71,14 @@ If the issue is closed, say so and confirm before continuing.
 **The base branch** is the default branch for most issues.
 Some issues belong to a rewrite: those with a rewrite's label, or a footer that opens with "Branch from `<base>`".
 Such an issue is built on the rewrite's integration branch.
-Read `{{ project.integration_branches.guide }}` now, and follow it for the base, the setup on that branch and what to do once the PR is ready.
+Render the guide to such an issue now, and follow it for the base, the setup on that branch and what to do once the PR is ready:
+
+```sh
+"{{ skill_dir }}/../../scripts/render-skill.sh" "{{ skill_dir }}" references/rewrite.md.njk
+```
+{% if project.integration_branches.guide %}
+Then read the project's own guide, `{{ project.integration_branches.guide }}`, which adds to it.
+{% endif %}
 {% else %}
 **The base branch** is the repo's default branch: every fix is built on it.
 {% endif %}
