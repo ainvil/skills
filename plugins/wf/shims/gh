@@ -1,0 +1,4 @@
+#!/bin/sh
+# The prose check's stand-in for gh: the hook puts this directory first on PATH
+# for a command that may post a text. See ../scripts/gh-prose-check.py.
+exec python3 "$(dirname "$0")/../scripts/gh-prose-check.py" --gh "$@"

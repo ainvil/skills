@@ -161,7 +161,9 @@ package. Nothing exists twice:
 - **Hooks:** the extension reads `hooks/hooks.json` and runs its commands on
   pi's events, with the JSON that Claude Code would pass them.
   - SessionStart runs on `session_start` and `session_compact`, and its
-    text goes into the system prompt.
+    text goes into the system prompt. Its commands get a
+    `CLAUDE_ENV_FILE`. When the PreToolUse hooks let a bash call through,
+    the call runs the lines of that file before its command.
   - PreToolUse runs on `tool_call`, where a deny blocks the call.
   - PostToolUse runs on `tool_result`.
   - PreCompact runs on `session_before_compact`, and its text joins the
@@ -229,21 +231,29 @@ package. Nothing exists twice:
   it. The scripts `bash-guard.py` and `rd-guard.py`
   are the examples; both strip quoted text and heredocs first, so
   a command that only mentions the pattern passes, and fail open.
-- `scripts/gh-prose-check.py` judges text for `gh` against the `writing`
-  skill's catalogue in the same plugin; the judge is `$GH_PROSE_CLAUDE`
-  (default `claude`). With `--diff <repo> <base> [<message file>]` it
-  judges the lines that a change adds and its commit message instead.
-  There the judge runs three times, and a finding counts only if two runs
-  report it, since its verdicts on the same text vary between runs. A
-  check that passes locally then passes in the merge queue too, as a rule.
-  Every change to this repo passes this check before the commit, as the
-  `contribute` skill's review step says.
-  The judge gets the whole command. It finds the posted text itself, so the
-  script does not parse shell. The script sets the judge's effort, or the
-  judge would run at the effort that the user set for their sessions. The
-  judge reads only some parts of each entry (`ENTRY_PARTS`), and it does not
-  get the habits that the text alone cannot show (`UNSEEN`).
-  Its tests run the script with a stand-in for the judge:
+- The script `scripts/gh-prose-check.py` checks text for `gh` against the
+  `writing` skill's catalogue in the same plugin. It does not parse shell. A
+  SessionStart hook runs it with `--path`. The script then adds a line to
+  `$CLAUDE_ENV_FILE`. That line puts `shims/` first on `PATH`. Claude Code
+  runs that file before every Bash command, and so does pi's extension.
+  The stand-in `shims/gh` runs the script with `--gh` and `gh`'s arguments,
+  after the shell has expanded them. The script reads the title and the
+  body from `gh`'s flags and the files and stdin they name, then runs the
+  mechanical checks (`case-audit.py` and hard wraps) without a model. Only
+  text that passes them goes to the judge, `$GH_PROSE_CLAUDE` (default
+  `claude`). The judge does not get those two habits. With
+  `--diff <repo> <base> [<message file>]` it checks the lines that a change
+  adds and its commit message instead, and skips the judge when the case
+  check finds something. Otherwise the judge runs three times there, and
+  a finding counts only if two runs report it, since its verdicts on the
+  same text vary between runs. A check that passes locally then passes in
+  the merge queue too, as a rule. Every change to this repo passes this check
+  before the commit, as the `contribute` skill's review step says.
+  The script sets the judge's effort, or the judge would run at the effort
+  that the user set for their sessions. The judge reads only some parts of
+  each entry (`ENTRY_PARTS`), and it does not get the habits that the text
+  alone cannot show (`UNSEEN`). Its tests run `gh` through the stand-in,
+  with stand-ins for the real `gh` and the judge:
   `node --test tests/hooks/gh-prose-check.test.mjs`.
 - `hooks/compact.md` is printed by the PreCompact hook and becomes part of
   the compaction instructions: what the summary must keep verbatim.

@@ -126,7 +126,7 @@ The `contribute` skill takes an accepted habit to this repo as a PR.
 ```
 .claude-plugin/marketplace.json   catalogue of the plugin below
 package.json                      the pi package: the extension and the skills below
-tests/hooks/                      the prose check's tests, against a stand-in for its judge
+tests/hooks/                      the prose check's tests, against stand-ins for its judge and for gh
 tests/pi/                         the extension's tests, against a stand-in for pi
 tools/pi-eval.mjs                 runs the eval cases below in pi
 plugins/wf/
@@ -136,7 +136,8 @@ plugins/wf/
   skills/<skill>/scripts/         deterministic helpers, called via ${CLAUDE_SKILL_DIR}
   layers/<kind>/<name>/           partials and files of a language, release target or front end
   rules/<name>.md.njk             rules, loaded by the plugin's hooks
-  hooks/hooks.json                the hooks (rules, guards, compaction)
+  hooks/hooks.json                the hooks (rules, guards, compaction, the PATH for gh's stand-in)
+  shims/gh                        the prose check's stand-in for gh, first on PATH
   pi/extension.js                 the plugin in pi: runs hooks.json and the skills' injections
   models.yml                      the model tiers and each provider's family
   scripts/                        the renderer, the guards and helpers the rules name
