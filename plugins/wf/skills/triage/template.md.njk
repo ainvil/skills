@@ -1,6 +1,7 @@
 {% block intro %}
 Use this to go through one repo's open issues.
-The skill closes the issues that no longer hold, merges duplicates and adds the dependency links that are missing.
+The skill closes the issues that no longer hold and merges duplicates.
+It also adds the dependency links that are missing.
 Then it picks the issues to work on next, and offers a `/fix` session for each.
 
 The flow composes other skills:
@@ -29,7 +30,8 @@ git fetch origin && git branch -r
 ```
 
 An issue is **under way** if an open PR closes it, or if a remote branch starts with its number and a dash, as `42-proxy-timeout`.
-The `fix` skill takes over such a branch rather than starting afresh, so another session may be at work on the issue.
+The `fix` skill takes over the branch of such an issue rather than starting afresh.
+So another session may already be at work on that issue.
 
 {% if project.integration_branches %}
 **Each issue's base branch** is the default branch, unless the issue belongs to a rewrite.
