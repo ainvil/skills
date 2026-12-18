@@ -22,6 +22,26 @@ If the plugins were linked in from a clone, or the marketplace was added from a 
 Pass each `note:` line to the user: the profile has a problem, and its default is used.
 If the repo is `unknown`, ask the user for it.
 
+## Is the change worth making
+
+A change here reaches every project, and every sentence it adds is one more that each session reads.
+So check three things before you change anything:
+
+- **The change names the failure it fixes:** what ran, what the skill, rule or hook did, and what was expected instead.
+  A failure that a session showed counts.
+  An idea that a skill could be better, with no failure behind it, does not.
+- **The change removes or replaces text before it adds any.**
+  First look for the sentence that led the agent astray, and rewrite or delete it.
+  Add a sentence only if no existing one can carry the fix.
+- **Nobody has proposed the idea before.**
+  Search the source repo's open and closed issues and PRs for it, with `gh search issues --repo <repo> "<keywords>"` and `gh search prs --repo <repo> "<keywords>"`.
+  An issue closed as "not planned" holds an idea that was turned down, and its comments give the reason.
+  Do not propose that idea again unless the failure is new, and then say what changed.
+
+If the change does not name a failure, tell the user so, and stop.
+When the user turns a change down, close the issue that holds it as "not planned", with the reason as the comment: `gh issue close <n> --repo <repo> --reason "not planned" --comment "<reason>"`.
+If no issue holds it, file one that states the idea, and close it the same way, so that a later search finds it.
+
 ## 1. Here or in the project
 
 Decide this first.
@@ -88,7 +108,10 @@ python3 "${CLAUDE_SKILL_DIR}/../../scripts/gh-prose-check.py" --diff <clone> ori
 
 It checks every line that the change adds, committed or not, and the commit message.
 Its judge is the one that the plugin's hook applies to text for GitHub.
-Rewrite each finding as the habit's entry in the `writing` skill says, and run the check again until it prints `clean`.
+The judge flags different sentences on each run of the same text, and the merge queue runs the check again.
+So one `clean` is not enough: run the check three times in parallel.
+Rewrite every finding that any run reports, as the habit's entry in the `writing` skill says.
+Then run all three again, until each of them prints `clean`.
 If the check cannot run (exit 2), run `/writing check` on the changed lines and the message instead.
 A finding you leave as it is, such as a line that only names a command, goes in the PR body with the reason.
 

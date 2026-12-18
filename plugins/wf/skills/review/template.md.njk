@@ -179,6 +179,9 @@ A repo someone else maintains keeps its own versioning.
 
 In a take-over of someone else's PR, present the findings sorted into the fixes you would make and the calls you need from the user, and start fixing once the user has confirmed the split.
 In a take-over of your own, fix what you agree with right away, and bring the user only the calls.
+A fix from the review takes out or corrects what the PR holds, and adds only what the PR's issue needs.
+Do not add a test, a helper or a check to answer a nit.
+If the fixes would make the diff grow beyond what the issue needs, stop and ask the user before you make them.
 
 Before calling code dead, in a finding or in a fix, find everything that still uses it and compare with and without it.
 In one PR an event no longer did what its comment said, but other widgets still relied on it.
