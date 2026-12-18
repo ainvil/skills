@@ -14,11 +14,7 @@ The project's additions to the catalogue sit in its settings directory, in `audi
 {% if settings_dir %}
 Here that is `{{ settings_dir }}/audit/`.
 {% endif %}
-{% if project.glossary %}
-The project's glossary, which the `naming` habit reads: `{{ project.glossary.read }}`, or {{ project.glossary.url }}.
-{% else %}
-The project names no glossary for the `naming` habit.
-{% endif %}
+The `naming` habit reads the project's glossary, which the `glossary` skill says where to find{% if project.glossary and project.glossary.read %}: `{{ project.glossary.read }}`{% endif %}.
 {% endblock %}
 
 {% block commands %}

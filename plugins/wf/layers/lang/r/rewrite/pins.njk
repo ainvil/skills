@@ -1,0 +1,7 @@
+
+**Integration branches pin each other.**
+A package that needs another's integration branch pins it in `Remotes:` (`<owner>/<pkg>@<branch>`).
+Every package between them pins it too, or pak sees two refs for one package.
+Versions on integration branches move ahead of the default branch.
+A downstream package requires its upstream's version, so a build against the default branch fails at install rather than at run time.
+At the switch, the PR that merges a repo's integration branch also removes its pins.

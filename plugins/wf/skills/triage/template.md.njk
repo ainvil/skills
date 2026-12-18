@@ -32,8 +32,9 @@ An issue is **under way** if an open PR closes it, or if a remote branch starts 
 The `fix` skill takes over such a branch rather than starting afresh, so another session may be at work on it.
 
 {% if project.integration_branches %}
-**Each issue's base branch** is the default branch, unless the issue belongs to a rewrite: it carries a rewrite's label, or a footer that opens with "Branch from `<base>`".
-Read `{{ project.integration_branches.guide }}` for how such an issue names its integration branch.
+**Each issue's base branch** is the default branch, unless the issue belongs to a rewrite.
+The footer of such an issue opens with "Branch from `<base>` and open the PR against it", and that `<base>` is its integration branch.
+An issue with a rewrite's label but no footer is built on the branch that the label is named after.
 Check each issue against the code on its own base branch.
 {% else %}
 **Each issue's base branch** is the repo's default branch.

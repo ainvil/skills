@@ -1,0 +1,33 @@
+{% import "vars.njk" as v with context %}
+# Delivering a rewrite
+
+**Choose how the switch happens.** Either the new system grows inside the old one, part by part, or it is built beside it and replaces it in one step, as when two copies of the same state cannot coexist.
+The root's Migration section chooses and says why, says that the default branch keeps shipping fixes meanwhile, and lists the parity the switch waits for: written before the work, not judged at the end.
+
+**Expand, migrate, contract.** A change that many callers feel lands in three steps: add the new API beside the old, move the callers in batches, then remove the old API.
+Each batch is as large as can stay green on its own.
+When batches cannot stay green alone, they share the integration branch, and a final issue, which every batch blocks, integrates and verifies.
+
+**Name what crosses the switch.** Users' artifacts survive the switch or have a way across: saved state, scripts, extension packages, deployments.
+The root names them, each part says how its own artifacts cross, and real ones are the test.
+
+**One label across the repos.** Every issue of the rewrite, its specs and its thread carry one label, created in each repo before its first issue.
+A rewrite with an integration branch names the label after the branch, so the label on an issue says which branch it is built on.
+The label's description links the root page, and `/fix` finds the rewrite's Conventions through that link.
+The rewrite's work is then one query: `gh search issues --owner {{ v.owner }} --label <label>`.
+
+**Branches follow the switch.** A gradual switch lands the work on the default branch.
+A switch in one step needs an integration branch in each repo the rewrite changes, named the same everywhere.
+It is created from the default branch with the first PR that needs it, and that PR also extends the CI triggers and the branch protection to it.
+Every feature branch of the rewrite starts from the integration branch, and every PR targets it.
+The `/fix` skill does both for an issue whose footer opens with "Branch from `<branch>` and open the PR against it".
+The default branch is merged into the integration branch to keep it current.
+The integration branch is never rebased onto the default branch, since other branches start from it.
+Nothing is released from it.
+At the switch it merges into the default branch, repo by repo in dependency order.
+{% include "lang/" + project.language + "/rewrite/pins.njk" ignore missing %}
+
+**Document as part of the work, and close what is done.** User-facing documentation, such as guides and migration notes, is Work on the parts it documents, finished before the switch.
+Pages describe a plan, not the system: once a part is built, the code and its documentation are the reference, and its pages close so that nobody takes them for current.
+
+Each of these leaves names to the root's Conventions: the label, the integration branch, the version scheme, the footer every issue carries, and the thread.
