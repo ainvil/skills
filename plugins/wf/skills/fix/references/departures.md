@@ -15,4 +15,4 @@ Every PR goes through this after its review and before it is marked ready; go ov
    Head each `Item i/n`, with `n` the number taken up, and give what the issue or the pages say, what the PR does and why, the alternative worth weighing and your recommendation, ending with one question.
 4. Take up the next only once the user has answered, and apply what is agreed as you go.
 5. Push what is agreed, and keep the body's list to the departures that stay.
-   Once CI is green on that push, mark the PR ready with `gh pr ready "$PR"`, without asking: marking it ready is a step of this flow, not a question for the user.
+   Once CI is green on that push, mark the PR ready with `gh pr ready "$PR"`.
