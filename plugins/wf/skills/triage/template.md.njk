@@ -29,7 +29,7 @@ git fetch origin && git branch -r
 ```
 
 An issue is **under way** if an open PR closes it, or if a remote branch starts with its number and a dash, as `42-proxy-timeout`.
-The `fix` skill takes over such a branch rather than starting afresh, so another session may be at work on it.
+The `fix` skill takes over such a branch rather than starting afresh, so another session may be at work on the issue.
 
 {% if project.integration_branches %}
 **Each issue's base branch** is the default branch, unless the issue belongs to a rewrite.
@@ -82,7 +82,7 @@ The `fix` skill reads these links: it stops on an issue whose blocker is still o
 An issue is a duplicate if another open or closed issue asks for the same change.
 The later issue is the duplicate, whichever one is more thorough, and the earlier one stays.
 
-For each duplicate, note what it says that the earlier issue does not, such as another place where the problem shows, or a case to cover.
+For each duplicate, note what it says that the earlier issue does not, such as another place in which the problem shows, or a case to cover.
 Two issues that overlap but ask for different changes are not duplicates: leave both, and link them if one waits on the other.
 {% endblock %}
 
