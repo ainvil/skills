@@ -108,7 +108,7 @@ The procedure of `/audit run <id> <repo> [path]`.
    Show the drafted line rendered in the reply.
    Once it is added, the next run does not report such a finding again.
    Add the line once the user says yes.
-   The section "Adding a habit" of the skill says where the files live: the line goes in the general entry if the `public-text` rule allows it there, and otherwise in the project's file for the habit, `audit/habits/<id>.md` in its settings, made with a ``# <Name> (`<id>`)`` heading and a "Not this habit" list if it is not there yet.
+   The point "Where the files live" of `{{ skill_dir }}/references/adding-a-habit.md` says where the line goes: in the general entry if the `public-text` rule allows it there, and otherwise in the project's file for the habit, `audit/habits/<id>.md` in its settings, made with a ``# <Name> (`<id>`)`` heading and a "Not this habit" list if it is not there yet.
 8. **File** each finding that the user picks as one issue, or as one issue together with the findings that share its fix, in the repo where the fix lands.
    If the project has a `report` skill, write it in that skill's house style, and run its duplicate check just before posting.
    Check each claim that a finding makes about history against the commit's diff, with `git show <sha>`, and leave out each claim that the diff does not bear out.
