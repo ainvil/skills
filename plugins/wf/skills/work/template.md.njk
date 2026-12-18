@@ -153,9 +153,8 @@ Opening PRs and closing issues is the caller's job (typically `fix`); merging is
 {% block clean %}
 ## Clean
 
-Invoking `work clean <id>` is the user's authorisation to remove the env.
+Invoking `work clean <id>` is the user's authorisation to remove the env, and so is a skill's step that runs it, such as the last step of `/merge`.
 Do not ask again: execute the removal in the same turn.
-The same holds for a yes to the question `/merge` closes with once an env's last PR has landed.
 
 ```bash
 python3 {{ skill_dir }}/scripts/work.py{{ lang }} clean <id>
@@ -195,10 +194,8 @@ Then:
    The `rm -rf` is scoped to **exactly one path**, `<workspace>/.tasks/<id>`.
    Never touch any other directory under `.tasks/`: sibling envs may belong to other in-flight work.
    If the computed path does not start with `<workspace>/.tasks/<id>/` (or equal it without the trailing slash), STOP.
-3. **If the `audit` skill is installed, look back over the session for a habit of yours that it lacks**, as its section "Adding a habit" describes: one the user corrected in your code because it runs counter to how they want code written, that no habit in the catalogue covers, and that a concept in the literature grounds.
-   Most sessions surface none, and then the report says nothing about it.
-   If one does, close the report with the entry drafted and the question whether to add it, which is the user's call.
-   If another session did the work, go on the PR's review threads and the departures in its body.
+3. **If the `retro` skill is installed, look back over the session with `/retro`.**
+   Most sessions surface no lesson, and then the report says nothing about it.
 {% endblock %}
 
 {% block edge_cases %}

@@ -73,7 +73,7 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     const size = (run.stderr || "").match(/^size: (\d+) of (\d+)$/m);
     if (!size && !out.startsWith("RENDER FAILED")) problems.push("the renderer reported no size");
     if (pi && name === "fix" && (!/^## Session title$/m.test(out)
-      || !out.includes("`set_session_title` with `title` set to `Fix <repo>#<issue>: [1/8] exploring`"))) {
+      || !out.includes("starting with `Fix <repo>#<issue>: [1/8] exploring`") || !out.includes("the tool `set_session_title`"))) {
       problems.push("missing pi title tool or initial stage");
     }
     if (/RENDER FAILED|could not run|unrendered|renderer failed|template failed|failed to render|has no reference/.test(out)) problems.push("renderer did not run");
@@ -101,6 +101,9 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     const problems = [];
     if (/ERROR/.test(summary)) problems.push(summary.trim().slice(0, 200));
     if (/profile problems/.test(summary)) problems.push(summary.split("\n").pop());
+    // The session-titles rule renders only when the session can set its title.
+    const titles = entry === "claude-desktop" || Boolean(pi) || Boolean(user);
+    if (plugin === "wf" && !project && /\bsession-titles\b/.test(summary) !== titles) problems.push(`session-titles rule ${titles ? "missing" : "present without a way to set the title"}`);
     const parts = summary.split("\n").filter((l) => /^part \d+:/.test(l));
     const pathParts = summary.split("\n").filter((l) => /^path part \d+:/.test(l));
     const hooks = JSON.parse(fs.readFileSync(path.join(root, "plugins", plugin, "hooks", "hooks.json"), "utf8")).hooks;

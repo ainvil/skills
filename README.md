@@ -8,7 +8,7 @@ The plugin also runs in pi.
 | Workflow | `fix`, `work` (a task env of worktrees and scratch), `commit`, `check` (the package's tests, formatter, linter and spell check), `pr`, `review`, `merge`, `release`, `report` |
 | Design | `spec` (one design document, posted as a discussion, whose Work items become issues), `rewrite` (a change too big for one spec, planned as a tree of pages: a root, parts that each become a spec, and design pages), `glossary` (the project's agreed names for its concepts) |
 | Habits | `audit`, which audits a repo, an issue or a PR's change for habits that assistants bring to code; `writing`, which checks prose against habits that make it hard to read |
-| These skills | `contribute`, which takes a change to these skills from any project to this repo as a PR |
+| These skills | `retro`, which looks back over a session for what went wrong and hands each lesson to the skill that makes the change; `contribute`, which takes a change to these skills from any project to this repo as a PR |
 
 ## Install
 
@@ -85,7 +85,17 @@ Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.
 
 ## Rules
 
-The `wf` plugin also carries rules: how to write for people and for GitHub, how to reason about premises and recommendations, how to watch CI, when to re-check for duplicate issues, what may go into public text, and how to stay inside one's own task env.
+The `wf` plugin also carries rules on these topics:
+
+- How to write for people and for GitHub
+- How to reason about premises and recommendations
+- What proof a claim of done needs
+- How to watch CI
+- How to title a session by its stage
+- When to re-check for duplicate issues
+- What may go into public text
+- How to stay inside one's own task env
+
 Its SessionStart hook loads them into every session, and again after `/clear` and compaction, so they hold outside the skills too.
 They are templates in `plugins/wf/rules/`, rendered with the project profile; a project turns one off with `rules: {off: [<name>]}`.
 
