@@ -219,11 +219,10 @@ package. Nothing exists twice:
 - A rule with `commands:` (regular expressions) is left out of the
   SessionStart parts too. A PreToolUse hook on `Bash` runs
   `render.mjs --command-rules`. The script refuses the first call whose
-  command matches a rule. It gives the matching rules as the reason. It
-  marks those rules with the same markers as the path-scoped rules. The model reads a refusal before
-  the command runs. Added context would reach the model only with the
-  command's result. A
-  rule may have both `paths:` and `commands:`, and loads once. The check
+  command matches a rule and gives the matching rules as the reason. It
+  marks those rules with the same markers as the path-scoped rules. The
+  model reads a refusal before the command runs, but it would read added
+  context only with the command's result. A rule may have both `paths:` and `commands:`, and loads once. The check
   tool runs each command in its `commandProbes` and fails when a command
   rule matches none of them.
 - The same modes with `--project` take the project's own rules from
