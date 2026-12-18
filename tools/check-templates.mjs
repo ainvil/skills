@@ -148,6 +148,9 @@ fs.rmSync(tmp, { recursive: true, force: true });
 // Every subtask that a skill's workflow script starts names a tier of
 // models.yml, as `...tier('standard')`, since one that names none runs on the
 // session's model. The script's tier() reads the model from the args.
+// The check reads the text between agent( and its closing parenthesis, with
+// whole-line comments left out. It cannot see options that a call takes
+// from a variable, so a call spreads tier() in its own options.
 const tierRe = /\btier\('(light|standard|strong)'\)/;
 for (const p of fs.readdirSync(path.join(root, "plugins"))) {
   const sk = path.join(root, "plugins", p, "skills");
@@ -157,7 +160,7 @@ for (const p of fs.readdirSync(path.join(root, "plugins"))) {
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir).filter((f) => /\.(m?js)$/.test(f))) {
       const file = path.join(dir, f);
-      const src = fs.readFileSync(file, "utf8");
+      const src = fs.readFileSync(file, "utf8").replace(/^[ \t]*\/\/.*$/gm, "");
       const untiered = [];
       for (const m of src.matchAll(/\bagent\(/g)) {
         let depth = 0, i = m.index + m[0].length - 1;

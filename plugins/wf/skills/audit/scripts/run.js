@@ -22,7 +22,7 @@ export const meta = {
 //   readers   the number of subtasks that read each part, 2 by default
 //   filed     the repo's open issues with the label audit: [{ number, title }]
 //   models    the model of each tier of models.yml, as { light, standard, strong },
-//             as the skill renders it; a tier whose model is "" runs on the session's
+//             as the skill renders it; a tier whose model is "" runs on the session's model
 //   notes     optional: lines that the project's settings add to each reading subtask's prompt,
 //             such as how to run the code, where other repos of the code base sit, or where its glossary is
 //
