@@ -1,0 +1,19 @@
+# Reviewing a rewrite page with the user
+
+Reviewing a page with the user starts with a pass of your own over it: fix what is yours to decide, and gather the rest into a set of questions, ordered so that those whose answers shape others come first.
+Then take them up one at a time rather than in a list, since the user cannot answer several at once, and a list falls apart as soon as two of its questions need a back-and-forth.
+Every edit, the pass's fixes included, stays local until the end.
+
+1. **Have the page read by an implementer** as part of your pass.
+   Give a fresh subagent the page and the pages it links, and ask it to list every question it would have to ask before building from them.
+   What the page already answers, make easier to find; what the code settles, settle in the page and tell the user it is your call; the rest joins the set of questions.
+2. **Open each question with `Question <i>/<n>:`,** so the user knows where the review stands.
+   The reply with the first one also says in a few lines what the pass fixed.
+   Each question stands on its own, with the passage it concerns and the answer you recommend, worded so that "yes" accepts it.
+3. **Edit the clone as each question settles,** and say briefly what changed before asking the next.
+   A question the user leaves open goes into the page's Open questions, with what it blocks and what would settle it.
+4. **The set grows as you go.** A new question, branched off another or raised along the way, joins the set at the end, and the count grows by one: a branch off Question 3/5 becomes Question 6/6, and the next is Question 4/6.
+   A question keeps its number: when an answer also settles a later one, say so, and pass over it when its turn comes.
+5. **Read the page once more before pushing.** Once every question is settled, read it through, with every other page the edits reached, and fix what no longer fits together.
+   A question this raises joins the set like any other.
+   Then push the edits as one commit whose message says what each question settled, and land it on the user's go-ahead, which an edit to an issue or a spec needs as well.

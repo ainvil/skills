@@ -25,9 +25,8 @@ Shared skills, consumed by several projects. See README.md for the layout.
   illustration are not. Examples carry no links to the PRs or issues
   they came from, and rules no "Taught by" lines: the sentence holds the
   lesson.
-- Project-only skills (one project's release target, its spec or rewrite
-  process, its dev servers), its rules, guidance and settings live with the
-  project, not here.
+- Project-only skills (one project's release target, its dev servers),
+  its rules, guidance and settings live with the project, not here.
 - **This repo is meant to be public.** Nothing goes in that a private repo
   holds, no link into one, and no detail of a client's data, deployment or
   infrastructure. Check against the `public-text` rule before committing.
