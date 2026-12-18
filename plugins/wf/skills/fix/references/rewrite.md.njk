@@ -8,7 +8,9 @@ This file holds what differs: where its base comes from, what the first PR on a 
 ## The base branch
 
 **Read the base branch off the issue; the user never has to name it.**
-The issue of a rewrite with an integration branch is built on that branch, and says so twice: its footer opens with "Branch from `<base>` and open the PR against it", and it carries the rewrite's label, which is named after the branch and whose description links the rewrite's root page.
+The issue of a rewrite with an integration branch is built on that branch, and says so twice.
+Its footer opens with "Branch from `<base>` and open the PR against it".
+It also carries the rewrite's label, which is named after the branch, and the label's description links the rewrite's root page.
 
 ```sh
 BASE=$(gh issue view "$N" --json body --jq .body |

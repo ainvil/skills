@@ -10,9 +10,10 @@ sentence, and indents the new line as the text it continues. It never joins
 lines; join-lines.py does that, for text that moves onto GitHub. Code,
 tables, headings, HTML, block quotes and indented code are left as they are, and so is a
 line that the --skip pattern matches. A sentence ends at a full stop, an
-exclamation mark or a question mark that a space and a capital, a backtick,
-a bracket or a quote follow, outside code spans and link targets, and not
-after an abbreviation such as "e.g.".
+exclamation mark or a question mark. After the mark come a space and then a
+capital, a backtick, a bracket or a quote. A mark does not end a sentence
+inside a code span, a link or a bold span, or after an abbreviation such as
+"e.g.".
 With --check the script changes nothing and reports each such line on
 stderr, with exit status 1.
 """

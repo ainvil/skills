@@ -54,7 +54,8 @@ Follow `/spec` from drafting the spec through opening its issues, with these dif
 
   It reports an issue whose sentence and links disagree, an issue blocked by one that another of its blockers builds on, an item listed above one it builds on, and an issue whose Spec line names the spec while the Work list lacks it, and gives the `gh issue edit` that fixes a link.
   It passes over an issue closed as not planned, since an item given up leaves the Work list.
-  Then it prints the open issues by wave, the first wave holding those that no open issue blocks, and their longest chain, which bounds how soon the part can land however many sessions take it on.
+  Then it prints the open issues by wave, the first wave holding those that no open issue blocks.
+  It also prints their longest chain, which bounds how soon the part can land, however many sessions take it on.
   When its items gain their issues' refs, add a sentence above the spec's Work list on which items can start at once and what its longest chain is, and list the issues for the user by wave.
 - **Mark the part:** its status line becomes `implementing in [<repo>#<n>](<spec URL>)`, and its Work section becomes one line that links the spec.
   Make both changes in one commit.
