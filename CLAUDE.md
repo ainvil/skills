@@ -221,7 +221,8 @@ package. Nothing exists twice:
   `render.mjs --command-rules`. The script refuses the first call whose
   command matches a rule. It gives the matching rules as the reason. It
   marks those rules with the same markers as the path-scoped rules. A refusal reaches the model before
-  the command runs; added context would reach it only with the result. A
+  the command runs. Added context would reach the model only with the
+  command's result. A
   rule may have both `paths:` and `commands:`, and loads once. The check
   tool runs each command in its `commandProbes` and fails when a command
   rule matches none of them.

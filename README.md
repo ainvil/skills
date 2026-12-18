@@ -99,9 +99,12 @@ Its SessionStart hook loads the rules that apply to every reply into every sessi
 They are templates in `plugins/wf/rules/`, rendered with the project profile; a project turns one off with `rules: {off: [<name>]}`.
 
 A rule with `paths:` in its frontmatter loads only when a tool first reads or edits a matching file, once per session.
-A rule with `commands:`, a list of regular expressions, loads when a Bash command first matches one of them: the plugin refuses that call once, with the rule as the reason, so that the model reads the rule before the command runs.
+A rule with `commands:`, a list of regular expressions, loads when a Bash command first matches one of them.
+The plugin refuses that call once and gives the rule as the reason.
+The model then reads the rule before the command runs.
 The rules on filing issues, watching CI, public text, line breaks and task envs load this way, on commands such as `gh issue create`, `gh pr checks --watch` and `git commit`, or on a path under `.tasks/`.
-A rule may have both; it loads on whichever matches first.
+A rule may have both `paths:` and `commands:`.
+The rule then loads on whichever matches first.
 The language layers' rules work this way: for R, code style, documentation and tests, and roxygen, for `.R`, `.Rd`, `NAMESPACE` and `DESCRIPTION` files.
 A project whose profile names a language gets only that language's rules; any other project gets every layer's.
 
