@@ -168,8 +168,8 @@ When the watcher returns failing:
 3. Commit and push the fix, then arm the watcher again.
 
 When CI passes, run `/review` on the PR next, without asking the user.
-On your own PR, that review is a take-over.
-Mark the PR ready only once the review is done and you have settled the PR's departures, as `/fix` describes.
+On your own PR, `/review` takes the PR over and fixes what it agrees with.
+Mark the PR ready only after you have reviewed it and settled each departure, as `/fix` describes.
 Run `/merge` only when the user asks for it: never merge or enqueue a PR on your own initiative.
 
 ### CI never starts after a push
