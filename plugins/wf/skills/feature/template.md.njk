@@ -1,0 +1,80 @@
+{% block intro %}
+Use this before any issue exists: the skill takes a feature idea and ends in filed issues, each one PR, linked in the order they must land.
+A small fix needs no plan: file it with `/report`, or fix it with `/fix`, whose step 2 asks when the scope is unclear.
+
+The flow composes other skills:
+
+```
+/feature → questions → split → /report per issue, blockers first → /fix per issue, in order
+```
+
+The skill plans and files.
+It does not set up a work env, write code or open a PR: each issue goes to `/fix` in a session of its own.
+
+Ask every question in plain text, as the last line of the message.
+{% endblock %}
+
+{% block questions %}
+## 1. Question the plan
+
+Read the code that the feature touches before you ask anything, so that you ask only what the code cannot answer.
+Then question the user about the goal, the constraints and the approach, **one question at a time**, and wait for each answer.
+
+- Set up each question before you ask it: describe the case, then ask a short question about it.
+- Give your recommendation with each question, and its reason.
+- Ask first about what the other answers depend on: the goal before the approach, the data model before the interface.
+- Question each premise, as the `premises` rule describes: ask what use needs it.
+  If the code already does what the feature asks, or a smaller change covers it, stop here and say so.
+- A concept that has no name yet gets one only once the user agrees to it.
+  Propose the name in a question of its own.
+
+Stop asking when no choice is left open that would change what an issue asks for.
+Then sum up the plan in a few plain sentences: what the code will store, where, and what reads it.
+{% endblock %}
+
+{% block split %}
+## 2. Split it into issues
+
+Split the plan into issues that each make **one PR** in **one repo**, the repo where its change lands.
+For each, note:
+
+- **What changes**, as someone who uses the code sees it, and the decisions from step 1 that the issue rests on.
+  An issue says again what it needs, since `/fix` reads it in a session that never saw this conversation.
+- **What it waits on**: the issues whose change it needs before it can be built.
+  Name a wait only when the code needs it, not when an order merely looks tidy: two issues that can land in either order do not wait on each other.
+
+Prefer issues that each leave the code working and add something usable, over one issue per layer of the code.
+An issue too large for one PR is split again; two issues that cannot land apart are one.
+
+Show the list to the user: each issue's title, a sentence on what it changes, and what it waits on.
+Ask whether to file it, and do not file anything before the user says yes.
+{% endblock %}
+
+{% block file %}
+## 3. File them in order
+
+File each issue with `/report`, which brings its style, its duplicate check and its posting steps.
+An issue that `/report` finds already filed is not filed again: link the waits to that issue instead.
+
+The flag `--blocked-by` of `gh issue create` names issues that exist already, so file the issues in order, each blocker before the issues that wait on it.
+Pass `--blocked-by` with the numbers of every issue it waits on, as `--blocked-by 41,42`.
+A wait across repos takes the blocker's URL instead of its number.
+A wait that you find after both issues are filed is added with `gh issue edit <n> --add-blocked-by <m>`.
+
+The `fix` skill reads these links: it stops on an issue whose blocker is still open.
+So the order that GitHub shows is the order in which `/fix` takes the issues.
+
+Report the filed issues in the order they can land, with their links, and name the ones that wait on nothing, since `/fix` can start on those now.
+{% endblock %}
+
+{% block session_title %}
+{% if titles %}
+## Session title
+
+{% set stage = "Spec <repo>: questions?" %}
+{% include setup_file("stage.njk") %}
+
+That is the stage while the user answers the questions of step 1.
+Then set the stage to `draft ready` once the list of issues waits on the user's yes, and to `filed` once the issues are posted.
+{% endif %}
+{% endblock %}
