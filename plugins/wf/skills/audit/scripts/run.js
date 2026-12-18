@@ -264,7 +264,7 @@ const reads = await parallel(jobs.map(({ part, p, k }) => () =>
     label: `read ${p + 1}.${k + 1}: ${part.name}`,
     phase: 'Read',
     schema: READ_SCHEMA,
-    ...tier('strong'),
+    ...tier('standard'),
   })))
 
 const all = []
