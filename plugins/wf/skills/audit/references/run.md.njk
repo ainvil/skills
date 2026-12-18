@@ -29,7 +29,8 @@ The procedure of `/audit run <id> <repo> [path]`.
    If the project has a `work` skill, create it with that, as `/work create audit-<pkg>-<id>`, and add the repo on a branch `audit-<id>` that starts from the fetched branch.
    Otherwise fetch the branch and run `git -C <repo> worktree add -b audit-<id> <env>/<pkg> origin/<branch>`, with `<env>` a new directory that also holds `scratch/`.
    The commit that the worktree starts from is the run's base.
-   If the subtasks need to run the package's code, install it from the worktree into the env first, as the `work` skill describes, so that the subtasks can run its code without racing to install it.
+   If the subtasks need to run the package's code, install it from the worktree into the env first, as the `work` skill describes.
+   Then the subtasks do not race to install it.
    Fetch the branch in the other repos of the code base that have it too, since the subtasks read those repos at that branch.
 {% if "<repo>" in project.repos.checkout %}
    The other repos of the code base sit at `{{ project.repos.checkout }}`.
@@ -95,12 +96,15 @@ The procedure of `/audit run <id> <repo> [path]`.
    List the agreed findings, with what goes wrong without a word (`silent`) before what fails loudly (`loud`), and the findings with no input that goes wrong (`none`) last.
    Give each a file link, the input with its wrong outcome or the evidence that its habit asks for, and the replacement, a sentence each.
    Then list the findings that only one subtask reported, in the same way, under a heading of their own.
-   This second list is on trial: it shows which findings drop out when two subtasks must agree, and it goes once runs show that it holds little that the user files.
+   This second list is on trial.
+   It shows which findings drop out when two subtasks must agree.
+   The list goes once runs show that it holds few findings that the user files.
    End with a recommendation for each finding, with its reason in a sentence: file it, file it later or skip it, and file findings that share one fix as one issue.
    Then ask which findings to file.
 7. **Discuss.**
    If the user rejects a finding for a reason that holds beyond it, draft the reason as a line under "Not this habit" in the habit's file, rendered in the reply, so that the next run does not report such a finding again.
-   Add the line once the user says yes, where [Adding a habit](#adding-a-habit) says the files live: in the general entry if the `public-text` rule allows it there, and otherwise in the project's file for the habit, `audit/habits/<id>.md` in its settings, made with a ``# <Name> (`<id>`)`` heading and a "Not this habit" list if it is not there yet.
+   Add the line once the user says yes.
+   The section "Adding a habit" of the skill says where the files live: the line goes in the general entry if the `public-text` rule allows it there, and otherwise in the project's file for the habit, `audit/habits/<id>.md` in its settings, made with a ``# <Name> (`<id>`)`` heading and a "Not this habit" list if it is not there yet.
 8. **File** each finding that the user picks as one issue, or as one issue together with the findings that share its fix, in the repo where the fix lands.
    If the project has a `report` skill, write it in that skill's house style, and run its duplicate check just before posting.
    Check each claim that a finding makes about history against the commit's diff, with `git show <sha>`, and leave out each claim that the diff does not bear out.
