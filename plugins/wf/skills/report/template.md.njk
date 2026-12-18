@@ -47,18 +47,7 @@ To fix an issue end-to-end use `/fix`; to open a PR on the current branch use `/
      `{{ c.upstream }}`, cloned here to read, is someone else's, and its drafts wait for the user's review.
 {% endfor %}
    - An instruction to only draft stays draft-only either way.
-6. **Re-run the duplicate search in the minutes before you post**, as the `issue-duplicates` rule describes: a keyword search and a recency listing, reading the titles yourself.
-
-   ```sh
-   gh search issues --repo <owner>/<repo> "<keywords>" --json number,title,url
-   gh issue list --repo <owner>/<repo> --state all --limit 15 --json number,title,createdAt,author
-   ```
-
-   The better the report, the longer the gap since step 3, and the likelier someone filed it meanwhile.
-   If an issue, open or closed, already reports the same finding, do not file a new issue.
-   Comment on that issue only if your finding adds evidence, such as another place where the finding turned up.
-   Leave a closed issue closed.
-   Tell the user which issue covers the finding.
+6. **Re-run the duplicate search in the minutes before you post**, as the `issue-duplicates` rule describes.
 7. **Post:** `gh issue create --repo <owner/repo> --title "…" --body-file <file>`, with the labels and links below, then report the URL.
    If you filed the issue in the middle of other work, report it in your next message, as one line with the URL.
    Then go on with that work.
@@ -144,41 +133,12 @@ Verify against a copy you own (a task library, a temporary library), never by ch
 **Scope the fix to the root cause.** Propose the smallest change that addresses the actual problem (retry the one flaky call with a small bounded backoff), not a redesign.
 
 **Mind what goes public.** Before linking or quoting a repo from a public tracker, check its visibility, as the `public-text` rule describes.
-{% endblock %}
 
-{% block prose_mechanics %}
-## Prose mechanics
+**Cite permalinks pinned to a commit SHA,** not a moving branch.
+Check that `#123` cross-references resolve in the target repo before relying on them.
 
-The `github-prose` rule covers sentence and title openings; in short, and in addition:
-
-- One line per paragraph; never hard-wrap.
-  GitHub reflows prose, so injected newlines render broken, in the rendered view and in quoted replies.
-  Only structure (lists, tables, code) wraps by structure.
-- Never begin a sentence or a title with a word that forces lower case, such as an identifier, or with inline code at all.
-  Recast so that a capitalized word leads ("The version is resolved in `foo()` …").
-- Titles: no `[bracketed]` tag up front; put the component mid-title ("No retry resolving the R version in `setup-r`").
-- Backtick inline code everywhere it appears, in the body and the title (`pin_write()`, not pin_write()).
-- Do not backslash-escape Markdown; write the body to a file and post with `--body-file`.
-- For an image, produce the file locally and ask the user to upload it.
-  Do not host it on an orphan branch and embed a `raw.githubusercontent.com` URL: the embed dies with the branch.
-- Cite permalinks pinned to a commit SHA, not a moving branch.
-  Check that `#123` cross-references resolve in the target repo before relying on them.
-{% endblock %}
-
-{% block before_posting %}
-## Before posting
-
-- The case audit that the `github-prose` rule names ran clean on the draft: no title, sentence or list item opens on inline code or a lowercase identifier, and the title has no leading `[`.
-- No greeting and no gratitude filler.
-- No unmeasured frequency word survives a final read.
-- Every factual claim traces to something linked or quoted.
-- One scoped suggestion, offered rather than demanded.
-- You can name the concrete change that would prevent it, and it lands in the repo you are filing against.
-- If nothing on our side could prevent it, you have a reason to file anyway beyond "it might recur".
-- The duplicate search was re-run just now, including the recency listing.
-- The body is in a file, the repo is right, and you know which account it will post under.
-- The issue carries the labels step 7 names, and `--blocked-by` names each issue it builds on.
-- For someone else's repo, the user has seen this exact draft and said go; for the user's own repos, you do not need a go-ahead.
+**For an image, produce the file locally and ask the user to upload it.**
+Do not host it on an orphan branch and embed a `raw.githubusercontent.com` URL: the embed dies with the branch.
 {% endblock %}
 
 {% block session_title %}
