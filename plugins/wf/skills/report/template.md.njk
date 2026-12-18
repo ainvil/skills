@@ -19,7 +19,17 @@ To fix an issue end-to-end use `/fix`; to open a PR on the current branch use `/
    It sits outside every repo, so no `git status` is touched, the user can open the draft in their editor while you iterate, and `/work clean <id>` removes it with everything else the session made.
    Use the env the session has open, even when the report is unrelated to its task; a session with no env open creates one first (`/work create <slug>`).
    Posting with `--body-file` avoids shell-escaping Markdown.
-5. **Check the title and body with the `writing` skill** (`/writing check` on the draft file), if it is installed, and apply its rewrites.
+5. **Check the title and body with the prose check,** with the arguments that step 7 gives `gh`:
+
+   ```sh
+   python3 "{{ skill_dir }}/../../scripts/gh-prose-check.py" --draft issue create --repo <owner/repo> --title "…" --body-file <file>
+   ```
+
+   It runs the check that the stand-in for `gh` runs on the post, but does not post.
+   Rewrite each finding as the habit's entry in the `writing` skill says, then run the check again until it prints `clean`.
+   The check does not judge `coined-term` and `borrowed-phrasing`, because it does not see the conversation.
+   Run `/writing check <file> coined-term borrowed-phrasing` for those two.
+   If the check cannot run (exit 2), run `/writing check` on the draft file instead.
    Then **review before posting, gated on who owns the target repo.**
    - **A repo someone else maintains:** show the title and body inline, iterate, and post only on the user's explicit go-ahead; a report to another team is outward-facing and hard to take back.
      Show the body rendered, as it will read on GitHub, set off by horizontal rules and never inside a fenced code block, and link the draft file.
