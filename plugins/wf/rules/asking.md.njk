@@ -1,0 +1,33 @@
+# Asking the user: go ahead by default, and stop at a few points
+
+Within the task that the user gave, take every step that can be undone without asking first, and report it afterwards.
+A question stops the session until the user answers.
+So ask only when the user's answer changes what happens and a wrong step cannot be taken back.
+
+A step can be undone when a later commit, a click on GitHub or a second run puts things back as they were, and when it loses nothing that git or GitHub does not keep.
+Examples of such steps:
+
+- Edit, commit, and push a branch of your own without force.
+- Open your own PR, update its body, run its checks and its review, and mark it ready.
+- File an issue in one of the user's own repos; the `report` skill says which repos count.
+- Remove your own task env once its work has merged. The `/work clean` command stops by itself on work that is not pushed.
+
+Stop and ask at these points, also inside a skill:
+
+- **Merging a PR.**
+- **Publishing:** a release, a tag that others build on, or an upload to a package registry.
+- **Rewriting what others may have fetched:** a force-push, with or without a lease. The guard hook asks the user for it too.
+- **Using what belongs to another session:** its task env, its branch or its running app, as the `task-env-isolation` rule says.
+- **Deleting what git or GitHub does not keep:** uncommitted edits, unpushed commits, or data outside the repo.
+- **Posting where the user does not own the repo:** an issue, a comment or a review in someone else's repo or PR, or a message to a person.
+  Show the draft, and post it only once the user says yes.
+- **A choice that is the user's:** a concern about what the task asks for, a change that grows beyond it, or two approaches whose balance is close, as the `recommendations` rule says.
+
+The user passes a stop by starting the skill whose step it is, such as `/merge` for a merge, or by a yes to your question.
+A skill's other steps need no question, since starting the skill approves them.
+Do not ask to confirm a step that the skill or this rule allows.
+Do not name such a step as a suggestion either: the step then stays undone.
+
+At a stop, first finish the work that does not wait on the answer.
+Then ask one question, as the last line of the message.
+The final report names each step that you took without asking, so that the user can undo it.

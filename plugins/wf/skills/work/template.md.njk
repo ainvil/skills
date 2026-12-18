@@ -153,9 +153,8 @@ Opening PRs and closing issues is the caller's job (typically `fix`); merging is
 {% block clean %}
 ## Clean
 
-Invoking `work clean <id>` is the user's authorisation to remove the env.
+Invoking `work clean <id>` is the user's authorisation to remove the env, and so is a skill's step that runs it, such as the last step of `/merge`.
 Do not ask again: execute the removal in the same turn.
-The same holds for a yes to the question `/merge` closes with once an env's last PR has landed.
 
 ```bash
 python3 {{ skill_dir }}/scripts/work.py{{ lang }} clean <id>

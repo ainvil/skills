@@ -228,7 +228,7 @@ From inside the worktree:
   1. Compare the PR as it now stands with the issue{% if project.design_pages %} and the design pages the issue builds on{% endif %}.
   2. Bring the body's list of departures up to date.
   3. Take to the user, one at a time, only the departures that need their judgement.
-- **Mark it ready** with `gh pr ready "$PR"`, without asking, once no departure waits on the user and what is agreed is pushed and green.
+- **Mark it ready** with `gh pr ready "$PR"` once no departure waits on the user and what is agreed is pushed and green.
   If no departure needs the user's judgement, mark the PR ready right after the review, and name the departures in a line of the report.
 
 Leave the closing link to `/merge`: do not check whether GitHub linked the trailer, and never patch the body when it has not.
@@ -240,7 +240,7 @@ For a rewrite's PR, the rewrite's guide, read in step 1, says what follows.
 Merging is not one of its steps: the user decides on it.
 End the report with one question, "Merge #<PR>?", as the last line, and stop.
 A yes to that question is the user asking to merge this PR: run `/merge <PR>`.
-`/merge` lands the PR, cleans up the worktree, updates the main checkout, and closes by asking whether to `/work clean` the env.
+The `/merge` skill lands the PR, cleans up the worktree, updates the main checkout, and cleans the env with `/work clean` once its last PR has landed.
 {% endblock %}
 
 {% block on_the_branch %}
