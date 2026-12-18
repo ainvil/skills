@@ -14,6 +14,8 @@ Every edit, the pass's fixes included, stays local until the end.
    A question the user leaves open goes into the page's Open questions, with what it blocks and what would settle it.
 4. **The set grows as you go.** A new question, branched off another or raised along the way, joins the set at the end, and the count grows by one: a branch off Question 3/5 becomes Question 6/6, and the next is Question 4/6.
    A question keeps its number: when an answer also settles a later one, say so, and pass over it when its turn comes.
-5. **Read the page once more before pushing.** Once every question is settled, read it through, with every other page the edits reached, and fix what no longer fits together.
+5. **Read the page once more before recording the edits.** Once every question is settled, read it through, with every other page the edits reached, and fix what no longer fits together.
    A question this raises joins the set like any other.
-   Then push the edits as one commit whose message says what each question settled, and land it on the user's go-ahead, which an edit to an issue or a spec needs as well.
+   Then commit the edits as one change, with a message that says what each question settled.
+   Record the change as the publishing reference describes, and land it on the user's go-ahead.
+   An edit to an issue or a spec needs that go-ahead as well.

@@ -8,7 +8,7 @@ shows the sentences that changed (see the line-breaks rule). This script
 breaks every line of a paragraph or a list item that holds more than one
 sentence, and indents the new line as the text it continues. It never joins
 lines; join-lines.py does that, for text that moves onto GitHub. Code,
-tables, headings, HTML and block quotes are left as they are, and so is a
+tables, headings, HTML, block quotes and indented code are left as they are, and so is a
 line that the --skip pattern matches. A sentence ends at a full stop, an
 exclamation mark or a question mark that a space and a capital, a backtick,
 a bracket or a quote follow, outside code spans and link targets, and not
@@ -25,11 +25,13 @@ LIST_ITEM = re.compile(r"( *(?:[-+*]|\d{1,9}[.)]) {1,4})(?=\S)")
 OTHER = re.compile(r" {0,3}(?:#{1,6}(?: |$)|>|\||<|\[[^\]]+\]:)")
 BOUNDARY = re.compile(r"[.!?][\"')\]*_]* +(?=[A-Z`*_\[(\"])")
 ABBREV = re.compile(r"(?:\b(?:e\.g|i\.e|vs|etc|cf|Mr|Ms|Dr|Fig)|\b[A-Z])\.$")
-MASK = re.compile(r"`[^`]*`|\]\([^)]*\)|<[^>]*>")
+# Code spans, link texts and targets, autolinks and bold or italic spans, in
+# which a full stop does not end the line's sentence.
+MASK = re.compile(r"`[^`]*`|\[[^\]]*\]|\([^)]*\)|<[^>]*>|\*\*[^*]+\*\*|(?<!\w)_[^_]+_(?!\w)")
 
 
 def masked(text):
-    """The text with code spans, link targets and autolinks blanked out."""
+    """The text with the spans that MASK matches blanked out, their ends kept."""
     return MASK.sub(lambda m: m[0][0] + "x" * (len(m[0]) - 2) + m[0][-1], text)
 
 
@@ -48,7 +50,22 @@ def split(text):
 
 def break_text(text, skip):
     lines, fence = [], None
+    blank, in_list, code = True, False, False
     for line in text.split("\n"):
+        indent = len(line) - len(line.lstrip(" "))
+        if code and (not line.strip() or indent >= 4):
+            lines.append(line)
+            continue
+        code = False
+        if line.strip() and indent >= 4 and blank and not in_list:
+            code = True
+            lines.append(line)
+            continue
+        blank = not line.strip()
+        if LIST_ITEM.match(line):
+            in_list = True
+        elif line.strip() and indent == 0:
+            in_list = False
         opening = FENCE.match(line)
         if fence:
             if opening and opening[1][0] == fence[0] and len(opening[1]) >= len(fence):

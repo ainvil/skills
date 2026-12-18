@@ -139,8 +139,8 @@ Create the env with `/work create rewrite-<ID with dashes>`.
 - **An env that already exists** belongs to the session that created it.
   Adopting it needs explicit operator approval (the `task-env-isolation` rule): ask the user, naming the env, and touch nothing in it, its clone included, until they say yes.
   For a page, the question is whether to resume it, since that session may still be writing.
-  With a yes, name whatever its clone holds unpushed, and ask before building on that.
-  For a new page, the env holds another session's draft of that ID, not pushed yet, so take the next ID.
+  With a yes, name whatever its clone holds that has not landed, and ask before building on that.
+  For a new page, the env holds another session's draft of that ID, not landed yet, so take the next ID.
 - **Other pages the work reaches,** such as the parts of a new rewrite or the pages a change is chased through, are edited in the same env.
 - **A status read** does not edit a page or open an env: its clone goes in a `mktemp -d` directory.
 {% endblock %}
@@ -155,7 +155,11 @@ Render it before the first edit of a session:
 {{ ref }}publishing.md.njk
 ```
 
-Push on your own, and land a change only on the user's go-ahead, since a landed change the user disagrees with takes another change to undo.
+{{ v.save | capitalize }} on your own, and land a change only on the user's go-ahead.
+If the user disagrees with a change after it lands, undoing it takes another change.
+{% if v.r.land == "push" %}
+Here a `git push` lands the change, so never run one without that go-ahead.
+{% endif %}
 Only a trivial change whose go-ahead the user has already given, if implicitly, as by asking for that very change, lands without asking again.
 {% endblock %}
 
@@ -189,7 +193,7 @@ End with the next step in dependency order: the first contract still open, a par
 
 2. **Problem first,** as in `/spec`: agree on the problem and its conditions before drafting a proposal.
 3. **Draft the root page** with the highest rewrite number plus one, its Conventions included.
-4. **Push it, then land it and open the thread when the user says so.**
+4. **{{ v.save | capitalize }} it, then land it and open the thread when the user says so.**
    The thread's body is one paragraph on what the rewrite is, the root page's URL, and that comments are folded into the pages.
    Create the label in `{{ v.specs }}` first if it is missing, then write the thread's link into the root's Conventions.
 
@@ -205,14 +209,14 @@ End with the next step in dependency order: the first contract still open, a par
 {% block writing_page %}
 ## Writing a page
 
-Draft in the clone and push as you go, the page in draft while you write it and in review once it is complete.
+Draft in the clone and {{ v.save }} as you go, the page in draft while you write it and in review once it is complete.
 A new page takes the highest ID at its level plus one, and a new part or root starts with the problem, agreed with the user before the proposal.
 Once the user agrees a page is settled, its status line says so, with the date.
 
-Every page follows "Writing for two readers" in `/spec` and passes `python3 {{ plugin_root }}/scripts/case-audit.py` before it is pushed.
+Every page follows "Writing for two readers" in `/spec` and passes `python3 {{ plugin_root }}/scripts/case-audit.py` before it is {{ v.saved }}.
 A page is a file in a repo, not prose posted to GitHub, so it puts each sentence on a line of its own (see the `line-breaks` rule); the index script breaks any line that still holds more than one.
 A root page runs to about two screens and a part to one, with detail in its notes block.
-Give the user the URL of each PR you push and of each page once it lands, and show a change that waits on their go-ahead rendered.
+Give the user {% if v.r.land == "pr" %}the URL of each PR you push and {% endif %}the URL of each page once it lands, and show a change that waits on their go-ahead rendered.
 
 Revising starts from what has happened since the last edit.
 Fold in what the thread settled about the page.

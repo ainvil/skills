@@ -110,7 +110,8 @@ integration_branches:
   keys:
     label_link:
       type: string
-      description: The text that a rewrite's label description links to, which identifies a rewrite's label, such as `<owner>/<repo>/wiki/`.
+      default: ""
+      description: The text that a rewrite's label description links to. The text identifies a rewrite's label, as `<owner>/<repo>/wiki/` for pages on a wiki or `<owner>/<repo>/blob/` for pages read as files. Empty means any label whose description links a rewrite page, by the Rewrite-<ID> in its name.
     guide:
       type: path
       default: ""

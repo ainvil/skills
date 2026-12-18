@@ -17,8 +17,8 @@ it is [Name](/<dir>/1/2/Rewrite-1.2.md), from the repo's root.
 
 With no flag, the script writes the navigation, then checks the pages. For
 a wiki that is each page's sidebar, which links to the top, Home, up to the
-page's parent and down to its children, the root sidebar, and the list of
-rewrites between the markers in Home.md. For files it is the list between
+page's parent and down to its children, and the lists of rewrites between
+the markers in the root _Sidebar.md and in Home.md. For files it is the list between
 the markers in <dir>/README.md, which holds the whole tree. Every entry
 names its page's state, except that a dropped page is left out and named
 only in a comment, which keeps its ID taken. --list prints the pages,
@@ -290,14 +290,16 @@ def write(path, content):
         print(f"wrote {path}")
 
 
-def unpushed(wiki, rel):
-    """Whether the clone holds a change to the page that the default branch lacks."""
-    git = ["git", "-C", str(wiki)]
-    for args in (["status", "--porcelain", "--", str(rel)],
-                 ["log", "--oneline", "origin/HEAD..", "--", str(rel)]):
-        if subprocess.run(git + args, capture_output=True, text=True).stdout.strip():
-            return True
-    return False
+def unlanded(wiki, rel):
+    """Whether the page in the clone differs from the page on the default branch.
+
+    It compares content rather than ancestry, since a change that landed
+    through a squash merge leaves the branch's own commits off the default
+    branch.
+    """
+    run = subprocess.run(["git", "-C", str(wiki), "diff", "--quiet", "origin/HEAD", "--", str(rel)],
+                         capture_output=True, text=True)
+    return run.returncode != 0
 
 
 def title_problem(wiki, pages, page_id, word):
@@ -323,8 +325,8 @@ def title_problem(wiki, pages, page_id, word):
         return f"{name} {problems[0]}" if problems else None
     if page["state"] != state:
         return f"{name} is {page['state']} in the clone, not {state}"
-    if unpushed(wiki, page["rel"]):
-        return f"{name} has changes not pushed yet: push them first, or use drafting"
+    if unlanded(wiki, page["rel"]):
+        return f"{name} has changes not landed on the default branch yet: land them first, or use drafting"
     return None
 
 
@@ -364,12 +366,17 @@ def write_navigation(wiki, pages, top_text):
         for path, content in wanted.items():
             write(path, content)
         for stale in (wiki / DIR).rglob("_Sidebar.md"):
-            if stale not in wanted:
+            folder = stale.parent.relative_to(wiki / DIR).parts
+            if stale not in wanted and folder and all(p.isdigit() for p in folder):
                 stale.unlink()
                 print(f"removed {stale}")
         shown, hidden = entries(roots)
-        write(wiki / "_Sidebar.md",
-              "\n".join(["### Rewrites", "", *shown, *([""] + hidden if hidden else []), ""]))
+        root = wiki / "_Sidebar.md"
+        root_text = root.read_text() if root.exists() else "<!-- rewrites -->\n<!-- /rewrites -->\n"
+        if not HOME_LIST.search(root_text):
+            root_text = root_text.rstrip("\n") + "\n\n<!-- rewrites -->\n<!-- /rewrites -->\n"
+        listed = "\n".join(["### Rewrites", "", *shown, *([""] + hidden if hidden else []), ""])
+        write(root, HOME_LIST.sub(lambda m: m[1] + listed + m[2], root_text))
     text = listing(pages, roots, nested=VIEW == "files")
     write(wiki / top(), HOME_LIST.sub(lambda m: m[1] + text + m[2], top_text))
 
@@ -418,6 +425,8 @@ def main(argv):
     top_text = top_path.read_text() if top_path.exists() else ""
     if not HOME_LIST.search(top_text):
         problems.append(f"{top()}: needs the markers <!-- rewrites --> and <!-- /rewrites -->")
+    elif not pages and PREFIX in HOME_LIST.search(top_text)[0]:
+        problems.append(f"{top()} lists rewrites, and no page is under {DIR}/: is --dir right?")
 
     if flags == ["--check"]:
         break_lines(wiki, pages, True, problems)

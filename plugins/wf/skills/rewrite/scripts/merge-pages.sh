@@ -3,9 +3,10 @@
 #   merge-pages.sh <owner/repo> <pr>
 # Run it in the background. It waits for the PR's required checks to report,
 # queues the PR if its base branch has a merge queue and merges it with a
-# squash otherwise, then waits. It prints MERGED once the PR has merged, and
-# "OPEN none" when the PR left the queue without merging, so that the caller
-# reads the PR once more and the failed run's log.
+# squash otherwise, then waits, for two hours at most. It prints MERGED once
+# the PR has merged, CLOSED when someone closed it, and "OPEN none" when the
+# PR left the queue without merging, so that the caller reads the PR once more
+# and the failed run's log. It exits with status 1 on anything but MERGED.
 set -u
 REPO=$1
 PR=$2
@@ -23,8 +24,11 @@ queued() {
       -f query='query($o:String!,$r:String!,$b:String!){repository(owner:$o,name:$r){
         mergeQueue(branch:$b){id}}}' --jq '.data.repository.mergeQueue.id // empty'
 }
+# While a check is pending, gh pr checks exits with 8. Any other status means
+# that the checks have reported, or that the repo requires none.
 for _ in $(seq 60); do
-  gh pr checks "$PR" -R "$REPO" --required >/dev/null 2>&1 && break
+  gh pr checks "$PR" -R "$REPO" --required >/dev/null 2>&1
+  [ $? -eq 8 ] || break
   sleep 5
 done
 if [ -n "$(queued)" ]; then
@@ -33,7 +37,13 @@ if [ -n "$(queued)" ]; then
 else
   gh pr merge "$PR" -R "$REPO" --squash --delete-branch >/dev/null || { state; exit 1; }
 fi
-until S=$(state) && case $S in MERGED* | "OPEN none") true ;; *) false ;; esac; do
+for _ in $(seq 360); do
+  S=$(state) && case $S in
+    MERGED*) echo MERGED; exit 0 ;;
+    CLOSED*) echo CLOSED; exit 1 ;;
+    "OPEN none") echo "$S"; exit 1 ;;
+  esac
   sleep 20
 done
-echo "$S"
+echo "still waiting after two hours: $S"
+exit 1

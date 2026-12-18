@@ -5,6 +5,9 @@
 {% set owner = project.repos.owners[0] if project.repos.owners.length else "<owner>" %}
 {% set specs = project.specs.repo or "<owner>/<repo>" %}
 {% set category = project.specs.category %}
+{% set save = "push" if r.land == "pr" else "commit" %}
+{% set saved = "pushed" if r.land == "pr" else "committed" %}
+{% set root = "/" + dir + "/" if dir else "/" %}
 {% set index = "python3 " + skill_dir + "/scripts/index.py \"$PAGES\" --dir " + (dir or ".") + " --view " + r.view %}
-{% macro link(id) %}{% if r.view == "wiki" %}Rewrite-{{ id }}{% else %}/{{ dir }}/{{ id | replace(r/\./g, "/") }}/Rewrite-{{ id }}.md{% endif %}{% endmacro %}
-{% macro url(id) %}{% if r.view == "wiki" %}https://github.com/{{ wiki_repo }}/wiki/Rewrite-{{ id }}{% else %}https://github.com/{{ pages }}/blob/HEAD/{{ dir }}/{{ id | replace(r/\./g, "/") }}/Rewrite-{{ id }}.md{% endif %}{% endmacro %}
+{% macro link(id) %}{% if r.view == "wiki" %}Rewrite-{{ id }}{% else %}{{ root }}{{ id | replace(r/\./g, "/") }}/Rewrite-{{ id }}.md{% endif %}{% endmacro %}
+{% macro url(id) %}{% if r.view == "wiki" %}https://github.com/{{ wiki_repo }}/wiki/Rewrite-{{ id }}{% else %}https://github.com/{{ pages }}/blob/HEAD{{ root }}{{ id | replace(r/\./g, "/") }}/Rewrite-{{ id }}.md{% endif %}{% endmacro %}

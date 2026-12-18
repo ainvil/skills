@@ -14,7 +14,7 @@ The issue of a rewrite with an integration branch is built on that branch, and s
 BASE=$(gh issue view "$N" --json body --jq .body |
   sed -n 's/^Branch from `\([^`]*\)` and open the PR against it.*/\1/p' | head -n1)
 REWRITE=$(gh issue view "$N" --json labels --jq \
-  '.labels[] | select(.description | test("{{ ib.label_link if ib else "" }}")) | .name')
+  '.labels[] | select(.description | test("{{ (ib.label_link if ib else "") or "Rewrite-[0-9]" }}")) | .name')
 ```
 
 An issue with a rewrite label but no footer, filed by hand, is built on the integration branch that its root page's Conventions name, if any.

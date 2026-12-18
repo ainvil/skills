@@ -46,6 +46,22 @@ def gh(*args):
     return out.stdout
 
 
+MISSING = []  # the issues that a lookup could not find, reported with the problems
+
+
+def graphql(query):
+    """The data of a query, keeping what resolved when some of it did not."""
+    out = subprocess.run(["gh", "api", "graphql", "-f", f"query={query}"],
+                         capture_output=True, text=True)
+    try:
+        reply = json.loads(out.stdout)
+    except json.JSONDecodeError:
+        sys.exit(f"gh api graphql: {out.stderr.strip()}")
+    if not reply.get("data"):
+        sys.exit(f"gh api graphql: {reply.get('errors') or out.stderr.strip()}")
+    return reply["data"]
+
+
 def key(owner, repo, number):
     return f"{owner}/{repo}#{int(number)}"
 
@@ -90,9 +106,16 @@ def lookup(keys, field, selection):
         items = " ".join(f"i{n}: {field}(number: {n}) {{ {selection} }}" for n in by_repo[repo])
         parts.append(f'r{r}: repository(owner: "{owner}", name: "{name}") {{ {items} }}')
     query = "query { " + " ".join(parts) + " }"
-    data = json.loads(gh("api", "graphql", "-f", f"query={query}"))["data"]
-    return {f"{repo}#{n}": data[f"r{r}"][f"i{n}"]
-            for r, repo in enumerate(repos) for n in by_repo[repo]}
+    data = graphql(query)
+    found = {}
+    for r, repo in enumerate(repos):
+        for n in by_repo[repo]:
+            item = (data.get(f"r{r}") or {}).get(f"i{n}")
+            if item is None:
+                MISSING.append(f"{repo}#{n}")
+            else:
+                found[f"{repo}#{n}"] = item
+    return found
 
 
 def main(argv):
@@ -107,8 +130,9 @@ def main(argv):
     order = [key(owner, repo, n) for owner, repo, n in ITEM.findall(work.group(1) if work else "")]
     if not order:
         sys.exit(f"{spec['url']} lists no issue in its Work list")
-    pos = {k: i for i, k in enumerate(order)}
     issues = lookup(order, "issue", FIELDS)
+    order = [k for k in order if k in issues]
+    pos = {k: i for i, k in enumerate(order)}
 
     names = {k: named(k, v["body"]) for k, v in issues.items()}
     links, state = {}, {}
@@ -133,7 +157,7 @@ def main(argv):
                 up[k] |= {b} | upstream(b)
         return up[k]
 
-    problems = []
+    problems = [f"{show(k)} is named in the spec or an issue, and no issue or PR has that number" for k in MISSING]
     for k in order:
         if k in is_open:
             for b in sorted(names[k] - links[k]):
@@ -172,7 +196,7 @@ def main(argv):
     # The search gives no reason for a close, so it is looked up here.
     reason = lookup(lacking, "issue", "stateReason") if lacking else {}
     for k, f in sorted(lacking.items()):
-        if reason[k]["stateReason"] == "NOT_PLANNED":
+        if reason.get(k, {}).get("stateReason") == "NOT_PLANNED":
             continue
         problems.append(f"{show(k)}, {f['state'].lower()}, names the spec on its Spec line, "
                         f"and the Work list lacks it: {f['title']}")
@@ -192,7 +216,8 @@ def main(argv):
         """The wave of k, counted from 0: one more than that of its deepest open blocker."""
         if k not in wave:
             wave[k] = 0
-            wave[k] = 1 + max((depth(b) for b in links.get(k, ()) if b in is_open), default=-1)
+            wave[k] = 1 + max((depth(b) for b in links.get(k, ()) if b in is_open and b in pos),
+                              default=-1)
         return wave[k]
 
     def entry(k):
@@ -204,13 +229,17 @@ def main(argv):
 
     for k in todo:
         depth(k)
+    outside = sorted({b for k in todo for b in links[k] if b in is_open and b not in pos})
+    if outside:
+        print(f"Open issues outside the Work list that block it: {', '.join(map(show, outside))}")
     print("The open issues by wave, each wave needing only those above it:")
     for w in range(max(wave[k] for k in todo) + 1):
         print(f"  {w + 1}: {', '.join(entry(k) for k in todo if wave[k] == w)}")
     chain = [max(todo, key=lambda k: (wave[k], -pos[k]))]
     while wave[chain[-1]]:
         here = chain[-1]
-        nxt = min((b for b in links[here] if b in is_open and wave.get(b) == wave[here] - 1),
+        nxt = min((b for b in links[here]
+                   if b in is_open and b in pos and wave.get(b) == wave[here] - 1),
                   key=lambda b: pos.get(b, len(pos)), default=None)
         if nxt is None:
             break

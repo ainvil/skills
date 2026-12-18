@@ -17,9 +17,17 @@ REPO={{ v.pages }}
 PAGES="$SCRATCH/${REPO#*/}"
 [ -d "$PAGES" ] || git clone -q "https://github.com/$REPO.git" "$PAGES"
 git -C "$PAGES" fetch -q --prune origin
-git -C "$PAGES" switch -q "$ENV" 2>/dev/null ||
-  git -C "$PAGES" switch -q -c "$ENV" origin/HEAD
-git -C "$PAGES" rebase -q origin/HEAD
+# When the branch's PR has merged, start the branch again from the default
+# branch. The squash merge left the branch's commits off the default branch,
+# so a rebase would replay them.
+MERGED=$(gh pr list -R "$REPO" --head "$ENV" --state merged --json headRefOid --jq '.[0].headRefOid')
+if [ -n "$MERGED" ] && [ "$(git -C "$PAGES" rev-parse -q --verify "refs/heads/$ENV")" = "$MERGED" ]; then
+  git -C "$PAGES" switch -q -C "$ENV" origin/HEAD
+else
+  git -C "$PAGES" switch -q "$ENV" 2>/dev/null ||
+    git -C "$PAGES" switch -q -c "$ENV" origin/HEAD
+  git -C "$PAGES" rebase -q origin/HEAD
+fi
 # edit, then:
 {{ v.index }}
 git -C "$PAGES" add -A
@@ -37,14 +45,12 @@ It queues the PR if the repo has a merge queue and merges it otherwise.
 When it prints `MERGED`, the page has landed.
 When it prints `OPEN none`, the PR left the queue, unless it was merging at that moment, so read the PR once more.
 If it is still open, the failed run's log says why: report the failure to the user rather than working around it.
-{% if v.r.view == "wiki" %}
-
-**Never push to the wiki itself.** The repo's workflow copies the default branch to the wiki, and may bring an edit made on the wiki back into the default branch.
-A PR that lacks such an edit can be sent back from the queue: rebase it on the default branch and land it again.
-{% endif %}
 {% else %}
-To push a change is to commit it in the clone, and to land it is to push that commit to the default branch, which needs the user's go-ahead.
-{% if wiki_git %}A wiki's own repo takes no pull requests, so the commit lands directly.{% endif %}
+To commit a change is to commit it in the clone, and to land it is to push that commit to the default branch.
+Landing a change needs the user's go-ahead.
+{% if wiki_git %}
+A wiki's own repo does not take pull requests, so the commit lands directly.
+{% endif %}
 
 ```sh
 ENV=rewrite-<ID with dashes>   # the env, as in Starting
@@ -62,6 +68,15 @@ git -C "$PAGES" pull -q --rebase && git -C "$PAGES" push -q
 ```
 
 Until it lands, show the user the change rendered rather than a URL, since no one else can see it yet.
+{% endif %}
+{% if v.r.view == "wiki" and not wiki_git %}
+
+**Never push to the wiki itself.** The repo's workflow copies the default branch to the wiki, and may bring an edit made on the wiki back into the default branch.
+{% if v.r.land == "pr" %}
+A PR that lacks such an edit can be sent back from the queue: rebase it on the default branch and land it again.
+{% else %}
+A push that lacks such an edit is refused: pull with a rebase and push again.
+{% endif %}
 {% endif %}
 
 ## Conflicts
