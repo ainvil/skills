@@ -422,11 +422,26 @@ class Stdin:
         return cls.data.decode("utf-8", "replace")
 
 
-def from_file(path):
-    return Stdin.read() if path == "-" else read_file(path)
+class Unreadable(Exception):
+    """A file that the draft check cannot read, or a draft on stdin."""
 
 
-def posted_texts(args):
+def from_file(path, draft=False):
+    """The text of a file that a flag names. The draft check does not read
+    stdin, because the post that follows needs it. The draft check fails on a
+    file that it cannot read. The hook leaves that failure to gh."""
+    if not draft:
+        return Stdin.read() if path == "-" else read_file(path)
+    if path == "-":
+        raise Unreadable("the draft check does not read stdin, which gh needs for the post; give the draft as a file")
+    try:
+        with open(os.path.expanduser(path)) as f:
+            return f.read()
+    except OSError as e:
+        raise Unreadable(f"the draft check could not read {path}: {e.strerror}")
+
+
+def posted_texts(args, draft=False):
     """The titles and the bodies that a call of gh with args posts."""
     titles, bodies = [], []
     words = [a for a in args if not a.startswith("-")][:2]
@@ -437,12 +452,12 @@ def posted_texts(args):
             if kind == "title":
                 titles.append(value)
             else:
-                bodies.append(from_file(value) if kind == "file" else value)
+                bodies.append(from_file(value, draft) if kind == "file" else value)
     elif words[:1] == ["api"]:
         for flag, value in flag_values(args, {**API_FIELDS, "--input": None}):
             if flag == "--input":
                 try:
-                    data = json.loads(from_file(value))
+                    data = json.loads(from_file(value, draft))
                 except ValueError:
                     continue
                 if isinstance(data, dict):
@@ -457,7 +472,7 @@ def posted_texts(args):
             if not eq or key not in API_TEXTS:
                 continue
             if API_FIELDS[flag] and v.startswith("@"):
-                v = from_file(v[1:])
+                v = from_file(v[1:], draft)
             (titles if key == "title" else bodies).append(v)
     return [t for t in titles if t.strip()], [b for b in bodies if b.strip()]
 
@@ -526,7 +541,10 @@ def check_draft(args):
     """Checks the text that gh would post with args, as the stand-in does, but
     does not run gh. A skill runs this on a draft before it posts the draft."""
     try:
-        titles, bodies = posted_texts(args)
+        titles, bodies = posted_texts(args, draft=True)
+    except Unreadable as e:
+        print(f"The prose check could not run: {e}.")
+        return 2
     except Exception as e:
         print(f"The prose check could not read the text: {type(e).__name__}: {e}.")
         return 2

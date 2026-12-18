@@ -194,6 +194,17 @@ test("the draft check exits 2 when the judge fails or the arguments post no text
   assert.equal(none.judged, null);
 });
 
+test("the draft check exits 2 on a file that it cannot read, and does not read stdin", () => {
+  const missing = run(`python3 '${script}' --draft pr create --title 'The title' --body-file missing.md`);
+  assert.equal(missing.status, 2);
+  assert.equal(missing.judged, null);
+  const stdin = run(`printf 'The body.\\n' | python3 '${script}' --draft issue comment 3 --body-file -`);
+  assert.equal(stdin.status, 2);
+  assert.equal(stdin.judged, null);
+  const review = run(`python3 '${script}' --draft api repos/o/r/pulls/3/reviews --input missing.json`);
+  assert.equal(review.status, 2);
+});
+
 test("the SessionStart hook puts the stand-in first on PATH once", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wf-prose-path-"));
   const envFile = path.join(dir, "env.sh");
