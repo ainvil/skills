@@ -47,15 +47,22 @@ A root cause there is filed upstream with `/report`, and this issue keeps whatev
 If the line "Fix GitHub issue … end-to-end" above names no issue, list the five most recent open issues and ask which one to fix:
 
 ```sh
-gh issue list --state open --limit 5
+gh issue list --state open --limit 5 --json number,title,blockedBy \
+  --jq '.[] | "#\(.number) \(.title)\([.blockedBy.nodes[] | select(.state == "OPEN") | "#\(.number)"] | if length > 0 then " (waits on \(join(", ")))" else "" end)"'
 ```
+
+Mark each issue that waits on an open issue, so that the user picks one that can be built now.
 
 Strip a leading `#` and read the issue:
 
 ```sh
 N=<issue-number>
-gh issue view "$N" --json number,title,state,body,url,labels,comments
+gh issue view "$N" --json number,title,state,body,url,labels,comments,blockedBy
 ```
+
+**An issue that waits on an open issue** cannot be built yet: its base lacks the change it needs.
+If `blockedBy` lists an issue whose state is `OPEN`, stop, name that issue, and ask whether to wait for it or to build on its unmerged branch, as step 3 describes for an unmerged change elsewhere.
+The `feature` skill files a feature's issues with these links, so this check keeps them in order.
 
 If no issue exists yet, because the user described the work without a number, create one with a short title and a body of one or two lines, then continue with its number.
 If the issue is closed, say so and confirm before continuing.
