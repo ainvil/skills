@@ -1,5 +1,7 @@
 {% block intro %}
-Use this before any issue exists: the skill takes a feature idea and ends in filed issues, each one PR, linked in the order they must land.
+Use this before any issue exists.
+The skill takes a feature idea and files issues for it.
+Each issue becomes one PR, and the issues are linked in the order they must land.
 A small fix needs no plan: file it with `/report`, or fix it with `/fix`, whose step 2 asks when the scope is unclear.
 
 The flow composes other skills:
@@ -40,7 +42,7 @@ Split the plan into issues that each make **one PR** in **one repo**, the repo w
 For each, note:
 
 - **What changes**, as someone who uses the code sees it, and the decisions from step 1 that the issue rests on.
-  Each issue says again what it needs.
+  Each issue restates what it needs.
   The `fix` skill reads it in a session that never saw this conversation.
 - **What it waits on**: the issues whose change it needs before it can be built.
   Name a wait only when the code needs it, not when an order merely looks tidy: two issues that can land in either order do not wait on each other.
@@ -67,7 +69,8 @@ A wait that you find after both issues are filed is added with `gh issue edit <n
 The `fix` skill reads these links: it stops on an issue whose blocker is still open.
 So `/fix` takes the issues in the order that GitHub shows.
 
-Report the filed issues in the order they can land, with their links, and name the ones that wait on nothing, since `/fix` can start on those now.
+Report the filed issues in the order they can land, with their links.
+Name the issues that wait on nothing, because `/fix` can start on those now.
 {% endblock %}
 
 {% block session_title %}
