@@ -132,19 +132,11 @@ def pr_for_branch(slug, branch):
         raise PRUnknown(f"gh could not run: {e.strerror}")
     if p.returncode:
         raise PRUnknown(p.stderr.strip() or f"gh exited with {p.returncode}")
-    prs = json.loads(p.stdout or "[]")
-    return prs[0] if prs else None
-
-
-def pr_line(slug, branch):
-    """The branch's PR, or None, and the line that reports it."""
     try:
-        pr = pr_for_branch(slug, branch)
-    except PRUnknown as e:
-        return None, f"  could not read the PR of branch {branch}: {e}"
-    if pr:
-        return pr, f"  PR #{pr['number']} {pr['state']} {pr['url']}"
-    return None, f"  no PR found for branch {branch}"
+        prs = json.loads(p.stdout or "[]")
+    except ValueError:
+        raise PRUnknown(f"gh printed output that is not JSON: {p.stdout[:200]!r}")
+    return prs[0] if prs else None
 
 
 def closing_issues(body):
@@ -315,8 +307,14 @@ def resume(args, lang):
         since = f"origin/{i['base']}" if i.get("base") else default_branch(repo_dir)
         status, out = git(wt, "rev-list", "--count", f"{since}..HEAD")
         has_commits = not status and bool(out) and out[0] != "0"
-        pr, line = pr_line(repo_slug(repo_dir), i["branch"])
-        print(line)
+        try:
+            pr = pr_for_branch(repo_slug(repo_dir), i["branch"])
+        except PRUnknown as e:
+            print(f"  could not read the PR: {e}")
+            print("  next: PR state unknown -> fix gh access and run 'work continue' again")
+            print()
+            continue
+        print(f"  PR #{pr['number']} {pr['state']} {pr['url']}" if pr else f"  no PR found for branch {i['branch']}")
         print(f"  next: {next_step(dirty, has_commits, ahead, pr)}")
         print()
     print("---")
@@ -385,12 +383,19 @@ def clean(args, lang):
     print(f"Work environment: {env_id}")
     print()
     to_close = []
+    unknown = []
     for repo, i in m["packages"].items():
         wt = os.path.join(d, "worktrees", repo)
         print(f"--- {repo} (branch: {i['branch']}) ---")
         slug = repo_slug(os.path.join(WORKSPACE, repo))
-        pr, line = pr_line(slug, i["branch"])
-        print(line)
+        try:
+            pr = pr_for_branch(slug, i["branch"])
+        except PRUnknown as e:
+            print(f"  could not read the PR: {e}")
+            unknown.append(repo)
+            pr = None
+        else:
+            print(f"  PR #{pr['number']} {pr['state']}" if pr else f"  no PR found for branch {i['branch']}")
         # A merge closes the issues its trailers name only if GitHub linked
         # them, and GitHub has silently stopped linking them before.
         if pr and pr["state"] == "MERGED":
@@ -413,6 +418,9 @@ def clean(args, lang):
         elif ahead:
             print(f"  {ahead} unpushed commit(s)")
         print()
+    if unknown:
+        die(f"Could not read the PR state of {', '.join(unknown)}, so the issues its merge left open "
+            "are unknown. Tell the user, and remove nothing.")
     if to_close:
         print("---")
         print("Issues a merged PR left open (close them before removing):")
