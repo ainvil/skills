@@ -234,9 +234,8 @@ package. Nothing exists twice:
 - The script `scripts/gh-prose-check.py` checks text for `gh` against the
   `writing` skill's catalogue in the same plugin. It does not parse shell. A
   SessionStart hook runs it with `--path`. The script then adds a line to
-  `$CLAUDE_ENV_FILE`, and that line puts `shims/` first on `PATH`. Claude
-  Code runs that file before every Bash command, and pi's extension does
-  the same.
+  `$CLAUDE_ENV_FILE`. That line puts `shims/` first on `PATH`. Claude Code
+  runs that file before every Bash command, and so does pi's extension.
   The stand-in `shims/gh` runs the script with `--gh` and `gh`'s arguments,
   after the shell has expanded them. The script reads the title and the
   body from `gh`'s flags and the files and stdin they name, then runs the

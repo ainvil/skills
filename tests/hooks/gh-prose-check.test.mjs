@@ -101,7 +101,7 @@ test("a mechanical finding stops gh without a model", () => {
   }
 });
 
-test("the check reads a flag grouped after switches, and no letter of another flag's value", () => {
+test("the check reads a flag grouped after switches, and does not read a letter of another flag's value as a flag", () => {
   assert.equal(run("gh pr create -dt 'make it work'").status, 1);
   const r = run("gh release create v1 -Rowner/repo --notes 'The notes.'");
   assert.equal(r.judged, '<body n="1">\nThe notes.\n</body>');

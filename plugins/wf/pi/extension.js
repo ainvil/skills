@@ -15,11 +15,11 @@
 //                           tool's result, as is a PreToolUse hook's
 //   PreCompact              session_before_compact: its output joins the
 //                           summary's instructions
-//   CLAUDE_ENV_FILE         a file per session that SessionStart hooks may
-//                           write shell lines to; the extension reads it
-//                           once they have run, and each bash call runs its
-//                           lines first, once the PreToolUse hooks have let
-//                           the call through
+//   CLAUDE_ENV_FILE         a file per session. SessionStart hooks may
+//                           write shell lines to it. The extension reads the
+//                           file once the hooks have run. Each bash call runs
+//                           those lines first, after the PreToolUse hooks
+//                           have let the call through
 //   skill loading           input (/skill:<name> args) and tool_result (a
 //                           read of a SKILL.md): ${CLAUDE_SKILL_DIR} and the
 //                           arguments are substituted, and each !`command`
