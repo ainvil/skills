@@ -13,6 +13,23 @@ Skip all of it only for a doc-only change, one that no code behaviour or symbol 
 {% include "lang/" + project.language + "/check/where.njk" ignore missing %}
 {% endblock %}
 
+{% block running %}
+## Running a gate
+
+Run every gate through the script below, so that its output stays out of the session:
+
+```sh
+GATES="{{ skill_dir }}/scripts/run-gates.sh"
+"$GATES" <log dir> <name> '<command>' [<name> '<command>' ...]
+```
+
+The log dir is the env's `scratch/gates`, and the script writes each gate's output to `<name>.log` there.
+The script prints one line for each gate that passes.
+For each gate that fails, it prints the exit status, the log's path and the last 40 lines of the log.
+A command must exit non-zero when its gate fails.
+If a runner has an option that prints less, such as a quiet mode or short tracebacks, use it.
+{% endblock %}
+
 {% block the_gates %}
 {% include "lang/" + project.language + "/check/gates.njk" ignore missing %}
 {% endblock %}
@@ -20,5 +37,6 @@ Skip all of it only for a doc-only change, one that no code behaviour or symbol 
 {% block report %}
 ## Report
 
-Surface each failure with its output and stop: the caller, such as `/commit`, does not go on through a red gate.
+Surface each failure with the lines that the script printed for it, and stop: the caller, such as `/commit`, does not go on through a red gate.
+If those lines do not show the cause, search the gate's log for it with `grep -n`, rather than reading the whole log.
 {% endblock %}
