@@ -142,9 +142,9 @@ const QUESTIONS = {
 
 const a = args
 // Every subtask names its tier, so that none runs on the session's model by
-// accident. The skill passes the model of each tier. A run without them,
-// as from an args.json that a skill of an older version wrote, would run
-// every subtask on the session's model, so it stops instead.
+// accident. The skill passes the model of each tier. An older version of
+// the skill wrote an args.json without them. A run from such args would run
+// every subtask on the session's model, so the script stops instead.
 if (!a.models) throw new Error('args.models is missing: pass the model of each tier, as the audit skill describes')
 const tier = name => (a.models[name] ? { model: a.models[name] } : {})
 const readers = a.readers || 2
