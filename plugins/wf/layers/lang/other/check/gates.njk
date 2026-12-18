@@ -8,7 +8,7 @@ Take them from the first of these places that names any, and do not search the R
    Skip a step that needs a secret, a service or a long build, and tell the user which steps you skipped.
 3. The repo's own config: a `Makefile` target, a pre-commit config, or a formatter or linter config.
 
-If none of these names a gate, do not run anything.
+If none of these places names a gate, the repo has no gates to run.
 Never add a linter or formatter config as a side effect of an unrelated change.
 
 If the agent file does not name the gates, file an issue in the repo with `/report`, once in the session.
