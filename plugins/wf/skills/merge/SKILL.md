@@ -2,7 +2,6 @@
 name: merge
 description: Use when the user asks to merge a pull request, as in "merge it", "merge #123", "land this PR", "put it in the queue" or `/merge`.
 argument-hint: "[pr-number]"
-disable-model-invocation: true
 allowed-tools: Bash("${CLAUDE_SKILL_DIR}/../../scripts/render-skill.sh" *)
 ---
 

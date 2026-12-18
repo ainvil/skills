@@ -5,7 +5,7 @@ The flow composes other skills:
 /fix → /audit issue → /work create + add → implement → /commit → /pr → /review → departures → ready
 ```
 
-The workflow for an issue is then `/fix`, and `/merge` once the user runs it.
+The workflow for an issue is then `/fix`, and `/merge` once the user asks for it.
 
 Every fix runs in an isolated work environment from `/work`.
 There is no in-place mode: even a one-line edit goes through `/work`.
@@ -176,6 +176,11 @@ Get that change into this env the way `/work` describes for a dependency at a br
 {% block implement %}
 ## 4. Implement
 
+Make the smallest change that solves the issue.
+Do not add an option, a helper, a test or a clean-up that the issue does not need.
+This limits only what the change covers, not how well it is built.
+Within what the issue needs, follow the `recommendations` rule to choose between a smaller and a sounder design.
+
 Edit inside the env's worktree.
 Every other file the fix produces (repro scripts, logs, drafts) goes in the env's scratch directory, as "Scratch space" in `/work` says.
 When other code must see the change through an installed build, install it into the env as `/work` describes.
@@ -228,11 +233,13 @@ From inside the worktree:
 
 Leave the closing link to `/merge`: do not check whether GitHub linked the trailer, and never patch the body when it has not.
 
-Report the ready PR and stop: this skill ends at a reviewed PR whose departures are settled, marked ready.
+Report the ready PR. This skill ends with a PR that is reviewed, has its departures settled and is marked ready.
 {% if project.integration_branches %}
 For a rewrite's PR, the rewrite's guide, read in step 1, says what follows.
 {% endif %}
-Merging is never one of its steps: it waits for the user to run `/merge`; when they ask in words, tell them to.
+Merging is not one of its steps: the user decides on it.
+End the report with one question, "Merge #<PR>?", as the last line, and stop.
+A yes to that question is the user asking to merge this PR: run `/merge <PR>`.
 `/merge` lands the PR, cleans up the worktree, updates the main checkout, and closes by asking whether to `/work clean` the env.
 {% endblock %}
 
