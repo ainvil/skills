@@ -131,7 +131,8 @@ You're looking for real issues, not style nits.
 **First, the audit.** Have two subagents read the change, with fresh context and without a stake in the PR.
 One checks that the change does what its issue asks for and nothing more.
 The other looks for what goes wrong with the change.
-The audit reads the code and the tests of the PR, with their comments, and leaves the other files to you:
+The audit reads the PR's code and tests, including their comments.
+You read the other files yourself:
 
 ```sh
 gh pr diff {N} --repo {OWNER}/{REPO} > "$SCRATCH/pr{N}.diff"

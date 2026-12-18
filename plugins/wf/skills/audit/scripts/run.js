@@ -209,7 +209,7 @@ function questionPrompt(q, other) {
     ...(change
       ? [
           `1. Read the diff at ${a.diff} once, in full. The code at the change's head is at ${a.tree}.`,
-          a.issue ? `   Read the issue that the change closes, too: ${issue}.` : '   No issue stands behind the change, so take its purpose from the diff.',
+          a.issue ? `   Read the issue that the change closes, too: ${issue}.` : '   The change does not close an issue, so take its purpose from the diff.',
           '   Judge only what the diff adds or changes.',
         ]
       : [
