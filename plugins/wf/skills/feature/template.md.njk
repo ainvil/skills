@@ -26,7 +26,7 @@ Then question the user about the goal, the constraints and the approach, **one q
 - Ask first about what the other answers depend on: the goal before the approach, the data model before the interface.
 - Question each premise, as the `premises` rule describes: ask what use needs it.
   If the code already does what the feature asks, or a smaller change covers the feature, stop here and say so.
-- A concept that has no name yet gets one only once the user agrees to it.
+- Do not name a new concept before the user agrees to the name.
   Propose the name in a question of its own.
 
 Stop asking when no choice is left open that would change what an issue asks for.
@@ -40,7 +40,8 @@ Split the plan into issues that each make **one PR** in **one repo**, the repo w
 For each, note:
 
 - **What changes**, as someone who uses the code sees it, and the decisions from step 1 that the issue rests on.
-  An issue says again what it needs, since `/fix` reads it in a session that never saw this conversation.
+  An issue says again what it needs.
+  The `fix` skill reads it in a session that never saw this conversation.
 - **What it waits on**: the issues whose change it needs before it can be built.
   Name a wait only when the code needs it, not when an order merely looks tidy: two issues that can land in either order do not wait on each other.
 
