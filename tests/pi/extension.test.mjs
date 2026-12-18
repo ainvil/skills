@@ -208,7 +208,9 @@ test("the user's list of providers replaces the file's order, and a pin wins", a
     "anthropic/claude-sonnet-5-5", "a list of the session's provider alone keeps the subagents there");
   assert.deepEqual(await subagentModels("anthropic", available(ANTHROPIC, CODEX.slice(1)), user({ models: { light: "anthropic/claude-haiku-5-5" } })),
     { light: "anthropic/claude-haiku-5-5", standard: "openai-codex/gpt-6.2-sol", strong: "openai-codex/gpt-6.3-astra" },
-    "a pinned tier needs no model in the provider");
+    "a pinned tier does not need a model in the provider");
+  assert.equal((await subagentModels("anthropic", all, user({ subagents: { providers: "google" }, models: "x" }))).standard,
+    "openai-codex/gpt-6.2-sol", "a value of the wrong type counts as unset, as the renderer treats it");
 });
 
 test("the extension hands the skills the models of the other provider", async () => {

@@ -81,7 +81,7 @@ export async function loadUserConfig() {
 
 // Each tier's model for the subagents of a pi session on the provider
 // session, as { tier: "<provider>/<id>" }. The subagents check the
-// session's work, so they run on another provider where one qualifies.
+// session's work, so they run on another provider if one qualifies.
 // A provider qualifies when every tier that the user has not pinned
 // resolves there. The candidates are the providers of user.subagents.providers,
 // in its order, or else the providers of models.yml that signedIn(provider)
@@ -94,10 +94,12 @@ export async function loadUserConfig() {
 export async function subagentModels(session, available, { signedIn = () => false, user = {} } = {}) {
   const tiers = await loadTiers();
   const ids = (p) => available.filter((m) => m.provider === p).map((m) => m.id);
+  const map = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
   const pinned = Object.fromEntries(TIERS
-    .map((t) => [t, user.models?.[t]])
+    .map((t) => [t, map(user.models)[t]])
     .filter(([, m]) => typeof m === "string" && m));
-  const listed = (user.subagents?.providers || []).filter((p) => typeof p === "string");
+  const list = map(user.subagents).providers;
+  const listed = (Array.isArray(list) ? list : []).filter((p) => typeof p === "string");
   const candidates = listed.length ? listed : providers(tiers).filter(signedIn);
   const open = TIERS.filter((t) => !pinned[t]);
   let models = null;

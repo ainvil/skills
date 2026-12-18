@@ -36,7 +36,9 @@ Skills load as `/skill:commit`.
 When a step wants a smaller or a larger model, it names a tier of [`models.yml`](plugins/wf/models.yml), and the extension takes the newest model of that family: Anthropic, OpenAI, an OpenAI subscription (`openai-codex`) or Google.
 The subagents check the session's work, so the extension picks the model from another provider than the session's.
 It takes the first provider of `models.yml` that you signed in to and that has a model for every tier.
-A provider that you use with an API key, which bills each call, runs subagents only if you list it in `subagents.providers` of your user config, which also sets the order.
+A provider that you use with an API key bills each call.
+It runs subagents only if you list it in `subagents.providers` of your user config.
+That list also sets the order.
 Without such a provider, the subagents run on the session's provider.
 
 ## Configuring them for a project
