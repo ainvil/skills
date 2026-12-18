@@ -85,14 +85,17 @@ Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.
 ## Rules
 
 The `wf` plugin also carries rules: how to write for people and for GitHub, how to reason about premises and recommendations, how to watch CI, when to re-check for duplicate issues, what may go into public text, and how to stay inside one's own task env.
-Its SessionStart hook loads them into every session, and again after `/clear` and compaction, so they hold outside the skills too.
+Its SessionStart hook loads the rules that apply to every reply into every session, and again after `/clear` and compaction, so they hold outside the skills too.
 They are templates in `plugins/wf/rules/`, rendered with the project profile; a project turns one off with `rules: {off: [<name>]}`.
 
 A rule with `paths:` in its frontmatter loads only when a tool first reads or edits a matching file, once per session.
+A rule with `commands:`, a list of regular expressions, loads when a Bash command first matches one of them: the plugin refuses that call once, with the rule as the reason, so that the model reads the rule before the command runs.
+The rules on filing issues, watching CI, public text, line breaks and task envs load this way, on commands such as `gh issue create`, `gh pr checks --watch` and `git commit`, or on a path under `.tasks/`.
+A rule may have both; it loads on whichever matches first.
 The language layers' rules work this way: for R, code style, documentation and tests, and roxygen, for `.R`, `.Rd`, `NAMESPACE` and `DESCRIPTION` files.
 A project whose profile names a language gets only that language's rules; any other project gets every layer's.
 
-A project's own rules go in `.claude/skill-config/rules/`, as Markdown (`<name>.md`) or as templates that read the profile (`<name>.md.njk`), with `paths:` where they apply to some files only.
+A project's own rules go in `.claude/skill-config/rules/`, as Markdown (`<name>.md`) or as templates that read the profile (`<name>.md.njk`), with `paths:` or `commands:` if they apply to some files or commands only.
 The `wf` plugin loads them the same way, so they also hold in a session started in a repo below the project, where Claude Code would not read the project's `.claude/rules/`.
 
 ## Hooks

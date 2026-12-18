@@ -201,6 +201,15 @@ package. Nothing exists twice:
   context lost them. The language layers' rules (`layers/lang/<language>/rules/`)
   load this way; a project whose `language` has a layer gets only its
   rules, any other project all of them.
+- A rule with `commands:` (regular expressions) is left out of the
+  SessionStart parts too. A PreToolUse hook on `Bash` runs
+  `render.mjs --command-rules`. The script refuses the first call whose
+  command matches a rule, and gives the matching rules as the reason. It
+  marks those rules with the same markers as the path-scoped rules. A refusal reaches the model before
+  the command runs; added context would reach it only with the result. A
+  rule may have both `paths:` and `commands:`, and loads once. The check
+  tool runs each command in its `commandProbes` and fails when a command
+  rule matches none of them.
 - The same modes with `--project` take the project's own rules from
   `rules/` in its settings directory (`*.md` verbatim, `*.md.njk`
   rendered), labelled "Project rule"; the `wf` plugin's hooks run
@@ -208,7 +217,9 @@ package. Nothing exists twice:
   where a session starts, and the settings directory is found from below.
 - A rule belongs here when it must hold outside any skill (a skill counts
   only while it is loaded) and is about the workflow, not one person's
-  editor or machine.
+  editor or machine. A rule that applies to some files or to some commands
+  gets `paths:` or `commands:`; only a rule that applies to every reply
+  loads at SessionStart.
 
 ## Guards and other hooks
 
