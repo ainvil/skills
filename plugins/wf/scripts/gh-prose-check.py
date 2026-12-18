@@ -221,6 +221,12 @@ def added_lines(repo, base):
     return {p: l for p, l in added.items() if not p.endswith(("package-lock.json", ".lock"))}
 
 
+def letters(text):
+    """The text's letters and digits alone, in lower case. A sentence that spans
+    lines of a comment matches its quote after the comment markers are gone."""
+    return re.sub(r"[^0-9a-z]", "", text.lower())
+
+
 def check_diff(repo, base, message_file=None):
     try:
         added = added_lines(repo, base)
@@ -273,6 +279,10 @@ def check_diff(repo, base, message_file=None):
     if message.strip():
         sections["commit-message"] = message
     habits, error = judge(sections, DIFF_TEXT)
+    # The judge has quoted an example from the catalogue as if the change held
+    # it. A finding counts only if its sentence is in the text that was judged.
+    judged = letters("\n".join(sections.values()))
+    habits = [f for f in habits if letters(f["sentence"]) and letters(f["sentence"]) in judged]
     findings += [f"`{f['habit']}`: \"{f['sentence']}\" → \"{f['rewrite']}\"" for f in habits]
     for f in findings:
         print("- " + f)

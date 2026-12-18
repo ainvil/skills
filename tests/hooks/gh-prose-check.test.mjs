@@ -97,3 +97,34 @@ test("the judge runs only on a command that may post a text", () => {
   for (const command of posts) assert.notEqual(run(command).judged, null, command);
   for (const command of others) assert.equal(run(command).judged, null, command);
 });
+
+// Runs the check of a change in a repo with one commit that adds this text,
+// with a judge that gives this answer.
+function runDiff(text, answer) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wf-prose-diff-"));
+  const repo = path.join(dir, "repo");
+  const git = (...args) => spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+  fs.mkdirSync(repo);
+  git("init", "-q", "-b", "main");
+  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base");
+  fs.writeFileSync(path.join(repo, "notes.md"), text);
+  fs.writeFileSync(path.join(dir, "answer"), JSON.stringify(answer));
+  fs.writeFileSync(path.join(dir, "claude"), `#!/bin/sh\ncat > /dev/null\ncat '${dir}/answer'\n`, { mode: 0o755 });
+  const env = { ...process.env, GH_PROSE_CLAUDE: path.join(dir, "claude") };
+  delete env.PI_CODING_AGENT;
+  return spawnSync("python3", [path.join(plugin, "scripts/gh-prose-check.py"), "--diff", repo, "main"], { env, encoding: "utf8" });
+}
+
+test("the check of a change drops a finding whose sentence the change does not hold", () => {
+  const quoted = { habit: "noun-negation", sentence: "Take no ask of an issue as a need", rewrite: "Do not treat a request as a need." };
+  const r = runDiff("The upload's failure removes the draft.\n", verdict(quoted));
+  assert.equal(r.stdout.trim(), "clean", r.stderr);
+  assert.equal(r.status, 0);
+});
+
+test("the check of a change keeps a finding on a sentence that spans lines of a comment", () => {
+  const spanning = { ...finding, sentence: "The upload's failure removes the draft." };
+  const r = runDiff("// The upload's failure\n// removes the draft.\n", verdict(spanning));
+  assert.match(r.stdout, /event-actor/);
+  assert.equal(r.status, 1);
+});
