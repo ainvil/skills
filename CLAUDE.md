@@ -99,8 +99,9 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
   every skill's `!` injection and every SessionStart hook on the installed
   copy, failing on one that errs or reports a problem.
 - **The prose check in CI** (the `prose` job in `check.yml`) runs
-  `gh-prose-check.py --diff` in the merge queue only, on the change a
-  queued PR brings to `main`. It signs in to Claude by workload identity
+  `gh-prose-check.py --diff` in the merge queue only, on the lines that a
+  queued PR adds to `main`. It does not judge commit messages: the
+  `contribute` skill checks a message when it is written. It signs in to Claude by workload identity
   federation, so a PR's code, a fork's included, gets a token only once
   someone who may merge has queued it; read a PR before queueing it. On a
   PR the job is skipped, which a required check counts as passed. The repo
