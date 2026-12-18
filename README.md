@@ -84,7 +84,17 @@ Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.
 
 ## Rules
 
-The `wf` plugin also carries rules: how to write for people and for GitHub, how to reason about premises and recommendations, what proof a claim of done needs, how to watch CI, how to title a session by its stage, when to re-check for duplicate issues, what may go into public text, and how to stay inside one's own task env.
+The `wf` plugin also carries rules on these topics:
+
+- How to write for people and for GitHub
+- How to reason about premises and recommendations
+- What proof a claim of done needs
+- How to watch CI
+- How to title a session by its stage
+- When to re-check for duplicate issues
+- What may go into public text
+- How to stay inside one's own task env
+
 Its SessionStart hook loads them into every session, and again after `/clear` and compaction, so they hold outside the skills too.
 They are templates in `plugins/wf/rules/`, rendered with the project profile; a project turns one off with `rules: {off: [<name>]}`.
 
