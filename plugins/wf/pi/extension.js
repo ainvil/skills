@@ -15,6 +15,11 @@
 //                           tool's result, as is a PreToolUse hook's
 //   PreCompact              session_before_compact: its output joins the
 //                           summary's instructions
+//   CLAUDE_ENV_FILE         a file per session. SessionStart hooks may
+//                           write shell lines to it. The extension reads the
+//                           file once the hooks have run. Each bash call runs
+//                           those lines first, after the PreToolUse hooks
+//                           have let the call through
 //   skill loading           input (/skill:<name> args) and tool_result (a
 //                           read of a SKILL.md): ${CLAUDE_SKILL_DIR} and the
 //                           arguments are substituted, and each !`command`
@@ -25,6 +30,7 @@
 // for the session's provider (see ../models.yml).
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { pluginRoot, resolveTiers } from "../scripts/models.mjs";
 
@@ -38,8 +44,8 @@ function loadHooks() {
 const abs = (cwd, p) => (p ? path.resolve(cwd, String(p).replace(/^@/, "")) : "");
 
 // Claude Code's name and input for each of pi's built-in tools that a hook
-// can match.
-const TOOLS = {
+// can match. The eval runner, tools/pi-eval.mjs, reads tool calls with it too.
+export const TOOLS = {
   bash: (i) => ({ name: "Bash", input: { command: i.command } }),
   read: (i, cwd) => ({ name: "Read", input: { file_path: abs(cwd, i.path), offset: i.offset, limit: i.limit } }),
   edit: (i, cwd) => ({ name: "Edit", input: { file_path: abs(cwd, i.path),
@@ -140,7 +146,7 @@ export default function wf(pi) {
   });
 
   const hooks = loadHooks();
-  const state = { context: "", models: {}, notes: new Map() };
+  const state = { context: "", models: {}, notes: new Map(), env: "" };
 
   const commands = (event, value) => (hooks[event] || [])
     .filter((m) => matches(m.matcher, value))
@@ -174,7 +180,7 @@ export default function wf(pi) {
     cwd: ctx.cwd,
     hook_event_name: event,
   });
-  const runHook = (h, input, ctx) => run(h.command, input, ctx, { timeout: h.timeout || 60 });
+  const runHook = (h, input, ctx, env = {}) => run(h.command, input, ctx, { timeout: h.timeout || 60, env });
   const runSkillCommand = (ctx) => (cmd, env) => run(cmd, null, ctx, { env });
 
   async function resolveModels(ctx) {
@@ -188,12 +194,18 @@ export default function wf(pi) {
   // the system-prompt section that before_agent_start sets on every run.
   async function sessionStart(source, ctx) {
     await resolveModels(ctx);
+    const dir = path.join(os.tmpdir(), "wf-pi-env");
+    fs.mkdirSync(dir, { recursive: true });
+    const envFile = path.join(dir, `${ctx.sessionManager.getSessionId()}.sh`);
+    fs.writeFileSync(envFile, "");
     const texts = [];
     for (const h of commands("SessionStart", source)) {
-      const o = outcome(await runHook(h, { ...base(ctx, "SessionStart"), source }, ctx));
+      const o = outcome(await runHook(h, { ...base(ctx, "SessionStart"), source }, ctx, { CLAUDE_ENV_FILE: envFile }));
       texts.push(...o.context, ...(o.text ? [o.text] : []));
     }
     state.context = texts.join("\n\n---\n\n");
+    state.env = fs.readFileSync(envFile, "utf8").trim();
+    fs.rmSync(envFile);
   }
 
   // Pi rebuilds the system prompt from the extensions on every start, so a
@@ -231,6 +243,7 @@ export default function wf(pi) {
       }
     }
     if (notes.length) state.notes.set(event.toolCallId, notes);
+    if (name === "Bash" && state.env) event.input.command = `${state.env}\n${event.input.command}`;
   });
 
   pi.on("tool_result", async (event, ctx) => {
