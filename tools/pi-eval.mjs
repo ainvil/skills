@@ -9,10 +9,13 @@
 //   --tag <tag>           only the cases with this tag (repeatable)
 //   --runs <n>            runs per case and arm (default: the case's runs, else 3)
 //   --model <model>       the model of every run (default: the case's, else pi's)
-//   --judge-model <model> the model of the llm graders (default: haiku)
+//   --judge-model <model> the model of the llm graders (default: the light tier
+//                         of models.yml for the run's provider, else the
+//                         run's own model)
 //   --ablation <mode>     with-without (default) also runs each case without
 //                         the plugin; none runs it only with the plugin
-//   --allow-tools <list>  comma-separated gated tools to grant: Bash, Edit, Write
+//   --allow-tools <list>  comma-separated gated tools (Bash, Edit, Write) to
+//                         grant to every case, as in Claude Code
 //   --threshold <0..1>    exit 1 if a case scores below it (default: 1)
 //   -j <n>                runs at once (default: 1)
 //   --json <path>         where to write the result (default:
@@ -27,26 +30,36 @@
 //   so that the skills render with the defaults, as in Claude Code's runs;
 // - No discovered extensions, skills, context files or prompt templates; with
 //   the plugin, its extension and its skills;
-// - The tools of the case's allowed_tools: Read, Grep, Glob and LS as read,
-//   grep, find and ls, and Bash, Edit and Write only if --allow-tools grants
-//   them. Pi loads a skill by reading its SKILL.md, so Skill grants read, and a
-//   read of skills/<name>/SKILL.md counts as a call of Skill with that name;
+// - The non-gated tools of the case's allowed_tools: Read, Grep, Glob and LS
+//   as read, grep, find and ls. Bash, Edit and Write come only from
+//   --allow-tools, which grants them to every case;
 // - The case's max_turns and timeout_seconds, which the runner enforces by
 //   stopping pi.
 //
+// The graders see pi's tool calls as Claude Code's. The plugin's extension
+// gives the names and inputs of read, bash, edit and write, as its hooks see
+// them; grep, find and ls keep pi's inputs. Pi loads a skill by reading its
+// SKILL.md, so Skill grants read, and a read of skills/<name>/SKILL.md is a
+// call of Skill with that name, not of Read.
+//
 // Graders: regex, tool_used, tool_order, file_exists and llm, with the
 // targets last_message, trace, files and a file's contents. A grader of
-// another type or target fails with a note, as does a case.yaml.
+// another type or target errs, and so does a judge that cannot run. A case
+// with a case.yaml or without graders stops the whole run before it starts.
 // Scores follow Claude Code's. A run scores the weighted share of its graders
-// that pass. A case scores the mean of its runs with the plugin. When both
-// arms run, the runner reports but does not score the graders that only show
-// whether the plugin fired (tool_used of Skill, arm: with-only).
+// that pass. A run that errs scores 0, whatever its graders say: pi failed,
+// stopped at max_turns or timeout_seconds, or a grader erred. A case scores
+// the mean of its runs with the plugin. When both arms run, the runner
+// reports but does not score the graders that only show whether the plugin
+// fired (tool_used of Skill, arm: with-only).
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { TOOLS } from "../plugins/wf/pi/extension.js";
+import { resolveTiers } from "../plugins/wf/scripts/models.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const plugin = path.join(root, "plugins", "wf");
@@ -56,7 +69,7 @@ const YAML = createRequire(path.join(plugin, "package.json"))("yaml");
 const argv = process.argv.slice(2);
 const sep = argv.indexOf("--");
 const piArgs = sep < 0 ? [] : argv.slice(sep + 1);
-const opts = { tags: [], allow: [], ablation: "with-without", threshold: 1, j: 1, judge: "haiku",
+const opts = { tags: [], allow: [], ablation: "with-without", threshold: 1, j: 1,
   evalDir: path.join(plugin, "evals") };
 for (let i = 0, a = sep < 0 ? argv : argv.slice(0, sep); i < a.length; i++) {
   const v = () => a[++i];
@@ -86,8 +99,6 @@ function frontmatter(file) {
   return m ? { meta: YAML.parse(m[1]) || {}, body: m[2].trim() } : { meta: {}, body: text.trim() };
 }
 
-const glob = (g) => new RegExp(`^${g.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`);
-
 function findCases(dir) {
   const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -115,7 +126,7 @@ function loadCase(dir) {
 // Tools: Claude Code's names and pi's.
 const TO_PI = { Read: "read", Grep: "grep", Glob: "find", LS: "ls", Bash: "bash", Edit: "edit", Write: "write", Skill: "read" };
 const GATED = new Set(["Bash", "Edit", "Write"]);
-const FROM_PI = { read: "Read", grep: "Grep", find: "Glob", ls: "LS", bash: "Bash", edit: "Edit", write: "Write" };
+const OTHER = { grep: "Grep", find: "Glob", ls: "LS" };
 
 function piTools(c) {
   const names = new Set();
@@ -125,16 +136,11 @@ function piTools(c) {
   return [...names];
 }
 
-// A pi tool call as Claude Code's calls, so that tool_used and tool_order
-// read the same in both: a read of a skill's SKILL.md is also a Skill call.
-function claudeCalls(call) {
+function claudeCall(call, cwd) {
   const args = call.arguments || {};
-  const name = FROM_PI[call.name] || call.name;
-  const input = name === "Read" ? { file_path: args.path } : name === "Bash" ? { command: args.command } : args;
-  const out = [{ tool: name, input }];
-  const skill = name === "Read" && String(args.path || "").match(/skills\/([^/]+)\/SKILL\.md$/);
-  if (skill) out.unshift({ tool: "Skill", input: { skill: skill[1] } });
-  return out;
+  const c = TOOLS[call.name]?.(args, cwd) || { name: OTHER[call.name] || call.name, input: args };
+  const skill = c.name === "Read" && String(c.input.file_path).match(/skills\/([^/]+)\/SKILL\.md$/);
+  return skill ? { tool: "Skill", input: { skill: skill[1] } } : { tool: c.name, input: c.input };
 }
 
 // Pi.
@@ -164,7 +170,7 @@ function runPi(args, { cwd, env, timeout, maxTurns }) {
   });
 }
 
-function summarize(events) {
+function summarize(events, cwd) {
   const messages = events.filter((e) => e.type === "message_end").map((e) => e.message);
   const assistant = messages.filter((m) => m.role === "assistant");
   const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, total: 0 };
@@ -177,8 +183,8 @@ function summarize(events) {
   }
   const last = assistant.at(-1);
   const lastMessage = (last?.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
-  const calls = assistant.flatMap((m) => (m.content || []).filter((c) => c.type === "toolCall")).flatMap(claudeCalls);
-  return { messages, tokens, costUsd, lastMessage, calls, model: last?.model };
+  const calls = assistant.flatMap((m) => (m.content || []).filter((c) => c.type === "toolCall")).map((c) => claudeCall(c, cwd));
+  return { messages, tokens, costUsd, lastMessage, calls, model: last?.model, provider: last?.provider };
 }
 
 function listFiles(dir, rel = "") {
@@ -201,15 +207,37 @@ function target(spec, run) {
 }
 
 function callMatches(call, want) {
+  if (!want) throw new Error("tool_order needs both before and after");
   const w = typeof want === "string" ? { tool: want } : want;
   return call.tool === w.tool && (!w.input_match || new RegExp(w.input_match).test(JSON.stringify(call.input)));
 }
 
-async function judge(criteria, text, workspace) {
+// The judge uses the light tier for the run's provider, chosen among the
+// models that pi lists, in the way the extension resolves a tier. If the
+// provider has no light tier, the judge uses the run's own model.
+const judges = new Map();
+function judgeModel(run) {
+  if (opts.judge) return opts.judge;
+  if (!run.provider) throw new Error("the run reports no model to pick a judge by; pass --judge-model");
+  if (!judges.has(run.provider)) judges.set(run.provider, new Promise((resolve) => {
+    const child = spawn("pi", ["--list-models", ...piArgs], { stdio: ["ignore", "pipe", "ignore"] });
+    let out = "";
+    child.stdout.on("data", (d) => { out += d; });
+    child.on("close", async () => {
+      const ids = out.split("\n").map((l) => l.trim().split(/\s+/)).filter((c) => c[0] === run.provider).map((c) => c[1]);
+      resolve((await resolveTiers(run.provider, ids)).light || `${run.provider}/${run.model}`);
+    });
+  }));
+  return judges.get(run.provider);
+}
+
+async function judge(criteria, text, run) {
   const prompt = `You grade the output of an AI agent against criteria.\n\n<criteria>\n${criteria}\n</criteria>\n\n<output>\n${text}\n</output>\n\nThink briefly, then end with one line that holds only PASS or FAIL.`;
   const args = ["-p", "--mode", "json", "--no-session", "--no-extensions", "--no-skills", "--no-context-files",
-    "--no-prompt-templates", "--no-tools", "--model", opts.judge, ...piArgs, "--", prompt];
-  const votes = await Promise.all([0, 1, 2].map(() => runPi(args, { cwd: workspace, env: process.env, timeout: 300, maxTurns: 2 })));
+    "--no-prompt-templates", "--no-tools", "--model", await judgeModel(run), ...piArgs, "--", prompt];
+  const votes = await Promise.all([0, 1, 2].map(() => runPi(args, { cwd: run.workspace, env: process.env, timeout: 300, maxTurns: 2 })));
+  const failed = votes.find((v) => v.error);
+  if (failed) throw new Error(`judge failed: ${failed.error}`);
   let pass = 0, costUsd = 0;
   const reasons = [];
   for (const v of votes) {
@@ -217,7 +245,7 @@ async function judge(criteria, text, workspace) {
     costUsd += s.costUsd;
     const verdict = s.lastMessage.trim().split("\n").pop().replace(/[^A-Z]/g, "");
     if (verdict === "PASS") pass++;
-    reasons.push(v.error || s.lastMessage.trim().split("\n").slice(-3).join(" "));
+    reasons.push(s.lastMessage.trim().split("\n").slice(-3).join(" "));
   }
   return { passed: pass >= 2, explanation: `${pass} of 3 votes PASS. ${reasons[0]}`.slice(0, 600), costUsd };
 }
@@ -244,7 +272,7 @@ async function grade(g, run) {
       return { passed: a >= 0 && b >= 0 && a < b, explanation: `before at ${a}, after at ${b}` };
     }
     case "file_exists": {
-      const n = run.created.filter((f) => glob(g.path).test(f)).length;
+      const n = run.created.filter((f) => path.matchesGlob(f, g.path)).length;
       const want = g.exists ?? true;
       return { passed: want ? n > 0 : n === 0, explanation: `${n} created files match ${g.path}` };
     }
@@ -254,14 +282,13 @@ async function grade(g, run) {
         const lines = text.split("\n");
         if (lines.length > 24) text = [...lines.slice(0, 12), "…", ...lines.slice(-12)].join("\n");
       }
-      return judge(g.criteria || g.body, text, run.workspace);
+      return judge(g.criteria || g.body, text, run);
     }
     default:
       throw new Error(`grader type ${g.type} is not supported by this runner`);
   }
 }
 
-// One run of a case in one arm.
 async function runCase(c, arm) {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "pi-eval-"));
   fs.mkdirSync(path.join(workspace, ".claude", "skill-config"), { recursive: true });
@@ -277,22 +304,29 @@ async function runCase(c, arm) {
   args.push(...piArgs, "--", c.prompt);
   const env = { ...process.env, ...(c.env || {}), TMPDIR: workspace,
     CLAUDE_SKILLS_USER_CONFIG: path.join(workspace, ".no-user-config.yml") };
-  delete env.CLAUDE_CODE_ENTRYPOINT;
 
   const started = Date.now();
   const p = await runPi(args, { cwd: workspace, env, timeout: c.timeout_seconds ?? 300, maxTurns: c.max_turns ?? 10 });
   const durationSeconds = (Date.now() - started) / 1000;
-  const s = summarize(p.events);
+  const s = summarize(p.events, workspace);
   const run = { ...s, workspace, created: listFiles(workspace).filter((f) => !before.has(f)) };
 
   const both = opts.ablation === "with-without";
   const indicator = (g) => both && g.arm !== "both" && (g.arm === "with-only" || (g.type === "tool_used" && g.tool === "Skill"));
   const allIndicators = c.graders.every(indicator);
   const graders = [];
-  let judgeCostUsd = 0;
+  let judgeCostUsd = 0, error = p.error;
   for (const g of c.graders) {
     let r;
-    try { r = await grade(g, run); } catch (e) { r = { passed: false, explanation: `grader threw: ${e.message}` }; }
+    try {
+      r = await grade(g, run);
+    } catch (e) {
+      // The runner's own refusals carry their reason; anything else is a bug
+      // in the runner, so its stack goes to stderr.
+      if (!/not supported|needs both|judge failed|pass --judge-model/.test(e.message)) console.error(`${c.name} [${arm}] ${g.name}:`, e);
+      r = { passed: false, explanation: `grader erred: ${e.message}` };
+      error ||= `grader ${g.name} erred: ${e.message}`;
+    }
     judgeCostUsd += r.costUsd || 0;
     const withOnly = indicator(g) && !allIndicators;
     graders.push({ name: g.name, type: g.type, passed: r.passed, weight: g.weight ?? 1, withOnly, scored: !withOnly,
@@ -302,7 +336,7 @@ async function runCase(c, arm) {
   const total = scored.reduce((a, g) => a + g.weight, 0);
   const score = total ? scored.reduce((a, g) => a + (g.passed ? g.weight : 0), 0) / total : 0;
   fs.rmSync(workspace, { recursive: true, force: true });
-  return { arm, score: p.error ? 0 : score, passed: !p.error && score === 1, error: p.error, model: s.model,
+  return { arm, score: error ? 0 : score, passed: !error && score === 1, error, model: s.model,
     turns: p.turns, durationSeconds, tokens: s.tokens, costUsd: s.costUsd, judgeCostUsd, graders };
 }
 
@@ -323,7 +357,7 @@ const sd = (xs) => {
 };
 
 let cases = findCases(opts.evalDir);
-if (opts.case) cases = cases.filter((c) => glob(opts.case).test(c.name));
+if (opts.case) cases = cases.filter((c) => path.matchesGlob(c.name, opts.case));
 if (opts.tags.length) cases = cases.filter((c) => (c.tags || []).some((t) => opts.tags.includes(t)));
 if (!cases.length) { console.error("No case matches."); process.exit(1); }
 const bad = cases.filter((c) => c.error);
@@ -369,10 +403,10 @@ fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, JSON.stringify(out, null, 2));
 
 const f = (x, d = 2) => (x == null ? "-" : x.toFixed(d));
-console.log(["case", "score", "sd", "without", "delta", "seconds", "tokens"].join("\t"));
+console.log(["case", "score", "sd", "without", "delta", "seconds", "tokens", "errors"].join("\t"));
 for (const c of out.cases) {
   const a = c.aggregates;
-  console.log([c.name, f(a.score), f(a.scoreSd), f(a.without?.score), f(a.delta), f(a.durationSeconds, 0), f(a.tokens, 0)].join("\t"));
+  console.log([c.name, f(a.score), f(a.scoreSd), f(a.without?.score), f(a.delta), f(a.durationSeconds, 0), f(a.tokens, 0), a.errors + (a.without?.errors || 0)].join("\t"));
 }
 console.log(`Wrote ${file}`);
 process.exit(out.aggregates.casesPassed === out.aggregates.casesTotal ? 0 : 1);
