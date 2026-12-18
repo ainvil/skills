@@ -83,7 +83,7 @@ Check first whether a `pkill -f` of your own matched its own shell (see `/pr`).
 ### The monitor will die mid-wait: plan for it
 
 A monitor lives and dies with the session that armed it, and a queue wait routinely outlives one.
-Expect it to come back `stopped` with no verdict: that says the queue is now unobserved, not that it is still queued.
+Expect it to expire or to come back `stopped`, with no verdict: that says the queue is now unobserved, not that the PR is still queued.
 
 Recover in this order, ahead of anything else in the turn:
 
