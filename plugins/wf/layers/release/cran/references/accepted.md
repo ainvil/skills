@@ -85,8 +85,9 @@ The one tool that reads the suffix is pkgdown under `development: mode: auto` (p
 
 ## Merge, when asked
 
-Once CI is green on the bump, report that the tag exists and the bump is in, and stop: the merge is the user's, who runs `/merge`.
-Acceptance is the precondition, never the request; when they ask in words, tell them to run `/merge`.
+Once CI is green on the bump, report that the tag exists and the bump is in.
+The merge is the user's: end the report with one question, "Merge #<PR>?", and stop.
+Acceptance is the precondition, never the request; a yes to that question, or the user asking in words, is the request, and you then run `/merge <PR>`.
 That `/merge` is one of this release's steps, so it ends without its closing question about `/work clean`: the env is cleaned below.
 
 The issue closes on the merge through the `Fixes #<n>` trailer, so the boxes after it are ticked in a closed issue, which is correct. Add the CRAN URL and the released version as a comment rather than reopening it.

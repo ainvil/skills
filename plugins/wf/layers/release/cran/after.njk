@@ -4,7 +4,7 @@ Read [accepted.md]({{ plugin_root }}/layers/release/cran/references/accepted.md)
 1. Tag and release with `usethis::use_github_release()` from the work env, **before** merging, while `CRAN-SUBMISSION` is still there.
 2. Verify the tag and release; join the release body's lines.
 3. Commit the next patch under a `(development version)` heading to the prep PR, and push.
-4. Report the tag and the bump's green CI, then wait for the user to run `/merge`.
+4. Report the tag and the bump's green CI, then ask the user whether to merge, and run `/merge` on their yes.
 5. Clean the env with `/work clean` once the merge has landed, without asking.
 6. A few days later, the CRAN landing page: flavours and "Additional issues".
 

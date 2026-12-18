@@ -5,7 +5,7 @@ The flow composes other skills:
 /fix → /audit issue → /work create + add → implement → /commit → /pr → /review → departures → ready
 ```
 
-The workflow for an issue is then `/fix`, and `/merge` once the user runs it.
+The workflow for an issue is then `/fix`, and `/merge` once the user asks for it.
 
 Every fix runs in an isolated work environment from `/work`.
 There is no in-place mode: even a one-line edit goes through `/work`.
@@ -233,11 +233,13 @@ From inside the worktree:
 
 Leave the closing link to `/merge`: do not check whether GitHub linked the trailer, and never patch the body when it has not.
 
-Report the ready PR and stop: this skill ends at a reviewed PR whose departures are settled, marked ready.
+Report the ready PR: this skill ends at a reviewed PR whose departures are settled, marked ready.
 {% if project.integration_branches %}
 For a rewrite's PR, the rewrite's guide, read in step 1, says what follows.
 {% endif %}
-Merging is never one of its steps: it waits for the user to run `/merge`; when they ask in words, tell them to.
+Merging is never one of its steps, but the user decides on it next.
+End the report with one question, "Merge #<PR>?", as the last line, and stop.
+A yes to that question is the user asking to merge this PR: run `/merge <PR>`.
 `/merge` lands the PR, cleans up the worktree, updates the main checkout, and closes by asking whether to `/work clean` the env.
 {% endblock %}
 
