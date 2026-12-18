@@ -3,7 +3,9 @@
 The general catalogue, which the audit skill ships: one row per habit, in the order that `/audit list` prints.
 Each habit's entry is `habits/<id>.md` next to this file.
 A project adds habits of its own in its settings for the skill, and what it counts as not one of these.
-Rows run from the shape of the code through its cost and the reporting of errors to tests and comments; the Group column says which, and the audit of an issue or a change gives each group one subtask.
+The rows start with the shape of the code, then cover its cost and how it reports errors, and end with tests and comments.
+The Group column names the group of each row.
+The audit of an issue or a change gives each of its two subtasks some of the groups.
 The Issue column says whether a habit bears on a request, and so whether an issue's audit includes it.
 The Applies column says what part of a code base a habit is judged in: `code`, the code that production runs; `tests`, the tests and their helpers; `comments`, the comments in either.
 Docs and other prose are no part of the audit: the `writing` skill checks them, and the prose of comments too.

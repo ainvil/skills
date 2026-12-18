@@ -61,7 +61,7 @@ jobs:
           node-version: 22
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code@2.1.337
-      - name: Judge the added lines and the commit messages
+      - name: Judge the added lines
         env:
           RULE: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
           ORG: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
@@ -85,7 +85,8 @@ jobs:
             curl -sS https://api.anthropic.com/v1/oauth/token -H "content-type: application/json" --data @- |
             jq -er '.access_token // error(tojson)')
           echo "::add-mask::$ACCESS"
-          git log --no-merges --format='%B%n' "$BASE_SHA..HEAD" > "$RUNNER_TEMP/messages.txt"
+          # The check judges only the lines that reach main. The contribute skill
+          # checks a commit message when it is written.
           # The short-lived token reaches only this one process.
           ANTHROPIC_AUTH_TOKEN="$ACCESS" \
-            python3 plugins/wf/scripts/gh-prose-check.py --diff . "$BASE_SHA" "$RUNNER_TEMP/messages.txt"
+            python3 plugins/wf/scripts/gh-prose-check.py --diff . "$BASE_SHA"

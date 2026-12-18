@@ -128,19 +128,25 @@ The audit in section 4 still needs the head on disk whenever the PR changes code
 
 You're looking for real issues, not style nits.
 
-**First, the audit.** Have subagents read the change against the habit catalogue, with fresh context and without a stake in the PR.
-The audit takes the PR by file: it reads the code and the tests, each habit in the part it applies to, comments included, and leaves the rest to you:
+**First, the audit.** Have two subagents read the change, with fresh context and without a stake in the PR.
+One checks that the change does what its issue asks for and nothing more.
+The other looks for what goes wrong with the change.
+The audit reads the PR's code and tests, including their comments.
+You read the other files yourself:
 
 ```sh
 gh pr diff {N} --repo {OWNER}/{REPO} > "$SCRATCH/pr{N}.diff"
 ```
 
 ```
-/audit change $SCRATCH/pr{N}.diff <the head: $SCRATCH/pr{N} or the worktree> {OWNER}/{REPO}
+/audit change $SCRATCH/pr{N}.diff <the head: $SCRATCH/pr{N} or the worktree> {OWNER}/{REPO} <the issue it closes>
 ```
 
-Each finding comes back with its habit, its file and lines, its evidence and its replacement.
-Weigh each one: a finding you agree with is a finding of the review, and one you leave needs a reason, given with the findings.
+Each finding comes back with its ID, its file and lines, its evidence and what to do instead.
+The subagents ran nothing, so check each one yourself.
+A finding you agree with is a finding of the review, and one you leave needs a reason, given with the findings.
+If a `scope` finding on your own PR shows more than the issue asks for, take that part out, or ask the user whether it stays.
+Audit a PR once: read the fixes and any later push yourself.
 The audit also lists the files it left out: docs, prose and metadata, which no code habit applies to.
 If the `writing` skill is installed, run `/writing check` on each of them that is prose, and on the comments the diff adds, gathered into one file in `$SCRATCH`; its findings are findings of the review too.
 A PR that changes no code gets only this check, and no audit.
