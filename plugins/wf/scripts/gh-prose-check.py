@@ -37,6 +37,14 @@ GH_PROSE_PI names the command. It uses the standard tier that the extension
 resolved for the session's provider, or pi's default model if there is
 none.
 
+Run as `gh-prose-check.py --draft <gh args>`, it checks the text that gh
+would post with those arguments, as the stand-in does, but does not run gh.
+A skill runs it on a draft before it posts the draft, so that the hook does
+not refuse the post later. The judge is not deterministic, so a text that
+passed can still draw a finding when it is posted. With findings it prints
+them and exits 1; without, it prints "clean" and exits 0; if it cannot run,
+it says why and exits 2.
+
 Run by hand as `gh-prose-check.py --diff <repo> <base> [<message file>]`,
 it checks a change to a repo instead. It reads the lines that the working
 tree adds since its merge base with <base>, committed or not, and the
@@ -414,11 +422,26 @@ class Stdin:
         return cls.data.decode("utf-8", "replace")
 
 
-def from_file(path):
-    return Stdin.read() if path == "-" else read_file(path)
+class Unreadable(Exception):
+    """A file that the draft check cannot read, or a draft on stdin."""
 
 
-def posted_texts(args):
+def from_file(path, draft=False):
+    """The text of a file that a flag names. The draft check does not read
+    stdin, because the post that follows needs it. The draft check fails on a
+    file that it cannot read. The hook leaves that failure to gh."""
+    if not draft:
+        return Stdin.read() if path == "-" else read_file(path)
+    if path == "-":
+        raise Unreadable("the draft check does not read stdin, which gh needs for the post; give the draft as a file")
+    try:
+        with open(os.path.expanduser(path)) as f:
+            return f.read()
+    except OSError as e:
+        raise Unreadable(f"the draft check could not read {path}: {e.strerror}")
+
+
+def posted_texts(args, draft=False):
     """The titles and the bodies that a call of gh with args posts."""
     titles, bodies = [], []
     words = [a for a in args if not a.startswith("-")][:2]
@@ -429,12 +452,12 @@ def posted_texts(args):
             if kind == "title":
                 titles.append(value)
             else:
-                bodies.append(from_file(value) if kind == "file" else value)
+                bodies.append(from_file(value, draft) if kind == "file" else value)
     elif words[:1] == ["api"]:
         for flag, value in flag_values(args, {**API_FIELDS, "--input": None}):
             if flag == "--input":
                 try:
-                    data = json.loads(from_file(value))
+                    data = json.loads(from_file(value, draft))
                 except ValueError:
                     continue
                 if isinstance(data, dict):
@@ -449,7 +472,7 @@ def posted_texts(args):
             if not eq or key not in API_TEXTS:
                 continue
             if API_FIELDS[flag] and v.startswith("@"):
-                v = from_file(v[1:])
+                v = from_file(v[1:], draft)
             (titles if key == "title" else bodies).append(v)
     return [t for t in titles if t.strip()], [b for b in bodies if b.strip()]
 
@@ -497,12 +520,10 @@ def run_gh(args):
     sys.exit(subprocess.run([gh, *args], input=Stdin.data).returncode)
 
 
-def check_gh(args):
-    """Runs gh with args, unless the text it posts breaks a writing habit."""
+def check_posted(titles, bodies):
+    """The findings on the titles and the bodies that gh posts, and None or the
+    reason the check could not run."""
     try:
-        titles, bodies = posted_texts(args)
-        if not titles and not bodies:
-            run_gh(args)
         findings, error = mechanical(titles, bodies)
         if not findings:
             sections = {**{f'title n="{i}"': t for i, t in enumerate(titles, 1)},
@@ -511,8 +532,47 @@ def check_gh(args):
             habits, judged = judge(sections, GH_TEXT, timeout=90)
             findings = [f"`{f['habit']}`: \"{f['sentence']}\" → \"{f['rewrite']}\"" for f in habits]
             error = error or judged
+        return findings, error
     except Exception as e:
-        findings, error = [], f"{type(e).__name__}: {e}"
+        return [], f"{type(e).__name__}: {e}"
+
+
+def check_draft(args):
+    """Checks the text that gh would post with args, as the stand-in does, but
+    does not run gh. A skill runs this on a draft before it posts the draft."""
+    try:
+        titles, bodies = posted_texts(args, draft=True)
+    except Unreadable as e:
+        print(f"The prose check could not run: {e}.")
+        return 2
+    except Exception as e:
+        print(f"The prose check could not read the text: {type(e).__name__}: {e}.")
+        return 2
+    if not titles and not bodies:
+        print("These gh arguments do not post any text, so there is nothing to check.")
+        return 2
+    findings, error = check_posted(titles, bodies)
+    for f in findings:
+        print("- " + f)
+    if findings:
+        return 1
+    if error:
+        print(f"The writing habits could not be judged: {error}.")
+        return 2
+    print("clean")
+    return 0
+
+
+def check_gh(args):
+    """Runs gh with args, unless the text it posts breaks a writing habit."""
+    try:
+        titles, bodies = posted_texts(args)
+    except Exception as e:
+        titles, bodies, findings, error = [], [], [], f"{type(e).__name__}: {e}"
+    else:
+        if not titles and not bodies:
+            run_gh(args)
+        findings, error = check_posted(titles, bodies)
     if findings:
         print("gh did not run: the text for GitHub breaks the writing habits (the writing skill has each habit's entry). "
               "Rewrite these sentences, keeping their meaning, then run the command again:\n- " + "\n- ".join(findings),
@@ -542,8 +602,10 @@ def main():
         put_on_path()
     elif len(sys.argv) > 1 and sys.argv[1] == "--diff" and len(sys.argv) in (4, 5):
         sys.exit(check_diff(*sys.argv[2:]))
+    elif len(sys.argv) > 2 and sys.argv[1] == "--draft":
+        sys.exit(check_draft(sys.argv[2:]))
     else:
-        print("usage: gh-prose-check.py --diff <repo> <base> [<message file>] | --gh <gh args> | --path")
+        print("usage: gh-prose-check.py --diff <repo> <base> [<message file>] | --draft <gh args> | --gh <gh args> | --path")
         sys.exit(2)
 
 

@@ -99,7 +99,18 @@ The reviewer reads this, and filler costs their attention.
   Say "applied", or name the commit by its subject.
 - **Don't hard-wrap prose.** GitHub flows paragraphs on render, so write each paragraph on one line; tables, code blocks and lists wrap by their structure.
   The `github-prose` rule covers the rest of the mechanics, such as never opening a sentence or the title on inline code.
-- **Check the title and body with the `writing` skill** (`/writing check`), if it is installed, before you create or edit the PR, and apply its rewrites.
+- **Check the title and body with the prose check** before you create or edit the PR.
+  Give it the arguments that you will give `gh`, as in:
+
+  ```sh
+  python3 "{{ skill_dir }}/../../scripts/gh-prose-check.py" --draft pr create --title "$TITLE" --body-file "$BODY"
+  ```
+
+  It runs the check that the stand-in for `gh` runs on the post, but does not post.
+  Rewrite each finding as the habit's entry in the `writing` skill says, then run the check again until it prints `clean`.
+  The check does not judge `coined-term` and `borrowed-phrasing`, because it does not see the conversation.
+  Run `/writing check <draft> coined-term borrowed-phrasing` for those two.
+  If the check cannot run (exit 2), run `/writing check` on the title and body instead.
   A title is read first and alone, often in a list, so it gets the closest read.
 {% endblock %}
 

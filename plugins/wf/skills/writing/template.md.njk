@@ -12,7 +12,8 @@ The arguments, `$ARGUMENTS`, name a command.
 With none, run `check` on the draft at hand if there is one, and print the index otherwise.
 
 - The command `list` prints the index of [Habits](#habits) and nothing else.
-- The command `check [file]` checks a draft, as [Check](#check) describes: the file, or the draft that the conversation is about.
+- The command `check [file] [habit...]` checks a draft, as [Check](#check) describes: the file, or the draft that the conversation is about.
+  The IDs of habits after the file limit the check to those habits.
 - The command `add` weighs the user's latest correction for a new habit, as [Adding to the catalogue](#adding-to-the-catalogue) describes.
 {% endblock %}
 
@@ -29,7 +30,7 @@ Each habit's entry is `references/habits/<id>.md`: what the writer does, what th
 {% block check %}
 ## Check
 
-1. **Read the entries.** Read every habit's entry under `{{ skill_dir }}/references/habits/`.
+1. **Read the entries.** Read every habit's entry under `{{ skill_dir }}/references/habits/`, or only the entries of the habits that the command names.
    For a draft of more than about 500 words, give the draft's path and the habits directory to a subagent and have it run steps 2 and 3, so that the entries stay out of this session's context.
 {% if models.standard %}
    Start the subagent on `{{ models.standard }}`, the model of the `standard` tier.
