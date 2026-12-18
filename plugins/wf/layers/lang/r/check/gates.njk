@@ -23,7 +23,8 @@ Drive it to zero.
 Before changing code over a "no visible binding" or "no visible global function" lint, read [stale-lints.md]({{ plugin_root }}/layers/lang/r/check/stale-lints.md).
 There is no Air gate, even if a repo has an `air.toml`: CI does not run Air.
 {% elif project.formatting_gate == "air" %}
-**The formatting gate is Air on every package**: run `"$GATES" scratch/gates air 'air format --check "$WT"'`; on a diff, run `air format` and stage its output.
+**The formatting gate is Air on every package**: run `"$GATES" scratch/gates air 'air format --check "$WT"'`.
+If the check reports a diff, run `air format` and stage the files that Air changed.
 Do not hand-format to a style read off the source: Air's output is the contract.
 {% else %}
 **The formatting gate is per repo: detect it.**
