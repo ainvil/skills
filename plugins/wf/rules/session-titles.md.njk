@@ -1,0 +1,72 @@
+{% if titles %}
+# Session titles: name each session by the stage of its work
+
+Many sessions run at once, and the list of sessions is how the user finds one.
+A title that the app generates names the first prompt and never changes, so every long session looks alike.
+So retitle the session each time its work moves to another stage, whether a skill is loaded or not.
+{% include setup_file("title.njk") %}
+
+If setting the title fails, tell the user, and try again at the next stage.
+One failure does not mean that titles do not apply to the session.
+
+## Grammar
+
+    Mode repo#issue[/pr]: [n/N] stage
+
+A line of the session list holds about 42 characters, so keep the title shorter than that.
+Name a repo by its short name, without a prefix that all of the project's repos share.
+Once a PR exists, show both numbers, as in `pkg#412/418`, and drop the issue number if the title would be too long.
+Name the repo that the change lands in.
+For `Report`, that is the repo where the issue is filed.
+
+    Fix pkg#412: [1/8] exploring
+    Fix pkg#412: [1/8] scope?
+    Fix pkg#412/418: [4/8] CI red
+    Review ui#377: comments drafted
+    Release pkg 0.4.0: [3/5] CRAN wait
+    Misc pkg: why deps re-resolve on load
+
+The modes are `Fix`, `Review`, `Release`, `Report`, `Audit` and `Misc`, and a project's own skills may add modes of their own.
+Work without a pipeline of its own is `Misc`, and its free text says what the session does: a question about the code, a one-off refactor, a change to tooling.
+
+A `Fix` title carries the number of its stage out of 8, and a `Release` title out of 5; the other modes do not carry a number.
+The number names the stage that the work is at, not its progress, so it can go back.
+Change requests move a fix from 5 back to 3, and a PR that the merge queue ejects moves from 6 back to 3.
+
+## Stages
+
+The stage word says whether the session waits on the user, so take it from the table below rather than inventing one.
+
+| n | Fix: the agent works | Fix: waits on the user |
+|---|---|---|
+| 1 | `exploring` | `scope?` |
+| 2 | `building` | `departures?` |
+| 3 | `PR open` | |
+| 4 | `CI running` | `CI red` |
+| 5 | | `merge?`, `changes` |
+| 6 | `merging`, `queued` | `ejected` |
+| 7 | `cleanup` | `clean?` |
+| 8 | `done` | |
+
+The other modes have no numbers:
+
+- **Review:** `reading`, then `mode?` while the user picks between a review and a take-over, then `comments drafted`. A take-over runs `fixing` and `CI running` in between.
+- **Report:** `investigating`, then `draft ready`.
+- **Audit:** `reading`, then `findings?` while the user picks what to file, then `filed`.
+- **Release:** the stages that the `release` skill names for the project's release target.
+
+## When to set it
+
+Set the title when the stage changes, not on every turn.
+A whole fix takes about eight changes, at the moments that the skills mark:
+
+1. The issue is understood, or a question about its scope goes to the user.
+2. The branch is built.
+3. The PR is open.
+4. A CI verdict comes back.
+5. Review comments arrive, or the PR waits for the user's call to merge.
+6. The merge is done.
+7. The worktree is removed.
+
+Work outside a skill, such as `/work`, `/check` or plain conversation, gets a title by the same grammar.
+{% endif %}

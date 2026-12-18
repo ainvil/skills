@@ -314,9 +314,11 @@ async function loadRules() {
       const fm = src.match(/^---\n([\s\S]*?)\n---\n/);
       const paths = fm ? (yaml.parse(fm[1]) || {}).paths || [] : [];
       const body = fm ? src.slice(fm[0].length) : src;
-      const text = file.endsWith(".njk") ? env.renderString(body, context) : body;
-      return { name, paths, text: `${projectRules ? "Project rule" : "Rule"} \`${name}\`:\n\n${text.trim()}` };
-    });
+      const text = (file.endsWith(".njk") ? env.renderString(body, context) : body).trim();
+      return { name, paths, text: text && `${projectRules ? "Project rule" : "Rule"} \`${name}\`:\n\n${text}` };
+    })
+    // The renderer leaves out a rule that renders to nothing, such as a rule for a front end that cannot use it.
+    .filter((r) => r.text);
 }
 function pack(rules, label, after = "") {
   const parts = [];
