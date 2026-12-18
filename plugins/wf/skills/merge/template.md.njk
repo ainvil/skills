@@ -260,20 +260,18 @@ Worktrees that hold submodules here:
 
 Only for a worktree in a `/work` env (`ID` set).
 A merge empties the env without removing it: the worktree and branch are gone, but the manifest, the scratch directory and what the language layer added, such as a task library, stay.
-**Close the merge by asking the user whether to run `/work clean` on it, as a question they answer.**
-Printing `/work clean "$ID"` as a suggestion reads as finished, does not ask for a decision, and leaves the env behind.
 
-First check whether the env still holds work in flight, with `ls "$ENV/worktrees"`.
-Each `/merge` removes its own worktree, so one still present belongs to a PR that has not landed; the manifest cannot tell you this, since it still lists the package just merged.
-
-- **Worktrees remain:** keep the env, name the packages still in flight, and do not ask.
-  The `/merge` that lands the last one asks.
-- **None remain:** ask in plain text, as the last line of the report: "Remove the `<ID>` work env with `/work clean`?"
+Run `/work finish "$ID"` once steps 3 to 5 are done, in the same turn as the merge's confirmation.
+It reads the state of every PR of the env.
+If all have merged, it prints the question for the user: ask it word for word, as the last line of the report.
+If not, it names the repos still in flight: keep the env, name them, and do not ask.
 
 A yes is the authorisation `/work clean` needs, so run `/work clean "$ID"` straight away, without asking again.
 A no ends the task with the env in place: say so, and do not ask a second time.
 
-**The exception is a merge that is one of a `release`'s steps**, the user's `/merge` of a release's prep PR in the session that ran `/release`. That skill cleans its env itself once the release is through, so the question would put to the user a decision the procedure has already made.
+**The exception is a merge that is one of a `release`'s steps**, the user's `/merge` of a release's prep PR in the session that ran `/release`.
+Skip this step there.
+The `/release` skill cleans its env itself once the release is through, so the question would ask the user to decide what the procedure has already decided.
 {% endblock %}
 
 {% block session_title %}
