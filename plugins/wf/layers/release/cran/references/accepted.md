@@ -86,8 +86,8 @@ The one tool that reads the suffix is pkgdown under `development: mode: auto` (p
 ## Merge, when asked
 
 Once CI is green on the bump, report that the tag exists and the bump is in.
-The merge is the user's: end the report with one question, "Merge #<PR>?", and stop.
-Acceptance is the precondition, never the request.
+Only the user decides whether to merge, so end the report with one question, "Merge #<PR>?", and stop.
+Once CRAN accepts the package, the PR may merge, but only the user can ask for the merge.
 If the user answers yes, or asks in words to merge, run `/merge <PR>`.
 That `/merge` is one of this release's steps, so it ends without its closing question about `/work clean`: the env is cleaned below.
 
