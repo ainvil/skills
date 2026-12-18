@@ -14,7 +14,7 @@
 // --project, and fails on a part at or
 // above the hook's cap, more parts than hooks.json has entries, a leftover
 // tag or a profile problem. It also fails on a call to agent() in a skill's
-// script that names no tier of models.yml.
+// script that does not name a tier of models.yml.
 //   node tools/check-templates.mjs [<skill-config dir>...]
 // e.g. node tools/check-templates.mjs ~/src/*/.claude/skill-config
 import { execFileSync, spawnSync } from "node:child_process";
@@ -156,7 +156,7 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
 fs.rmSync(tmp, { recursive: true, force: true });
 
 // Every subtask that a skill's workflow script starts names a tier of
-// models.yml, as `...tier('standard')`, since one that names none runs on the
+// models.yml, as `...tier('standard')`. A subtask that does not name a tier runs on the
 // session's model. The script's tier() reads the model from the args.
 // The check reads the text between agent( and its closing parenthesis, with
 // whole-line comments left out. It cannot see options that a call takes
@@ -181,7 +181,7 @@ for (const p of fs.readdirSync(path.join(root, "plugins"))) {
         if (!tierRe.test(src.slice(m.index, i))) untiered.push(src.slice(0, m.index).split("\n").length);
       }
       const label = path.relative(root, file);
-      console.log(`${untiered.length ? "FAIL" : "ok  "} ${label}${untiered.length ? `  agent() names no tier on line ${untiered.join(", ")}` : ""}`);
+      console.log(`${untiered.length ? "FAIL" : "ok  "} ${label}${untiered.length ? `  agent() does not name a tier, on line ${untiered.join(", ")}` : ""}`);
       if (untiered.length) failed++;
     }
   }

@@ -74,7 +74,8 @@ The procedure of `/audit run <id> <repo> [path]`.
    ```
 
 5. **Read.**
-   Write the `args` to `<env>/scratch/args.json`: `habit`, the ID; `entry`, the absolute path of the habit's entry: `{{ skill_dir }}/references/habits/<id>.md`, or the project's `{{ settings_dir or ".claude/skill-config" }}/audit/habits/<id>.md` for a habit of the project's own, or, if both have one, `<env>/scratch/entry-<id>.md` with the general entry followed by the project's; `repo`; `branch`; `base`, the commit from step 2; `env` and `worktree`, the absolute paths of the env and of the repo's worktree in it; `parts`, the parts from step 3; `readers`, 2; `filed`, the issues from step 4; `models`, `{{ models | dump }}`; and `notes`, the lines that the skill's section "Reading notes" gives, with their paths filled in.
+   Write the `args` to `<env>/scratch/args.json`: `habit`, the ID; `entry`, the absolute path of the habit's entry: `{{ skill_dir }}/references/habits/<id>.md`, or the project's `{{ settings_dir or ".claude/skill-config" }}/audit/habits/<id>.md` for a habit of the project's own, or, if both have one, `<env>/scratch/entry-<id>.md` with the general entry followed by the project's; `repo`; `branch`; `base`, the commit from step 2; `env` and `worktree`, the absolute paths of the env and of the repo's worktree in it; `parts`, the parts from step 3; `readers`, 2; `filed`, the issues from step 4; and `notes`, the lines that the skill's section "Reading notes" gives, with their paths filled in.
+   Add `models` as well, the model of each tier: `{{ models | dump }}`.
    The script starts two subtasks that read each part in full for the habit, on the model of the `standard` tier.
    It starts one more subtask that merges the duplicates across all parts, on the model of the `standard` tier.
    Each subtask that reads verifies each candidate.

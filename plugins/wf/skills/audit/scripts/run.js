@@ -141,7 +141,7 @@ const QUESTIONS = {
 }
 
 const a = args
-// Every subtask names its tier, so that none runs on the session's model by
+// Every subtask names its tier, so that a subtask never runs on the session's model by
 // accident. The skill passes the model of each tier. An older version of
 // the skill wrote an args.json without them. A run from such args would run
 // every subtask on the session's model, so the script stops instead.
