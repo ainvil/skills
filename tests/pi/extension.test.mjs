@@ -176,15 +176,14 @@ test("the audit renders pi's workflow tool, without Claude Code's monitoring", a
   assert.doesNotMatch(r.text, /status\.py/);
 });
 
-test("each bash call runs the file that SessionStart hooks write to CLAUDE_ENV_FILE, after the guards", async () => {
+test("each bash call runs the lines that SessionStart hooks write to CLAUDE_ENV_FILE, after the guards", async () => {
   const { emit } = fakePi();
   await emit("session_start", { reason: "startup" });
   const event = { toolName: "bash", toolCallId: "env-1", input: { command: "gh pr view 3" } };
   assert.equal((await emit("tool_call", event))?.block, undefined);
-  const [first, ...rest] = event.input.command.split("\n");
-  assert.equal(rest.join("\n"), "gh pr view 3");
-  const file = first.match(/^\. '(.+)'$/)[1];
-  assert.match(fs.readFileSync(file, "utf8"), /plugins\/wf\/shims/, "the prose check's stand-in for gh goes on PATH");
+  const lines = event.input.command.split("\n");
+  assert.equal(lines.at(-1), "gh pr view 3");
+  assert.match(lines.slice(0, -1).join("\n"), /plugins\/wf\/shims/, "the prose check's stand-in for gh goes on PATH");
   const blocked = { toolName: "bash", toolCallId: "env-2", input: { command: "git push --force origin x" } };
   assert.equal((await emit("tool_call", blocked))?.block, true);
   assert.equal(blocked.input.command, "git push --force origin x");

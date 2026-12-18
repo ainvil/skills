@@ -163,7 +163,7 @@ package. Nothing exists twice:
   - SessionStart runs on `session_start` and `session_compact`, and its
     text goes into the system prompt. Its commands get a
     `CLAUDE_ENV_FILE`. When the PreToolUse hooks let a bash call through,
-    the call runs that file before its command.
+    the call runs the lines of that file before its command.
   - PreToolUse runs on `tool_call`, where a deny blocks the call.
   - PostToolUse runs on `tool_result`.
   - PreCompact runs on `session_before_compact`, and its text joins the

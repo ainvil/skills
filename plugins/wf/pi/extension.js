@@ -16,9 +16,10 @@
 //   PreCompact              session_before_compact: its output joins the
 //                           summary's instructions
 //   CLAUDE_ENV_FILE         a file per session that SessionStart hooks may
-//                           write shell lines to; each bash call runs it
-//                           first, once the PreToolUse hooks have let the
-//                           call through
+//                           write shell lines to; the extension reads it
+//                           once they have run, and each bash call runs its
+//                           lines first, once the PreToolUse hooks have let
+//                           the call through
 //   skill loading           input (/skill:<name> args) and tool_result (a
 //                           read of a SKILL.md): ${CLAUDE_SKILL_DIR} and the
 //                           arguments are substituted, and each !`command`
@@ -145,7 +146,7 @@ export default function wf(pi) {
   });
 
   const hooks = loadHooks();
-  const state = { context: "", models: {}, notes: new Map(), envFile: "" };
+  const state = { context: "", models: {}, notes: new Map(), env: "" };
 
   const commands = (event, value) => (hooks[event] || [])
     .filter((m) => matches(m.matcher, value))
@@ -195,14 +196,16 @@ export default function wf(pi) {
     await resolveModels(ctx);
     const dir = path.join(os.tmpdir(), "wf-pi-env");
     fs.mkdirSync(dir, { recursive: true });
-    state.envFile = path.join(dir, `${ctx.sessionManager.getSessionId()}.sh`);
-    fs.writeFileSync(state.envFile, "");
+    const envFile = path.join(dir, `${ctx.sessionManager.getSessionId()}.sh`);
+    fs.writeFileSync(envFile, "");
     const texts = [];
     for (const h of commands("SessionStart", source)) {
-      const o = outcome(await runHook(h, { ...base(ctx, "SessionStart"), source }, ctx, { CLAUDE_ENV_FILE: state.envFile }));
+      const o = outcome(await runHook(h, { ...base(ctx, "SessionStart"), source }, ctx, { CLAUDE_ENV_FILE: envFile }));
       texts.push(...o.context, ...(o.text ? [o.text] : []));
     }
     state.context = texts.join("\n\n---\n\n");
+    state.env = fs.readFileSync(envFile, "utf8").trim();
+    fs.rmSync(envFile);
   }
 
   // Pi rebuilds the system prompt from the extensions on every start, so a
@@ -240,9 +243,7 @@ export default function wf(pi) {
       }
     }
     if (notes.length) state.notes.set(event.toolCallId, notes);
-    let env = "";
-    try { env = state.envFile ? fs.readFileSync(state.envFile, "utf8") : ""; } catch {}
-    if (name === "Bash" && env.trim()) event.input.command = `. '${state.envFile.replace(/'/g, "'\\''")}'\n${event.input.command}`;
+    if (name === "Bash" && state.env) event.input.command = `${state.env}\n${event.input.command}`;
   });
 
   pi.on("tool_result", async (event, ctx) => {

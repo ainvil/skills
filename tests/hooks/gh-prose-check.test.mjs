@@ -101,6 +101,25 @@ test("a mechanical finding stops gh without a model", () => {
   }
 });
 
+test("the check reads a flag grouped after switches, and no letter of another flag's value", () => {
+  assert.equal(run("gh pr create -dt 'make it work'").status, 1);
+  const r = run("gh release create v1 -Rowner/repo --notes 'The notes.'");
+  assert.equal(r.judged, '<body n="1">\nThe notes.\n</body>');
+});
+
+test("the hard-wrap check flags what GitHub would break, as join-lines.py reads it", () => {
+  const body = (text) => run("gh issue comment 3 --body-file body.md", verdict(), { files: { "body.md": text } });
+  assert.equal(body("- It reads empty files\n  and keeps the cache.\n").status, 1, "a wrapped list item");
+  assert.equal(body("Signed off by the team.\\\nTested on Linux.\n").status, 0, "a hard break");
+  assert.equal(body("<details>\nThe log.\nMore of the log.\n</details>\n").status, 0, "text in HTML");
+});
+
+test("the comment that close posts is checked", () => {
+  const r = run("gh issue close 3 --comment 'the parser now reads empty files.'");
+  assert.equal(r.status, 1);
+  assert.equal(r.posted, null);
+});
+
 test("a conventional title, a list and code in a fence pass the mechanical checks", () => {
   const body = "The change:\n\n- It reads empty files.\n- It keeps the cache.\n\n```r\nx <- 1\ny <- 2\n```\n";
   const r = run(`gh pr create --title 'fix(parser): read empty files' --body-file body.md`, verdict(), { files: { "body.md": body } });

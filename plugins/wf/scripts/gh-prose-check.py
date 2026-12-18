@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Check every text that goes to GitHub against the writing habits before
-it is posted. If a text breaks one, gh does not run, and the findings tell
-the agent what to rewrite before it runs the command again.
+"""Check the titles and bodies that gh posts to GitHub against the writing
+habits before they are posted. If a text breaks one, gh does not run, and
+the findings tell the agent what to rewrite before it runs the command
+again. The check reads the texts that issue and pr create, edit, comment
+and close, pr review, and release create and edit take by flag, and the
+title and body fields of gh api. A text that gh makes up itself, as
+pr create --fill does from the commits, goes unchecked.
 
 The check sits where the shell hands the text to gh. Run with --path as a
 SessionStart hook, the script adds a line to $CLAUDE_ENV_FILE. Claude Code
-runs that file before every Bash command. The line puts ../shims first on PATH, so every gh
-call reaches the stand-in in that directory. The stand-in runs this script
-with --gh and gh's arguments. By then the shell has resolved variables, heredocs and command
-substitutions, so the script reads the title and the body from gh's own
-flags and the files and stdin that they name. It parses no shell.
+runs that file before every Bash command. The line puts ../shims first on
+PATH, so every gh call reaches the stand-in in that directory. The
+stand-in runs this script with --gh and gh's arguments. By then the shell
+has resolved variables, heredocs and command substitutions, so the script
+reads the title and the body from gh's own flags and the files and stdin
+that they name. It parses no shell.
 
 The checks run in order:
 1. Mechanical, without a model: a title or a sentence that opens on a
@@ -45,10 +50,13 @@ run to run. If one run alone decided the check, it could pass locally and
 fail in the merge queue. With findings it prints them and exits 1; without,
 it prints "clean" and exits 0; if it cannot run, it says why and exits 2."""
 
+import difflib
 import glob
+import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -58,6 +66,17 @@ PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGUE = os.path.join(PLUGIN, "skills/writing/references")
 CASE_AUDIT = os.path.join(PLUGIN, "scripts/case-audit.py")
 SHIMS = os.path.join(PLUGIN, "shims")
+
+
+def load(name):
+    """A script of the plugin, loaded as a module."""
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(PLUGIN, "scripts", name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+JOIN_LINES = load("join-lines")
 PI = os.environ.get("PI_CODING_AGENT") == "true"
 
 
@@ -216,11 +235,12 @@ def added_lines(repo, base):
 def case_check(targets, env=None):
     """Runs case-audit.py on the files in targets, which maps each path to a
     pair: the name to report it by, and the line numbers to keep, or None for
-    all. Returns the findings, or None if the check failed."""
+    all. Returns the findings, and None or the failure that case-audit.py
+    reported, with its exit code and its stderr."""
     r = subprocess.run(["python3", CASE_AUDIT, *targets], capture_output=True, text=True, timeout=60, env=env)
     last = r.stdout.strip().splitlines()[-1:] if r.stdout.strip() else []
     if r.returncode > 1 or not last or not re.fullmatch(r"clean|\d+ candidate\(s\)", last[0]):
-        return None
+        return [], f"case-audit.py exited with {r.returncode}: {r.stderr.strip() or 'no output on stderr'}"
     findings = []
     for hit in r.stdout.splitlines():
         m = re.match(r"(.*):(\d+): \[([^\]]+)\] (.*)", hit)
@@ -230,7 +250,7 @@ def case_check(targets, env=None):
         if keep is None or int(m.group(2)) in keep:
             where = f"{name}: o" if name else "O"
             findings.append(f"{where}pens on a lower-case word or inline code ({m.group(3)}): \"{m.group(4)[:100]}\"")
-    return findings
+    return findings, None
 
 
 # How often the check of a change runs the judge, and how many of those runs
@@ -297,9 +317,9 @@ def check_diff(repo, base, message_file=None):
         # Nor does it get the credentials that the judge needs.
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("ANTHROPIC_", "CLAUDE_CODE_OAUTH", "ACTIONS_ID_TOKEN"))}
-        findings = case_check(targets, env)
-    if findings is None:
-        print("The case check failed.")
+        findings, error = case_check(targets, env)
+    if error:
+        print(f"The case check failed: {error}")
         return 2
     if findings:
         # The judge costs a model call, and the author changes the text anyway, so
@@ -333,31 +353,53 @@ POSTS = {("issue", "create"), ("issue", "edit"), ("issue", "comment"), ("pr", "c
 # Their flags that carry a text, or name a file that holds one.
 TEXT_FLAGS = {"--title": "title", "-t": "title", "--body": "body", "-b": "body", "--notes": "body", "-n": "body",
               "--body-file": "file", "--notes-file": "file", "-F": "file"}
+# The commands that post a comment as they close, and their flags for it.
+CLOSES = {("issue", "close"), ("pr", "close")}
+CLOSE_FLAGS = {"--comment": "body", "-c": "body"}
 # The flags of gh api that carry a field, and the fields that hold a text.
 API_FIELDS = {"-f": False, "--raw-field": False, "-F": True, "--field": True}
-API_TEXTS = {"title": "title", "body": "body"}
+API_TEXTS = ("title", "body")
 # A conventional title, such as "fix(parser): read empty files", opens on a
 # lower-case type on purpose.
 CONVENTIONAL = re.compile(r"^[a-z]+(?:\([^)]*\))?!?: ")
 
 
+# The short flags of the commands in POSTS that take no value, which gh lets an
+# argument group before a flag that takes one, as in "-dt <title>".
+SWITCHES = set("dfpw")
+
+
 def flag_values(args, flags):
     """Each (flag, value) in args for the flags given, in the forms that gh
-    takes: "--flag value", "--flag=value", "-f value" and "-fvalue"."""
+    takes: "--flag value", "--flag=value", "-f value", "-fvalue", and a group
+    of switches before the flag, as in "-df value"."""
     i = 0
     while i < len(args):
         a = args[i]
         if a == "--":
             break
-        if a in flags and i + 1 < len(args):
-            yield a, args[i + 1]
-            i += 2
-            continue
         name, eq, value = a.partition("=")
-        if eq and name.startswith("--") and name in flags:
-            yield name, value
-        elif not a.startswith("--") and len(a) > 2 and a[:2] in flags:
-            yield a[:2], a[2:].removeprefix("=")
+        if eq and name.startswith("--"):
+            if name in flags:
+                yield name, value
+            i += 1
+            continue
+        if a.startswith("-") and not a.startswith("--"):
+            # The switches that open the group, then the first flag that takes a value.
+            j = 1
+            while j < len(a) and a[j] in SWITCHES and "-" + a[j] not in flags:
+                j += 1
+            flag = "-" + a[j:j + 1]
+            if j < len(a) and flag in flags:
+                rest = a[j + 1:].removeprefix("=")
+                if rest:
+                    yield flag, rest
+                elif i + 1 < len(args):
+                    yield flag, args[i + 1]
+                    i += 1
+        elif a in flags and i + 1 < len(args):
+            yield a, args[i + 1]
+            i += 1
         i += 1
 
 
@@ -380,9 +422,10 @@ def posted_texts(args):
     """The titles and the bodies that a call of gh with args posts."""
     titles, bodies = [], []
     words = [a for a in args if not a.startswith("-")][:2]
-    if tuple(words) in POSTS:
-        for flag, value in flag_values(args, TEXT_FLAGS):
-            kind = TEXT_FLAGS[flag]
+    if tuple(words) in POSTS | CLOSES:
+        flags = TEXT_FLAGS if tuple(words) in POSTS else CLOSE_FLAGS
+        for flag, value in flag_values(args, flags):
+            kind = flags[flag]
             if kind == "title":
                 titles.append(value)
             else:
@@ -395,9 +438,9 @@ def posted_texts(args):
                 except ValueError:
                     continue
                 if isinstance(data, dict):
-                    for key, kind in API_TEXTS.items():
+                    for key in API_TEXTS:
                         if isinstance(data.get(key), str):
-                            (titles if kind == "title" else bodies).append(data[key])
+                            (titles if key == "title" else bodies).append(data[key])
                     # A review's comments on lines.
                     bodies += [c["body"] for c in data.get("comments") or []
                                if isinstance(c, dict) and isinstance(c.get("body"), str)]
@@ -407,55 +450,41 @@ def posted_texts(args):
                 continue
             if API_FIELDS[flag] and v.startswith("@"):
                 v = from_file(v[1:])
-            (titles if API_TEXTS[key] == "title" else bodies).append(v)
+            (titles if key == "title" else bodies).append(v)
     return [t for t in titles if t.strip()], [b for b in bodies if b.strip()]
 
 
 def hard_wraps(body):
     """The first line of each paragraph that is broken over lines. GitHub
-    turns every line break into a break in what it renders."""
-    found, fence, in_wrap = [], False, False
-    prose = lambda l: l.strip() and not re.match(r"\s*([-*+>|#]|\d+[.)]\s|```|~~~|<)", l) and not l.startswith(("    ", "\t"))
-    lines = body.splitlines()
-    for i, line in enumerate(lines):
-        if line.lstrip().startswith(("```", "~~~")):
-            fence = not fence
-        if fence or not prose(line):
-            in_wrap = False
-            continue
-        nxt = lines[i + 1] if i + 1 < len(lines) else ""
-        if prose(nxt) and not in_wrap:
-            found.append(f"Breaks a paragraph over lines, which GitHub renders as line breaks: \"{line.strip()[:80]}\"")
-            in_wrap = True
-        elif not prose(nxt):
-            in_wrap = False
-    return found
+    turns every line break into a break in what it renders, and join-lines.py
+    joins the lines that GitHub would break."""
+    lines = body.split("\n")
+    joined = JOIN_LINES.join_lines(body).split("\n")
+    return [f"Breaks a paragraph over lines, which GitHub renders as line breaks: \"{lines[i1].strip()[:80]}\""
+            for op, i1, _, _, _ in difflib.SequenceMatcher(None, lines, joined, autojunk=False).get_opcodes()
+            if op in ("replace", "delete")]
 
 
 def mechanical(titles, bodies):
-    """The findings that need no model, or None if the case check failed."""
+    """The findings that need no model, and None or the reason the case
+    check failed."""
     text = "\n\n".join([f"# {t}" for t in titles if not CONVENTIONAL.match(t)] + bodies)
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "text.md")
         with open(path, "w") as f:
             f.write(text)
-        findings = case_check({path: ("", None)})
-    if findings is None:
-        return None
+        findings, error = case_check({path: ("", None)})
     for body in bodies:
         findings += hard_wraps(body)
-    return findings
+    return findings, error
 
 
 def real_gh():
     """The gh that the stand-in stands for: the first on PATH that is not in
     the stand-in's directory."""
     own = os.path.realpath(SHIMS)
-    for d in os.environ.get("PATH", "").split(os.pathsep):
-        exe = os.path.join(d or ".", "gh")
-        if os.path.realpath(d or ".") != own and os.path.isfile(exe) and os.access(exe, os.X_OK):
-            return exe
-    return None
+    path = [d for d in os.environ.get("PATH", "").split(os.pathsep) if os.path.realpath(d or ".") != own]
+    return shutil.which("gh", path=os.pathsep.join(path))
 
 
 def run_gh(args):
@@ -474,8 +503,7 @@ def check_gh(args):
         titles, bodies = posted_texts(args)
         if not titles and not bodies:
             run_gh(args)
-        findings = mechanical(titles, bodies)
-        error = None if findings is not None else "the case check failed"
+        findings, error = mechanical(titles, bodies)
         if not findings:
             sections = {**{f'title n="{i}"': t for i, t in enumerate(titles, 1)},
                         **{f'body n="{i}"': b.rstrip("\n") for i, b in enumerate(bodies, 1)}}
