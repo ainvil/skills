@@ -265,7 +265,7 @@ package. Nothing exists twice:
   steps to `scripts/`. Link references from the step that needs them.
 - A reference that needs the profile or a layer is a template,
   `references/<name>.md.njk`. The step that needs it renders it with
-  `render-skill.sh <skill-dir> references/<name>.md.njk {{ frontend }}`,
+  `render-skill.sh <skill-dir> references/<name>.md.njk`,
   as `audit`'s Run does. No project override applies to a reference, so a
   block that a project may override stays in the skill.
 - Keep a sentence only if deleting it would change what the agent does.

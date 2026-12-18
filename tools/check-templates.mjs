@@ -16,7 +16,7 @@
 // tag or a profile problem.
 //   node tools/check-templates.mjs [<skill-config dir>...]
 // e.g. node tools/check-templates.mjs ~/src/*/.claude/skill-config
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -46,15 +46,10 @@ const skills = fs.readdirSync(path.join(root, "plugins")).flatMap((p) => {
   return fs.existsSync(sk) ? fs.readdirSync(sk).map((s) => path.join(sk, s)) : [];
 }).filter((d) => fs.existsSync(path.join(d, "template.md.njk")));
 
-// The renderer's limit and its count: the rendered text plus SKILL.md
-// without its frontmatter and its injection line.
-const LIMIT = Number(fs.readFileSync(path.join(root, "plugins", "wf", "scripts", "render.mjs"), "utf8").match(/^const LIMIT = (\d+);/m)[1]);
-const skillMd = (sk) => fs.readFileSync(path.join(sk, "SKILL.md"), "utf8").replace(/^---\n[\s\S]*?\n---\n/, "").replace(/^!`.*`$/gm, "");
 const references = (sk) => {
   const d = path.join(sk, "references");
   return fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith(".njk")).map((f) => `references/${f}`) : [];
 };
-const frontendOf = (entry, pi) => pi ? "pi" : entry === "claude-desktop" ? "desktop" : entry || "other";
 
 const rulePlugins = fs.readdirSync(path.join(root, "plugins")).filter((p) => fs.existsSync(path.join(root, "plugins", p, "rules")));
 
@@ -69,11 +64,13 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     ...(pi ? { PI_CODING_AGENT: "true", WF_MODELS: JSON.stringify({ light: "openai/gpt-6.1-terra", standard: "openai/gpt-6.2-sol", strong: "openai/gpt-6.2-astra" }) } : { PI_CODING_AGENT: "" }) };
   for (const [sk, ref] of skills.flatMap((sk) => [[sk, ""], ...references(sk).map((r) => [sk, r])])) {
     const name = ref ? `${path.basename(sk)}/${path.basename(ref, ".md.njk")}` : path.basename(sk);
-    const script = path.join(sk, "..", "..", "scripts", "render-skill.sh");
-    let out;
-    try { out = execFileSync(script, ref ? [sk, ref, frontendOf(entry, pi)] : [sk], { cwd, env, encoding: "utf8" }); }
-    catch (e) { out = `RENDER FAILED: ${e.message}`; }
     const problems = [];
+    // The check runs the renderer itself, which writes the size to stderr.
+    // The install check runs each injection through render-skill.sh.
+    const run = spawnSync("node", [path.join(sk, "..", "..", "scripts", "render.mjs"), sk, ...(ref ? [ref] : [])], { cwd, env, encoding: "utf8" });
+    const out = run.error || run.status !== 0 ? `RENDER FAILED: ${run.error ? run.error.message : run.stderr}` : run.stdout;
+    const size = (run.stderr || "").match(/^size: (\d+) of (\d+)$/m);
+    if (!size && !out.startsWith("RENDER FAILED")) problems.push("the renderer reported no size");
     if (pi && name === "fix" && (!/^## Session title$/m.test(out)
       || !out.includes("`set_session_title` with `title` set to `Fix <repo>#<issue>: [1/8] exploring`"))) {
       problems.push("missing pi title tool or initial stage");
@@ -86,9 +83,9 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     if (/\{%|%\}|\{\{|\}\}/.test(out.split("\n").slice(1).join("\n"))) problems.push("leftover template tags");
     const hasOverride = dir && fs.existsSync(path.join(dir, `${name}.njk`));
     if (hasOverride && !out.replace(/^> The project profile[\s\S]*?\n\n/, "").startsWith("(rendered with ")) problems.push("override exists but was not used");
-    const chars = out.length + (ref ? 0 : skillMd(sk).length);
+    const [chars, limit] = size ? [Number(size[1]), Number(size[2])] : [out.length, NaN];
     const label = `${path.basename(cwd)}/${name}`.padEnd(28);
-    console.log(`${problems.length ? "FAIL" : "ok  "} ${label} ${String(chars).padStart(6)} chars, ${String(LIMIT - chars).padStart(6)} below ${LIMIT}${!ref && hasOverride ? "  (override)" : ""}${problems.length ? "  " + problems.join("; ") : ""}`);
+    console.log(`${problems.length ? "FAIL" : "ok  "} ${label} ${String(chars).padStart(6)} chars, ${String(limit - chars).padStart(6)} below ${limit}${!ref && hasOverride ? "  (override)" : ""}${problems.length ? "  " + problems.join("; ") : ""}`);
     if (problems.length) failed++;
   }
   // Each plugin's rules, and the project's (rules/ in its settings), which

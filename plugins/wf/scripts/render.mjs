@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Renders a skill from its template and the project's overrides, for the
 // skill's shell injection: `render.mjs <skill-dir>` prints the skill's text.
-// With a reference, as `render.mjs <skill-dir> references/run.md.njk cli`,
-// it prints that reference of the skill instead: a procedure that only some
-// runs need, which the skill names at the step that needs it. A reference
-// renders with the same context as its skill, but no project override
-// applies to it. The skill passes its own frontend, since a command that
-// the model runs does not get the variables that tell the front end apart.
+// With a reference, as `render.mjs <skill-dir> references/run.md.njk`, it
+// prints that reference instead. A reference holds a procedure that only
+// some runs of the skill need, and the skill names it at the step that
+// needs it. A reference renders with the same context as its skill, but no
+// project override applies to it. Either way, the renderer counts the
+// characters that a session gets and writes the count and the limit to
+// stderr, as `size: <chars> of <limit>`, for the template check.
 //
 // The template is <skill-dir>/template.md.njk (Nunjucks, Jinja's syntax),
 // whose named blocks are the skill's extension points. The project's
@@ -105,7 +106,6 @@ const valueKey = mode === "--value" ? process.argv[3] || "" : null;
 const skillDir = rulesPart === null && valueKey === null ? fs.realpathSync(process.argv[2] || ".") : path.join(pluginRoot, "rules");
 const skill = rulesPart === null ? path.basename(skillDir) : "rules";
 const reference = rulesPart === null && valueKey === null ? process.argv[3] || "" : "";
-const frontendArg = reference ? process.argv[4] || "" : "";
 const layersDir = path.join(pluginRoot, "layers");
 const templatePath = path.join(skillDir, "template.md.njk");
 
@@ -187,7 +187,6 @@ async function loadUser() {
 }
 const FRONTENDS = { "claude-desktop": "desktop", cli: "cli" };
 function detectFrontend() {
-  if (["desktop", "cli", "pi", "other"].includes(frontendArg)) return frontendArg;
   if (process.env.PI_CODING_AGENT === "true") return "pi";
   return FRONTENDS[process.env.CLAUDE_CODE_ENTRYPOINT] || "other";
 }
@@ -291,6 +290,7 @@ function skillMdText() {
 }
 function sized(text) {
   const chars = text.length + skillMdText().length;
+  process.stderr.write(`size: ${chars} of ${LIMIT}\n`);
   if (chars < LIMIT) return text;
   const what = reference ? `the reference ${reference} of the skill "${skill}"` : `the skill "${skill}"`;
   let file = "(could not be written)";

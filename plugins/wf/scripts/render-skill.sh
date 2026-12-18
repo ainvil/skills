@@ -2,7 +2,7 @@
 # Prints a templated skill's text for its shell injection:
 #   render-skill.sh <skill-dir>
 # or one of its references, for the step of the skill that needs it:
-#   render-skill.sh <skill-dir> <reference> <frontend>
+#   render-skill.sh <skill-dir> <reference>
 # render.mjs does the work; if Node or the script cannot run, print the
 # template unrendered with a note, so that the skill still loads.
 dir="$1"
