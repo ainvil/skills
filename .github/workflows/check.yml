@@ -85,8 +85,8 @@ jobs:
             curl -sS https://api.anthropic.com/v1/oauth/token -H "content-type: application/json" --data @- |
             jq -er '.access_token // error(tojson)')
           echo "::add-mask::$ACCESS"
-          # Only the lines that reach main: the contribute skill checks a commit
-          # message when it is written.
+          # The check judges only the lines that reach main. The contribute skill
+          # checks a commit message when it is written.
           # The short-lived token reaches only this one process.
           ANTHROPIC_AUTH_TOKEN="$ACCESS" \
             python3 plugins/wf/scripts/gh-prose-check.py --diff . "$BASE_SHA"
