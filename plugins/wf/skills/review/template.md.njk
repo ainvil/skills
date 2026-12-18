@@ -277,7 +277,7 @@ A finding you leave, and the reason, goes in the PR body, among its departures i
 {% block clean_up %}
 ## 9. Clean up
 
-Once the review or the take-over's last comment is posted, ask the user whether to run `/work clean pr<N>-review` on an env the review created; it removes the checkout, the payload and every other file the review made.
+Once the review or the take-over's last comment is posted, run `/work clean pr<N>-review` on an env the review created; it removes the checkout, the payload and every other file the review made.
 After a take-over, the local copy of the PR's branch stays in the main checkout.
 Once `/work clean` has gone through, which it only does with nothing unpushed, delete that copy with `git branch -D {head_ref}` in the main checkout.
 An env the session already had open stays, and its own `/work clean` removes the review's files later.
