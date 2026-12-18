@@ -31,7 +31,7 @@ A document that mixes them serves none of them well.
      Its structure mirrors the structure of the code that it describes.
      Its examples show how to call something; they do not teach.
    - An explanation gives the reasons: why the code works as it does, which alternatives there were, and what the choice costs.
-     It holds no steps.
+     It does not give steps.
 3. **Split a document that mixes modes, and link between the parts.**
    A tutorial that stops to explain a design links to an explanation instead.
    A how-to that lists every option links to the reference instead.
