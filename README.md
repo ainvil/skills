@@ -128,6 +128,7 @@ The `contribute` skill takes an accepted habit to this repo as a PR.
 package.json                      the pi package: the extension and the skills below
 tests/hooks/                      the prose check's tests, against stand-ins for its judge and for gh
 tests/pi/                         the extension's tests, against a stand-in for pi
+tools/pi-eval.mjs                 runs the eval cases below in pi
 plugins/wf/
   .claude-plugin/plugin.json      name, description
   skills/<skill>/SKILL.md         one skill per directory
@@ -140,6 +141,7 @@ plugins/wf/
   pi/extension.js                 the plugin in pi: runs hooks.json and the skills' injections
   models.yml                      the model tiers and each provider's family
   scripts/                        the renderer, the guards and helpers the rules name
+  evals/<skill>/<case>/           eval cases: a prompt and its graders, run in Claude Code and in pi
   profile.schema.yml              the project profile's keys
   user.schema.yml                 the user config's keys
 ```
@@ -159,6 +161,39 @@ node tools/check-pi.mjs
 
 The script `tools/validate.sh` runs `claude plugin validate` on the marketplace and the plugin and fails on any warning but the missing version, which the plugins leave out on purpose.
 In the merge queue, each PR also gets a prose check of the lines it adds and of its commit messages (the `prose` job in `.github/workflows/check.yml`).
+
+## Evals
+
+The checks above show that the skills render and install, but not what an agent does with them.
+For that, `plugins/wf/evals/` holds eval cases that run a real session headless and grade what it did.
+Each case is a `prompt.md` and a `graders/` folder in the format of [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals), and both harnesses run the same files.
+
+In Claude Code, from `plugins/wf`:
+
+```
+claude plugin eval . --no-publish
+```
+
+In pi, from the repo's root:
+
+```
+node tools/pi-eval.mjs
+```
+
+The pi runner takes the options of `claude plugin eval` that pi can honour (`--case`, `--tag`, `--runs`, `--model`, `--judge-model`, `--ablation`, `--allow-tools`, `-j`, `--json`); the comment at the top of the script lists them.
+Arguments after `--` go to every pi call, such as `-e <path>` for an extension that provides the model's provider.
+It supports the grader types `regex`, `tool_used`, `tool_order`, `file_exists` and `llm`.
+It does not read a `case.yaml`.
+A case that needs more fails with a note.
+
+Both run each case three times with the plugin and three times without it.
+They report each case's score, how much the score differs from the runs without the plugin, and what the runs cost.
+The pi runner also reports the spread of the scores and each run's time and tokens.
+Results go to `plugins/wf/evals/results/`, which git ignores.
+
+Run the cases of a skill before and after changing it, and compare the two results.
+The runs cost real tokens, so CI does not run them.
+Both harnesses need the renderer's packages (`npm ci` in `plugins/wf`).
 
 ## License
 

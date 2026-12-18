@@ -3,8 +3,11 @@
 // defaults, with a profile for each language layer, in each front end that
 // has a setup layer, and with each project's settings, and fails on what would go wrong
 // in a session: an override that is not applied, an unknown block, a leftover
-// template tag, a rendered skill above the size limit, a renderer that does
-// not run. It renders each plugin's rules (plugins/*/rules/) the same way, as
+// template tag, a rendered skill at or above the size limit, a renderer that
+// does not run. It prints each skill's size in characters, its SKILL.md and
+// its rendered text together as the renderer counts them, and the margin
+// below the limit, so that a change that grows a skill shows it. It renders
+// each skill's references/*.njk the same way, as the skill's steps do. It renders each plugin's rules (plugins/*/rules/) the same way, as
 // its hooks do (SessionStart for the rules without paths, PostToolUse for
 // those with paths, on a file each glob matches), and each project's own
 // rules (rules/ in its settings) as the wf plugin's hooks do with
@@ -13,7 +16,7 @@
 // tag or a profile problem.
 //   node tools/check-templates.mjs [<skill-config dir>...]
 // e.g. node tools/check-templates.mjs ~/src/*/.claude/skill-config
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -43,6 +46,11 @@ const skills = fs.readdirSync(path.join(root, "plugins")).flatMap((p) => {
   return fs.existsSync(sk) ? fs.readdirSync(sk).map((s) => path.join(sk, s)) : [];
 }).filter((d) => fs.existsSync(path.join(d, "template.md.njk")));
 
+const references = (sk) => {
+  const d = path.join(sk, "references");
+  return fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith(".njk")).map((f) => `references/${f}`) : [];
+};
+
 const rulePlugins = fs.readdirSync(path.join(root, "plugins")).filter((p) => fs.existsSync(path.join(root, "plugins", p, "rules")));
 
 let failed = 0;
@@ -54,18 +62,20 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
   if (profile) { fs.mkdirSync(path.join(cwd, ".claude", "skill-config"), { recursive: true }); fs.writeFileSync(path.join(cwd, ".claude", "skill-config", "project.yml"), profile); }
   const env = { ...process.env, CLAUDE_CODE_ENTRYPOINT: entry, CLAUDE_SKILLS_USER_CONFIG: user || path.join(tmp, "no-user.yml"),
     ...(pi ? { PI_CODING_AGENT: "true", WF_MODELS: JSON.stringify({ light: "openai/gpt-6.1-terra", standard: "openai/gpt-6.2-sol", strong: "openai/gpt-6.2-astra" }) } : { PI_CODING_AGENT: "" }) };
-  for (const sk of skills) {
-    const name = path.basename(sk);
-    const script = path.join(sk, "..", "..", "scripts", "render-skill.sh");
-    let out;
-    try { out = execFileSync(script, [sk], { cwd, env, encoding: "utf8" }); }
-    catch (e) { out = `RENDER FAILED: ${e.message}`; }
+  for (const [sk, ref] of skills.flatMap((sk) => [[sk, ""], ...references(sk).map((r) => [sk, r])])) {
+    const name = ref ? `${path.basename(sk)}/${path.basename(ref, ".md.njk")}` : path.basename(sk);
     const problems = [];
+    // The check runs the renderer itself, which writes the size to stderr.
+    // The install check runs each injection through render-skill.sh.
+    const run = spawnSync("node", [path.join(sk, "..", "..", "scripts", "render.mjs"), sk, ...(ref ? [ref] : [])], { cwd, env, encoding: "utf8" });
+    const out = run.error || run.status !== 0 ? `RENDER FAILED: ${run.error ? run.error.message : run.stderr}` : run.stdout;
+    const size = (run.stderr || "").match(/^size: (\d+) of (\d+)$/m);
+    if (!size && !out.startsWith("RENDER FAILED")) problems.push("the renderer reported no size");
     if (pi && name === "fix" && (!/^## Session title$/m.test(out)
       || !out.includes("`set_session_title` with `title` set to `Fix <repo>#<issue>: [1/8] exploring`"))) {
       problems.push("missing pi title tool or initial stage");
     }
-    if (/RENDER FAILED|could not run|unrendered|renderer failed|template failed/.test(out)) problems.push("renderer did not run");
+    if (/RENDER FAILED|could not run|unrendered|renderer failed|template failed|failed to render|has no reference/.test(out)) problems.push("renderer did not run");
     if (/were not applied/.test(out)) problems.push(out.split("\n")[0].slice(0, 200));
     if (/^> \*\*ERROR/m.test(out)) problems.push("above the size limit");
     const profileNote = out.match(/^> The project profile, .*has problems.*\n((?:> - .*\n)+)/);
@@ -73,9 +83,9 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     if (/\{%|%\}|\{\{|\}\}/.test(out.split("\n").slice(1).join("\n"))) problems.push("leftover template tags");
     const hasOverride = dir && fs.existsSync(path.join(dir, `${name}.njk`));
     if (hasOverride && !out.replace(/^> The project profile[\s\S]*?\n\n/, "").startsWith("(rendered with ")) problems.push("override exists but was not used");
-    const kb = (Buffer.byteLength(out) / 1024).toFixed(1);
+    const [chars, limit] = size ? [Number(size[1]), Number(size[2])] : [out.length, NaN];
     const label = `${path.basename(cwd)}/${name}`.padEnd(28);
-    console.log(`${problems.length ? "FAIL" : "ok  "} ${label} ${kb.padStart(5)} KB${hasOverride ? "  (override)" : ""}${problems.length ? "  " + problems.join("; ") : ""}`);
+    console.log(`${problems.length ? "FAIL" : "ok  "} ${label} ${String(chars).padStart(6)} chars, ${String(limit - chars).padStart(6)} below ${limit}${!ref && hasOverride ? "  (override)" : ""}${problems.length ? "  " + problems.join("; ") : ""}`);
     if (problems.length) failed++;
   }
   // Each plugin's rules, and the project's (rules/ in its settings), which

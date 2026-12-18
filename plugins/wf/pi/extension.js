@@ -43,8 +43,8 @@ function loadHooks() {
 const abs = (cwd, p) => (p ? path.resolve(cwd, String(p).replace(/^@/, "")) : "");
 
 // Claude Code's name and input for each of pi's built-in tools that a hook
-// can match.
-const TOOLS = {
+// can match. The eval runner, tools/pi-eval.mjs, reads tool calls with it too.
+export const TOOLS = {
   bash: (i) => ({ name: "Bash", input: { command: i.command } }),
   read: (i, cwd) => ({ name: "Read", input: { file_path: abs(cwd, i.path), offset: i.offset, limit: i.limit } }),
   edit: (i, cwd) => ({ name: "Edit", input: { file_path: abs(cwd, i.path),
