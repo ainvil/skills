@@ -90,7 +90,7 @@ import { fileURLToPath } from "node:url";
 // characters. Every run carries the whole skill in context, so a procedure
 // that only some runs need goes to a reference. Older versions of Claude
 // Code also cut a skill at 20,000 characters when they attached it again
-// after a compaction, and Claude Code hands over injected output in full
+// after a compaction. Claude Code also hands over injected output in full
 // only up to about 30 KB. A rendered skill or reference at or above this
 // limit therefore errors loudly: it is written to a file, and its first
 // lines say so and where to read it.

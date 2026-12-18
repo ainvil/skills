@@ -263,11 +263,11 @@ package. Nothing exists twice:
   20,000 characters when they attached it again after a compaction.
   Procedures that only some runs need go to `references/`, deterministic
   steps to `scripts/`. Link references from the step that needs them.
-- A reference that needs the profile or a layer is a template,
-  `references/<name>.md.njk`. The step that needs it renders it with
-  `render-skill.sh <skill-dir> references/<name>.md.njk`,
-  as `audit`'s Run does. No project override applies to a reference, so a
-  block that a project may override stays in the skill.
+- When a reference needs the profile or a layer, make it a template,
+  `references/<name>.md.njk`. The step that needs the reference renders
+  it with `render-skill.sh <skill-dir> references/<name>.md.njk`, as the
+  Run section of `audit` does. A project override does not apply to a
+  reference. So a block that a project may override stays in the skill.
 - Keep a sentence only if deleting it would change what the agent does.
   Incident narratives shrink to the rule plus, at most, a one-line example.
 - `description` says when to use the skill, with phrasings a user would type;

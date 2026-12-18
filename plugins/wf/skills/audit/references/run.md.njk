@@ -27,7 +27,8 @@ The procedure of `/audit run <id> <repo> [path]`.
 2. **Env.**
    Create a work env of your own, and never use another session's env.
    If the project has a `work` skill, create it with that, as `/work create audit-<pkg>-<id>`, and add the repo on a branch `audit-<id>` that starts from the fetched branch.
-   Otherwise fetch the branch and run `git -C <repo> worktree add -b audit-<id> <env>/<pkg> origin/<branch>`, with `<env>` a new directory that also holds `scratch/`.
+   Otherwise fetch the branch and run `git -C <repo> worktree add -b audit-<id> <env>/<pkg> origin/<branch>`.
+   Make `<env>` a new directory that also holds `scratch/`.
    The commit that the worktree starts from is the run's base.
    If the subtasks need to run the package's code, install it from the worktree into the env first, as the `work` skill describes.
    Then the subtasks do not race to install it.
@@ -102,7 +103,9 @@ The procedure of `/audit run <id> <repo> [path]`.
    End with a recommendation for each finding, with its reason in a sentence: file it, file it later or skip it, and file findings that share one fix as one issue.
    Then ask which findings to file.
 7. **Discuss.**
-   If the user rejects a finding for a reason that holds beyond it, draft the reason as a line under "Not this habit" in the habit's file, rendered in the reply, so that the next run does not report such a finding again.
+   If the user rejects a finding for a reason that applies to other findings too, draft that reason as a line under "Not this habit" in the habit's file.
+   Show the drafted line rendered in the reply.
+   Once it is added, the next run does not report such a finding again.
    Add the line once the user says yes.
    The section "Adding a habit" of the skill says where the files live: the line goes in the general entry if the `public-text` rule allows it there, and otherwise in the project's file for the habit, `audit/habits/<id>.md` in its settings, made with a ``# <Name> (`<id>`)`` heading and a "Not this habit" list if it is not there yet.
 8. **File** each finding that the user picks as one issue, or as one issue together with the findings that share its fix, in the repo where the fix lands.
