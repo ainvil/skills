@@ -7,7 +7,7 @@ The plugin also runs in pi.
 |---|---|
 | Workflow | `fix`, `work` (a task env of worktrees and scratch), `commit`, `check` (the package's tests, formatter, linter and spell check), `pr`, `review`, `merge`, `release`, `report` |
 | Habits | `audit`, which audits a repo, an issue or a PR's change for habits that assistants bring to code; `writing`, which checks prose against habits that make it hard to read |
-| These skills | `contribute`, which takes a change to these skills from any project to this repo as a PR |
+| These skills | `retro`, which looks back over a session for what went wrong and hands each lesson to the skill that makes the change; `contribute`, which takes a change to these skills from any project to this repo as a PR |
 
 ## Install
 
