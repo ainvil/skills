@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 // Renders a skill from its template and the project's overrides, for the
 // skill's shell injection: `render.mjs <skill-dir>` prints the skill's text.
+// With a reference, as `render.mjs <skill-dir> references/run.md.njk cli`,
+// it prints that reference of the skill instead: a procedure that only some
+// runs need, which the skill names at the step that needs it. A reference
+// renders with the same context as its skill, but no project override
+// applies to it. The skill passes its own frontend, since a command that
+// the model runs does not get the variables that tell the front end apart.
 //
 // The template is <skill-dir>/template.md.njk (Nunjucks, Jinja's syntax),
 // whose named blocks are the skill's extension points. The project's
@@ -79,11 +85,15 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Claude Code hands over a skill's injected output in full only up to about
-// 30 KB; above that, the model gets a file path and a preview of about 32
-// lines. A rendered skill above this limit therefore errors loudly: it is
-// written to a file, and its first lines say so and where to read it.
-const LIMIT = 25 * 1024;
+// A skill, its SKILL.md and its rendered text together, stays under 20,000
+// characters. Every run carries the whole skill in context, so a procedure
+// that only some runs need goes to a reference. Older versions of Claude
+// Code also cut a skill at 20,000 characters when they attached it again
+// after a compaction, and Claude Code hands over injected output in full
+// only up to about 30 KB. A rendered skill or reference at or above this
+// limit therefore errors loudly: it is written to a file, and its first
+// lines say so and where to read it.
+const LIMIT = 20000;
 
 const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv[2];
@@ -94,6 +104,8 @@ const projectRules = rulesPart !== null && process.argv.includes("--project");
 const valueKey = mode === "--value" ? process.argv[3] || "" : null;
 const skillDir = rulesPart === null && valueKey === null ? fs.realpathSync(process.argv[2] || ".") : path.join(pluginRoot, "rules");
 const skill = rulesPart === null ? path.basename(skillDir) : "rules";
+const reference = rulesPart === null && valueKey === null ? process.argv[3] || "" : "";
+const frontendArg = reference ? process.argv[4] || "" : "";
 const layersDir = path.join(pluginRoot, "layers");
 const templatePath = path.join(skillDir, "template.md.njk");
 
@@ -175,6 +187,7 @@ async function loadUser() {
 }
 const FRONTENDS = { "claude-desktop": "desktop", cli: "cli" };
 function detectFrontend() {
+  if (["desktop", "cli", "pi", "other"].includes(frontendArg)) return frontendArg;
   if (process.env.PI_CODING_AGENT === "true") return "pi";
   return FRONTENDS[process.env.CLAUDE_CODE_ENTRYPOINT] || "other";
 }
@@ -236,6 +249,14 @@ async function main() {
   const renderDefaults = () => env([skillDir]).render("template.md.njk", context);
   const where = settingsDir ? `settings in ${settingsDir}` : "no .claude/skill-config";
 
+  if (reference) {
+    if (path.isAbsolute(reference) || reference.split(/[\\/]/).includes("..") || !fs.existsSync(path.join(skillDir, reference))) {
+      return `> The skill "${skill}" has no reference ${reference}. Tell the user.`;
+    }
+    try { return `(${skill}'s ${reference}, rendered with ${settingsDir ? `the profile in ${settingsDir}` : "the defaults"})\n\n${env([skillDir]).render(reference, context)}`; }
+    catch (e) { return `> The reference ${reference} failed to render (${e.message}). Tell the user.`; }
+  }
+
   if (!override) {
     try { return `(rendered with the defaults: ${where}, no ${skill}.njk)\n\n${renderDefaults()}`; }
     catch (e) { return raw(`The template failed to render (${e.message}).`); }
@@ -259,21 +280,30 @@ function noted(text) {
     profileProblems.map((p) => `> - ${p}`).join("\n") + `\n\n${text}`;
 }
 
+// The SKILL.md that holds the injection, without its frontmatter and the
+// injection line: the rest of what a session gets when the skill loads.
+function skillMdText() {
+  if (reference) return "";
+  try {
+    return fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8")
+      .replace(/^---\n[\s\S]*?\n---\n/, "").replace(/^!`.*`$/gm, "");
+  } catch { return ""; }
+}
 function sized(text) {
-  const bytes = Buffer.byteLength(text, "utf8");
-  if (bytes <= LIMIT) return text;
+  const chars = text.length + skillMdText().length;
+  if (chars < LIMIT) return text;
+  const what = reference ? `the reference ${reference} of the skill "${skill}"` : `the skill "${skill}"`;
   let file = "(could not be written)";
   try {
     const dir = path.join(os.tmpdir(), "skill-render");
     fs.mkdirSync(dir, { recursive: true });
-    file = path.join(dir, `${skill}.md`);
+    file = path.join(dir, reference ? `${skill}-${path.basename(reference, ".njk")}` : `${skill}.md`);
     fs.writeFileSync(file, text);
   } catch {}
-  const kb = (bytes / 1024).toFixed(1);
-  return `> **ERROR: the skill "${skill}" rendered to ${kb} KB, above the limit of ${LIMIT / 1024} KB.**\n` +
-    `> Above about 30 KB, Claude Code hands over only the first lines of a skill, so what follows may be cut off.\n` +
+  return `> **ERROR: ${what} rendered to ${chars} characters, at or above the limit of ${LIMIT}.**\n` +
+    `> Above about 30 KB, Claude Code hands over only the first lines of injected output, so what follows may be cut off.\n` +
     `> Tell the user this in your reply: the skill or its project's settings need to shrink.\n` +
-    `> Before following the skill, read its full text from ${file}.\n\n${text}`;
+    `> Before following it, read its full text from ${file}.\n\n${text}`;
 }
 
 // The rules, for the SessionStart hook. Parts stay under PART characters,
