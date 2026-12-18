@@ -129,8 +129,9 @@ The audit in section 4 still needs the head on disk whenever the PR changes code
 You're looking for real issues, not style nits.
 
 **First, the audit.** Have two subagents read the change, with fresh context and without a stake in the PR.
-One asks whether it does what its issue asks for and nothing more, the other what goes wrong with it.
-The audit takes the PR by file: it reads the code and the tests, comments included, and leaves the rest to you:
+One checks that the change does what its issue asks for and nothing more.
+The other looks for what goes wrong with the change.
+The audit reads the code and the tests of the PR, with their comments, and leaves the other files to you:
 
 ```sh
 gh pr diff {N} --repo {OWNER}/{REPO} > "$SCRATCH/pr{N}.diff"
