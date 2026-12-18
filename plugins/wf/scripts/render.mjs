@@ -356,9 +356,11 @@ async function loadRules() {
       if (!Array.isArray(commands) || commands.some((c) => typeof c !== "string")) throw new Error(`rule ${name}: commands is not a list of patterns`);
       for (const c of commands) { try { new RegExp(c); } catch (e) { throw new Error(`rule ${name}: pattern ${c} does not compile (${e.message})`); } }
       const body = fm ? src.slice(fm[0].length) : src;
-      const text = file.endsWith(".njk") ? env.renderString(body, context) : body;
-      return { name, paths, commands, text: `${projectRules ? "Project rule" : "Rule"} \`${name}\`:\n\n${text.trim()}` };
-    });
+      const text = (file.endsWith(".njk") ? env.renderString(body, context) : body).trim();
+      return { name, paths, commands, text: text && `${projectRules ? "Project rule" : "Rule"} \`${name}\`:\n\n${text}` };
+    })
+    // The renderer leaves out a rule that renders to nothing, such as a rule for a front end that cannot use it.
+    .filter((r) => r.text);
 }
 function pack(rules, label, after = "") {
   const parts = [];

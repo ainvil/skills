@@ -167,8 +167,10 @@ When the watcher returns failing:
    A failure you judge to be a pre-existing flake still gets diagnosed before you re-run; what it then earns is in [references/flaky-failures.md](references/flaky-failures.md).
 3. Commit and push the fix, then arm the watcher again.
 
-When CI passes, report it and stop.
-The PR then goes through its review and its departures, as `/fix` describes, before it is marked ready; `/merge` runs only when the user asks for it: never merge or enqueue a PR on your own initiative.
+When CI passes, run `/review` on the PR next, without asking the user.
+On your own PR, `/review` takes the PR over and fixes what it agrees with.
+Mark the PR ready only after you have reviewed it and settled each departure, as `/fix` describes.
+Run `/merge` only when the user asks for it: never merge or enqueue a PR on your own initiative.
 
 ### CI never starts after a push
 
