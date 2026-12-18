@@ -73,9 +73,9 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
   an unknown block or a broken override gives the defaults with a note to
   tell the user, a profile key that is unknown or of the wrong type takes
   its default with a note, a missing renderer gives the template unrendered, and a
-  rendered skill above 25 KB starts with an error and is written to a file
-  to read in full (Claude Code hands over only about 30 KB of injected
-  output). The packages nunjucks and yaml are in the plugin's `package.json` with a lockfile,
+  skill of 20,000 characters or more (its SKILL.md and its rendered text
+  together) starts with an error and is written to a file to read in full.
+  The packages nunjucks and yaml are in the plugin's `package.json` with a lockfile,
   which Claude Code installs with the plugin.
 - **The user config**, `~/.config/claude-skills/user.yml`
   (`user.schema.yml`), holds facts about the machine rather than the
@@ -90,8 +90,19 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
   in each front end, with a profile for each language layer, and with each
   project's settings, and fails on a profile problem, an
   override that is not applied, an unknown block, a leftover tag, or a
-  skill above the limit. It renders the rules as the hooks do, too, and
+  skill at or above the limit. It prints each skill's size in characters
+  and its margin below the limit, and renders each skill's references the
+  same way. It renders the rules as the hooks do, too, and
   fails on a part at the cap or a part without a hook entry.
+- **Evals:** `plugins/wf/evals/<skill>/<case>/` holds cases in the format
+  of `claude plugin eval`: a `prompt.md` and `graders/*.md`. Claude Code
+  runs them with `claude plugin eval .` from `plugins/wf`, and pi with
+  `node tools/pi-eval.mjs`, which reads the same files. A change to a
+  skill that has cases is run before and after, and the PR says how the
+  scores, time and tokens moved. Write a case so that both harnesses can
+  run it: use only the grader types and targets that `tools/pi-eval.mjs`
+  supports, and do not use a `case.yaml`. CI does not run the cases, since each run
+  costs tokens.
 - **CI** (`.github/workflows/check.yml`) runs these checks on every PR and
   push to main, with `tools/validate.sh` (`claude plugin validate`, failing
   on any warning but the missing version), and `tools/install-check.sh`:
@@ -150,7 +161,9 @@ package. Nothing exists twice:
 - **Hooks:** the extension reads `hooks/hooks.json` and runs its commands on
   pi's events, with the JSON that Claude Code would pass them.
   - SessionStart runs on `session_start` and `session_compact`, and its
-    text goes into the system prompt.
+    text goes into the system prompt. Its commands get a
+    `CLAUDE_ENV_FILE`. When the PreToolUse hooks let a bash call through,
+    the call runs the lines of that file before its command.
   - PreToolUse runs on `tool_call`, where a deny blocks the call.
   - PostToolUse runs on `tool_result`.
   - PreCompact runs on `session_before_compact`, and its text joins the
@@ -218,18 +231,29 @@ package. Nothing exists twice:
   it. The scripts `bash-guard.py` and `rd-guard.py`
   are the examples; both strip quoted text and heredocs first, so
   a command that only mentions the pattern passes, and fail open.
-- `scripts/gh-prose-check.py` judges text for `gh` against the `writing`
-  skill's catalogue in the same plugin; the judge is `$GH_PROSE_CLAUDE`
-  (default `claude`). With `--diff <repo> <base> [<message file>]` it
-  judges the lines that a change adds and its commit message instead.
-  Every change to this repo passes this check before the commit, as the
-  `contribute` skill's review step says.
-  The judge gets the whole command. It finds the posted text itself, so the
-  script does not parse shell. The script sets the judge's effort, or the
-  judge would run at the effort that the user set for their sessions. The
-  judge reads only some parts of each entry (`ENTRY_PARTS`), and it does not
-  get the habits that the text alone cannot show (`UNSEEN`).
-  Its tests run the script with a stand-in for the judge:
+- The script `scripts/gh-prose-check.py` checks text for `gh` against the
+  `writing` skill's catalogue in the same plugin. It does not parse shell. A
+  SessionStart hook runs it with `--path`. The script then adds a line to
+  `$CLAUDE_ENV_FILE`. That line puts `shims/` first on `PATH`. Claude Code
+  runs that file before every Bash command, and so does pi's extension.
+  The stand-in `shims/gh` runs the script with `--gh` and `gh`'s arguments,
+  after the shell has expanded them. The script reads the title and the
+  body from `gh`'s flags and the files and stdin they name, then runs the
+  mechanical checks (`case-audit.py` and hard wraps) without a model. Only
+  text that passes them goes to the judge, `$GH_PROSE_CLAUDE` (default
+  `claude`). The judge does not get those two habits. With
+  `--diff <repo> <base> [<message file>]` it checks the lines that a change
+  adds and its commit message instead, and skips the judge when the case
+  check finds something. Otherwise the judge runs three times there, and
+  a finding counts only if two runs report it, since its verdicts on the
+  same text vary between runs. A check that passes locally then passes in
+  the merge queue too, as a rule. Every change to this repo passes this check
+  before the commit, as the `contribute` skill's review step says.
+  The script sets the judge's effort, or the judge would run at the effort
+  that the user set for their sessions. The judge reads only some parts of
+  each entry (`ENTRY_PARTS`), and it does not get the habits that the text
+  alone cannot show (`UNSEEN`). Its tests run `gh` through the stand-in,
+  with stand-ins for the real `gh` and the judge:
   `node --test tests/hooks/gh-prose-check.test.mjs`.
 - `hooks/compact.md` is printed by the PreCompact hook and becomes part of
   the compaction instructions: what the summary must keep verbatim.
@@ -255,9 +279,17 @@ package. Nothing exists twice:
 
 ## Shape
 
-- SKILL.md stays an index, under ~300 lines: procedures that only some runs
-  need go to `references/`, deterministic steps to `scripts/`. Link
-  references from the step that needs them.
+- A skill stays under 20,000 characters, its SKILL.md and its rendered
+  text together, with each project's settings. Every run carries the whole
+  skill in context, and older versions of Claude Code cut a skill at
+  20,000 characters when they attached it again after a compaction.
+  Procedures that only some runs need go to `references/`, deterministic
+  steps to `scripts/`. Link references from the step that needs them.
+- When a reference needs the profile or a layer, make it a template,
+  `references/<name>.md.njk`. The step that needs the reference renders
+  it with `render-skill.sh <skill-dir> references/<name>.md.njk`, as the
+  Run section of `audit` does. A project override does not apply to a
+  reference. So a block that a project may override stays in the skill.
 - Keep a sentence only if deleting it would change what the agent does.
   Incident narratives shrink to the rule plus, at most, a one-line example.
 - `description` says when to use the skill, with phrasings a user would type;

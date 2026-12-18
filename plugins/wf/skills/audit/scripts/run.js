@@ -21,6 +21,8 @@ export const meta = {
 //   parts     what parts.py prints: [{ name, bytes, files }]
 //   readers   the number of subtasks that read each part, 2 by default
 //   filed     the repo's open issues with the label audit: [{ number, title }]
+//   models    the model of each tier of models.yml, as { light, standard, strong },
+//             as the skill renders it; a tier whose model is "" runs on the session's model
 //   notes     optional: lines that the project's settings add to each reading subtask's prompt,
 //             such as how to run the code, where other repos of the code base sit, or where its glossary is
 //
@@ -30,7 +32,7 @@ export const meta = {
 //   diff      a change only: the absolute path of the diff of its code files against its base, as split-diff.py writes it
 //   issue     the issue's number; for a change, that of the issue it closes, if there is one
 //   catalogues the absolute paths of the directories that hold habits.md and habits/<id>.md: the general one, then the project's
-//   model     the model of the two subtasks; without one they run on the session's
+//   models    as above
 //   notes     optional, as above
 
 const SITE = {
@@ -139,6 +141,11 @@ const QUESTIONS = {
 }
 
 const a = args
+// Each subtask names its tier, so that it never runs on the session's model
+// by accident. The skill passes the model of each tier in args.models.
+// Without them, the script stops.
+if (!a.models) throw new Error('args.models is missing: pass the model of each tier, as the audit skill describes')
+const tier = name => (a.models[name] ? { model: a.models[name] } : {})
 const readers = a.readers || 2
 const entry = `the habit \`${a.habit}\`, whose entry is the file ${a.entry}`
 const notes = a.notes && a.notes.length
@@ -239,7 +246,7 @@ if (QUESTIONS[a.mode]) {
       phase: 'Read',
       schema: POINTS_SCHEMA,
       effort: 'high',
-      ...(a.model ? { model: a.model } : {}),
+      ...tier('standard'),
     })))
   const findings = reads.flatMap((r, i) => (r ? r.findings.map(f => ({ question: questions[i][0], ...f })) : []))
   const failed = questions.filter((_, i) => !reads[i]).map(([name]) => name)
@@ -256,6 +263,7 @@ const reads = await parallel(jobs.map(({ part, p, k }) => () =>
     label: `read ${p + 1}.${k + 1}: ${part.name}`,
     phase: 'Read',
     schema: READ_SCHEMA,
+    ...tier('standard'),
   })))
 
 const all = []
@@ -280,7 +288,7 @@ const alone = f => ({ ...f, members: [f.id] })
 let groups = all.map(alone)
 if (all.length > 1) {
   phase('Merge')
-  const merged = await agent(mergePrompt(all), { label: 'merge', phase: 'Merge', schema: MERGE_SCHEMA })
+  const merged = await agent(mergePrompt(all), { label: 'merge', phase: 'Merge', schema: MERGE_SCHEMA, ...tier('standard') })
   if (merged) {
     const known = new Set(all.map(f => f.id))
     groups = merged.groups
