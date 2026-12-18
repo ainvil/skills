@@ -41,10 +41,8 @@ PR=$(basename "$PR_URL")
 
 - **Base:** the default branch, unless the branch was built on an integration branch, which `/work add` records as the branch's `gh-merge-base`.
 - **Title:** reuse the last commit subject verbatim for a single-commit PR.
-  For several commits, pick a subject that covers the set, in the same format as the commit subjects: imperative mood, under 70 characters.
-{% if project.commit.subject == "conventional" %}
-  The title follows the commit subject format, `<type>(<scope>): <subject>`{% if project.commit.scopes | length %} with the scopes `/commit` lists{% endif %}; for several commits pick the type and scope that cover the set.
-{% endif %}
+  For several commits, pick a subject that covers the set, in the format that `/commit` reads from the repo's history: imperative mood, under 70 characters.
+  If that format has a type and a scope, pick the ones that cover the set.
 - **Body:** a short `## Summary` (2–5 bullets) plus a `Fixes #<N>` trailer.
   No checklists, no boilerplate, no test-plan template.
 {% if project.design_pages %}

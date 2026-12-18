@@ -46,7 +46,6 @@ repos:
 language: r
 formatting_gate: lintr
 commit:
-  subject: conventional
   scopes:
     - { name: api, covers: "`R/api-*.R`" }
     - { name: misc, covers: cross-cutting }
