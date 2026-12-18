@@ -8,7 +8,7 @@ commands:
 The mechanics of watching CI — which command blocks, the `headSha` gate, `exit code 144`, what to do with a failed or flaky check — live in the `/pr` and `/merge` skills.
 This rule loads the first time a session starts a watch.
 It covers a watcher that dies before it reports.
-A watcher can die this way late in a session, when the context no longer holds the skill's text.
+A watcher can die this way late in a session, after the context has dropped the skill's text.
 
 # A stopped watcher means the outcome is unknown, not unchanged
 

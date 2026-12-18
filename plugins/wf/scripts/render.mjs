@@ -72,11 +72,11 @@
 // rule the summary dropped comes back.
 //
 // A rule whose frontmatter has `commands:` (regular expressions) is
-// command-scoped instead: the SessionStart parts leave it out, and
-// `render.mjs --command-rules`, run by a PreToolUse hook on Bash, refuses an
-// agent's first call when one of the patterns matches the call's command, and
-// gives the rule as the reason. A rule may have both `paths:` and `commands:`; it loads once, on
-// whichever comes first. The markers are per agent of the session, and the
+// command-scoped instead. The SessionStart parts leave it out. A PreToolUse
+// hook on Bash runs `render.mjs --command-rules`. That script refuses an
+// agent's first call if one of the patterns matches the call's command. It
+// gives the rule as the reason. A rule may have both `paths:` and
+// `commands:`. It then loads once, on whichever trigger comes first. The markers are per agent of the session, and the
 // reset clears them too.
 //
 // With --project, each of these modes takes the project's own rules instead
