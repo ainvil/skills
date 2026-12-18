@@ -21,8 +21,8 @@ Merging belongs to `/merge`, which runs only when the user asks for it.
    ```
 
    Check that the diff holds only what the issue needs.
-   If the diff has a debug line, a leftover from an approach you dropped or an edit outside the issue, remove it with `/commit` before you push.
-   Then the debug line, the leftover or the stray edit does not reach CI or the review.
+   If the diff has a debug line, a leftover from an approach you dropped or an edit outside the issue, remove that change with `/commit` before you push.
+   That way, CI and the reviewer never see the debug line, the leftover or the stray edit.
 4. **Push access.** If `gh repo view --json viewerPermission --jq .viewerPermission` reports `READ` or `TRIAGE`, the branch lives on your fork, as [references/fork.md](references/fork.md) describes.
 5. **Push.** With no upstream, `git push -u origin <branch>`; otherwise `git push`.
    If the push fails because the remote has diverged, stop and surface it.
@@ -134,7 +134,7 @@ A PR opened with another PR's branch as its `--base` is not a stack to GitHub: i
   If `$BELOW` is empty, `$BASE` is an integration branch, and there is no stack to join.
   The second command may list another open PR.
   Then the PR below is not the top of its stack, or a second PR builds on the PR below.
-  In both cases, `gh stack link` would put this PR above one that it does not build on.
+  In both cases, `gh stack link` would put this PR above a PR that this PR does not build on.
   Stop then, and ask the user.
   Otherwise, link the two PRs:
 
