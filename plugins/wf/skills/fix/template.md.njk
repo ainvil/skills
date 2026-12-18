@@ -176,6 +176,11 @@ Get that change into this env the way `/work` describes for a dependency at a br
 {% block implement %}
 ## 4. Implement
 
+Make the smallest change that solves the issue.
+Do not add an option, a helper, a test or a clean-up that the issue does not need.
+This limits only what the change covers, not how well it is built.
+Within what the issue needs, follow the `recommendations` rule to choose between a smaller and a sounder design.
+
 Edit inside the env's worktree.
 Every other file the fix produces (repro scripts, logs, drafts) goes in the env's scratch directory, as "Scratch space" in `/work` says.
 When other code must see the change through an installed build, install it into the env as `/work` describes.
