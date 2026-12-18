@@ -166,16 +166,19 @@ With no command, or with an ID that no habit has, print the table and ask.
 {% block issue_or_change %}
 ## An issue or a change
 
-`issue <n> <repo> <checkout>` audits issue `<n>` of `<repo>` (`owner/name`), whose main checkout is `<checkout>`.
-`change <diff> <tree> <repo>` audits a change: `<diff>` is a file with its diff against its base, and `<tree>` the code at its head.
-One subtask reads the issue or the change for each group of habits, with fresh context and without a stake in a plan.
+The command `issue <n> <repo> <checkout>` audits issue `<n>` of `<repo>` (`owner/name`), whose main checkout is `<checkout>`.
+The command `change <diff> <tree> <repo> [<issue>]` audits a change: `<diff>` is a file with its diff against its base, `<tree>` the code at its head, and `<issue>` the number of the issue that it closes.
+Two subtasks read the issue or the change side by side, with fresh context and without a stake in a plan.
+Each answers one question, and judges the habits that bear on it:
 
-Each general habit's group is the Group column of its row in the index, and the habits of an issue's audit are those whose Issue column says yes.
-Every habit of the project's own goes in a group of its own, `project`.
-An issue's audit adds a group `request`, with the `premises` and `recommendations` rules.
-A project's entry for a general habit goes with that habit, after the general entry.
-The rules' files are `{{ skill_dir }}/../../rules/premises.md.njk` and `recommendations.md.njk` beside it.
-A group with no habit in it gets no subtask.
+- **Issue:** does it ask for the right thing, and would the fix solve the problem?
+- **Change:** does it do what its issue asks for and nothing more, and what goes wrong with it?
+
+The subtasks run on the model of the `standard` tier, which can be smaller than the session's model.
+They also only read, so check a finding yourself before you act on it.
+
+**Audit an issue or a change once.**
+Do not run the audit again for the fixes that it leads to or for a later push: read those yourself.
 
 A change is audited by file: the audit reads its code and tests, and leaves its docs, prose and metadata to the `writing` skill.
 Split the diff first:
@@ -186,14 +189,13 @@ python3 {{ skill_dir }}/scripts/split-diff.py <diff> <scratch>/code.diff
 
 The script writes the diff of the code files to `code.diff`, and prints the paths of the other files.
 If it writes no code file, run no subtask, and tell the caller that the change holds no code.
-Each habit of a change's audit also takes its Applies column as `applies`, so that its subtask judges it only in the code, the tests or the comments that the column names; a habit of the project's own takes the column of its row in the project's index, and `code` if the row has none.
 
-Call the {{ "SubagentWorkflow" if frontend == "pi" else "Workflow" }} tool with `{{ skill_dir }}/scripts/run.js` as `scriptPath`, as an absolute path, and these `args`: `mode`, `issue` or `change`; `groups`, as `[{ name, habits: [{ id, applies, entries: [<absolute paths>] }] }]`; `repo`; `tree`, the checkout or the head; `issue`, the number, or `diff`, the absolute path of `code.diff`; `scratch`, an empty directory in the caller's scratch space, for the files a subtask writes; and `notes` as in [Run](#run), if the project gives any.
+Call the {{ "SubagentWorkflow" if frontend == "pi" else "Workflow" }} tool with `{{ skill_dir }}/scripts/run.js` as `scriptPath`, as an absolute path, and these `args`: `mode`, `issue` or `change`; `repo`; `tree`, the checkout or the head; `issue`, the number; `diff`, for a change the absolute path of `code.diff`; `catalogues`, a list with `{{ skill_dir }}/references`{% if settings_dir %} and, if it exists, `{{ settings_dir }}/audit`{% endif %};{% if models.standard %} `model`, `{{ models.standard }}`;{% endif %} and `notes` as in [Run](#run), if the project gives any.
 This instruction, and the skill that called it, are the user's opt-in to the tool.
 The run takes a minute or a few, and its notice starts a turn of its own: take nothing further of the calling skill's steps before it, and carry on with them once it comes.
 
-Then report the findings to the caller, by group: the habit, the site (a file and lines, or the issue's sentence), what falls into the habit, and the replacement, or what the issue would ask instead; for a change, the evidence too.
-Name each group whose subtask returned nothing.
+Then report the findings to the caller: the ID, the site, the problem, the evidence, and what to do or to ask for instead.
+Name each question in `failed` if its subtask returned nothing.
 For a change, also list the files that the split left out, so that the caller checks them with `/writing check`.
 Filing them is not this skill's step: the skill that called it acts on them.
 {% endblock %}

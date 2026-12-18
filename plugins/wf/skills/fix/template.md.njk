@@ -106,13 +106,14 @@ and `/work list` for a local env whose branch starts with `${N}-`; the env's id 
 ## 2. Question the issue, then go ahead or ask
 
 Read the body and comments, and question the issue before you plan the fix.
-First have subagents audit it, before your own plan forms:
+First have two subagents audit it, before your own plan forms:
 
 ```
 /audit issue <N> <owner>/<repo> <main checkout>
 ```
 
-They read the issue and the code it names against the habit catalogue and the `premises` and `recommendations` rules, and report clear violations: the habit, the sentence or the code that shows it, and what the issue would ask instead.
+One asks whether the issue asks for the right thing, the other whether the fix would solve the problem.
+They only read, so check a finding in the code before you act on it.
 Skip the audit only for an issue whose change is fixed by its text and touches no design: a typo, a wording, a one-line bug whose fix the issue names.
 Say that you skip it and why.
 

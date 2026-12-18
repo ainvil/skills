@@ -3,7 +3,7 @@ export const meta = {
   description: 'Audit a repo, a change or an issue against the habit catalogue with subtasks, and merge what they find',
   whenToUse: 'Started by the audit skill for its run, change and issue commands, with the args that the skill describes',
   phases: [
-    { title: 'Read', detail: 'subtasks read each part in full for the habit, or the change or the issue for a group of habits' },
+    { title: 'Read', detail: 'subtasks read each part in full for the habit, or the issue or the change for one of two questions' },
     { title: 'Merge', detail: 'one subtask merges the duplicates across all parts' },
   ],
 }
@@ -24,14 +24,13 @@ export const meta = {
 //   notes     optional: lines that the project's settings add to each reading subtask's prompt,
 //             such as how to run the code, where other repos of the code base sit, or where its glossary is
 //
-// The args of a change or an issue, as the skill's section on them describes:
-//   groups    [{ name, habits: [{ id, applies, entries: [absolute paths] }] }], one subtask to a group;
-//             applies is the habit's Applies column, as 'code, tests', and a change only
+// The args of an issue or a change, as the skill's section on them describes:
 //   repo      the repo, as 'owner/pkg'
 //   tree      the absolute path of the code: the change's head, or the checkout that an issue is read in
 //   diff      a change only: the absolute path of the diff of its code files against its base, as split-diff.py writes it
-//   issue     an issue only: its number
-//   scratch   the absolute path of a directory that the subtasks may write to
+//   issue     the issue's number; for a change, that of the issue it closes, if there is one
+//   catalogues the absolute paths of the directories that hold habits.md and habits/<id>.md: the general one, then the project's
+//   model     the model of the two subtasks; without one they run on the session's
 //   notes     optional, as above
 
 const SITE = {
@@ -93,37 +92,50 @@ const MERGE_SCHEMA = {
   required: ['groups'],
 }
 
-const ISSUE_FINDING = {
-  habit: { type: 'string', description: "The habit's ID, or the rule's name" },
-  quote: { type: 'string', description: 'The sentence of the issue, or the file and lines of the code, that shows it' },
-  what: { type: 'string', description: 'How the request falls into the habit, in a sentence or two' },
-  instead: { type: 'string', description: 'What the issue would ask instead, in a sentence or two' },
+const POINT = {
+  id: { type: 'string', description: "The finding's ID: a name from the list in the prompt, or the habit's ID" },
+  site: { type: 'string', description: 'The file and lines, or the sentence of the issue' },
+  problem: { type: 'string', description: 'What is wrong, in a sentence or two' },
+  evidence: { type: 'string', description: 'The input or the order of events with its wrong outcome, or the code that shows it' },
+  instead: { type: 'string', description: 'What to do, or what to ask for, instead, in a sentence' },
 }
 
-const ISSUE_SCHEMA = {
+const POINTS_SCHEMA = {
   type: 'object',
-  properties: {
-    findings: {
-      type: 'array',
-      items: { type: 'object', properties: ISSUE_FINDING, required: Object.keys(ISSUE_FINDING) },
-    },
-  },
+  properties: { findings: { type: 'array', items: { type: 'object', properties: POINT, required: Object.keys(POINT) } } },
   required: ['findings'],
 }
 
-const CHANGE_SCHEMA = {
-  type: 'object',
-  properties: {
-    findings: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: { habit: { type: 'string', description: "The habit's ID" }, ...FINDING },
-        required: ['habit', ...FINDING_FIELDS],
-      },
+// An issue and a change get two subtasks each, which run side by side.
+// Each answers one question, with its own kinds of finding and its own groups of habits.
+const QUESTIONS = {
+  issue: {
+    need: {
+      ask: 'Does the issue ask for the right thing?',
+      kinds: [
+        '`need`: nothing needs what the issue asks for, something does it already, or a smaller change would do.',
+        '`premise`: the issue takes something as given that the code does not bear out, or blames the wrong cause.',
+      ],
+      groups: 'neither `errors` nor `cost`',
+    },
+    gaps: {
+      ask: 'Would the fix solve the problem, if someone built it as the issue asks?',
+      kinds: ['`gap`: the fix leaves a case of the same problem open, or makes a new one.'],
+      groups: '`errors` or `cost`',
     },
   },
-  required: ['findings'],
+  change: {
+    scope: {
+      ask: 'Does the change do what its issue asks for, and nothing more?',
+      kinds: ['`scope`: the change does something that the issue does not ask for, or leaves out something that it asks for.'],
+      groups: 'neither `errors` nor `cost`',
+    },
+    cases: {
+      ask: 'What goes wrong with the change?',
+      kinds: ['`wrong`: a case that goes wrong. Look at calls that fail, input that is missing or large, two runs at once, and the same run twice.'],
+      groups: '`errors` or `cost`',
+    },
+  },
 }
 
 const a = args
@@ -136,19 +148,6 @@ const filed = a.filed && a.filed.length
   ? a.filed.map(i => `   - #${i.number}: ${i.title}`)
   : ['   - None.']
 
-// How a subtask judges against a habit's entry, the same in every mode, so that the three uses do not drift.
-function judging(what) {
-  return [
-    `Read each entry in full. You need no other file of the skill.`,
-    '   Its Examples come from cases that are already fixed. They show how the habit looked there, and new instances take other forms, so do not search for them.',
-    `   Judge ${what} by what the entry says the assistant does, what the user wants instead, why it fails and what is not the habit, and by the question that decides a candidate.`,
-  ]
-}
-
-function entryLines(group) {
-  return group.habits.map(h => `   - \`${h.id}\`${h.applies ? `, judged in ${h.applies}` : ''}: ${h.entries.join(', then ')}`)
-}
-
 function readPrompt(part, p, k) {
   const scratch = `${a.env}/scratch/${a.habit}-${p + 1}-${k + 1}`
   return [
@@ -156,7 +155,9 @@ function readPrompt(part, p, k) {
     `You are one of ${readers} subtasks that each read part ${p + 1} of ${a.parts.length} on their own, and other subtasks read the other parts.`,
     `The session that started you created the work env at ${a.env}, so you may read in it and write to its scratch directory.`,
     '',
-    `1. ${judging('the code').join('\n')}`,
+    '1. Read each entry in full. You do not need another file of the skill.',
+    '   Its Examples come from cases that are already fixed. They show how the habit looked there, and new instances take other forms, so do not search for them.',
+    '   Judge the code by what the entry says the assistant does, what the user wants instead, why it fails and what is not the habit, and by the question that decides a candidate.',
     `2. Read every file of your part in full, in the worktree at ${a.worktree}:`,
     ...part.files.map(f => `   - ${f}`),
     '   Read code outside the part, tests included, only to follow calls and callers.',
@@ -197,73 +198,54 @@ function mergePrompt(findings) {
   ].join('\n')
 }
 
-function changePrompt(group) {
+function questionPrompt(q, other) {
+  const change = a.mode === 'change'
+  const issue = `\`gh issue view ${a.issue} --repo ${a.repo} --json title,body,comments\``
   return [
-    `Audit a change to the repo ${a.repo} for a group of habits, ${group.name}, whose entries are these files, a project's addition after the general entry:`,
-    ...entryLines(group),
-    'Other subtasks audit the change for the other groups.',
+    change ? `Review a change to the repo ${a.repo} before it is merged.` : `Check issue #${a.issue} of the repo ${a.repo} before anyone plans its fix.`,
+    `Your question: ${q.ask}`,
+    `Another subtask answers this question, so leave it out: ${other.ask}`,
     '',
-    `1. ${judging('the change').join('\n')}`,
-    `2. Read the diff at ${a.diff} in full. The code at the change's head is at ${a.tree}.`,
-    '   Judge only what the diff adds or changes, and read the code around it, tests included, to follow calls and callers.',
-    '   Judge each habit only in the parts of the change that the list above names for it:',
-    '   code is the code that production runs; tests are the tests and their helpers, such as files under tests/ or named *.test.ts or test_*.py; comments are the comments in either.',
-    '   A habit judged in code alone takes no finding from a test, and one judged in comments alone none from the code around them.',
-    '3. Verify each candidate. Read the code and every caller, and construct one input that someone could give it, with the wrong outcome that it gets.',
-    '   Run it where that is cheap. A candidate with no such input is no finding, unless the entry says how to verify a candidate otherwise. Then give the evidence that it asks for.',
-    '4. Name the replacement, as the entry describes.',
+    ...(change
+      ? [
+          `1. Read the diff at ${a.diff} once, in full. The code at the change's head is at ${a.tree}.`,
+          a.issue ? `   Read the issue that the change closes, too: ${issue}.` : '   No issue stands behind the change, so take its purpose from the diff.',
+          '   Judge only what the diff adds or changes.',
+        ]
+      : [
+          `1. Read the issue, ${issue}, then the code that it names.`,
+          `   The checkout at ${a.tree} may hold another branch, so read the default branch:`,
+          `   \`git -C ${a.tree} show origin/HEAD:<path>\` for a file, and \`git -C ${a.tree} grep -n <pattern> origin/HEAD\` for a search.`,
+        ]),
+    '2. Open another file only to answer a question that you can name, such as "does a helper for this exist already?" or "what does this caller do with null?".',
+    '   Use one search or one read for each such question.',
+    '3. Only read. Do not run code or tests, and do not build or write anything: the session that started you checks what you report.',
+    '4. Report every finding that is worth acting on, the most important first, or none if nothing is. Each is one of these:',
+    ...q.kinds.map(k => `   - ${k}`),
+    `   - A habit, by its ID. The habits are the rows of the table in \`habits.md\`, in ${a.catalogues.join(' and in ')}, whose Group is ${q.groups}${change ? '' : ', and whose Issue is yes'}.`,
+    ...(change ? ['     Judge a habit only in the part of the change that its Applies column names.'] : []),
+    '     Before you report one, read its entry, `habits/<id>.md`, in each of these directories that has one. It also says what is not the habit.',
     '',
     ...notes,
-    '',
-    `Change no file under ${a.tree}, and install nothing.`,
-    `Write any file that you need to ${a.scratch}/${group.name}.`,
-    'A finding is one instance of a habit, named by its ID. Give its sites as files and lines in the code at the head, and each of its fields in a sentence or two.',
-    'Report no finding that you have not verified. Report none at all if the change holds no instance.',
   ].join('\n')
 }
 
-function issuePrompt(group) {
-  return [
-    `Audit issue #${a.issue} of the repo ${a.repo} before anyone plans its fix, for a group of habits, ${group.name}, whose entries are these files, a project's addition after the general entry:`,
-    ...entryLines(group),
-    'Other subtasks audit the issue for the other groups.',
-    'An entry describes code that an assistant writes; here, judge whether the issue asks for such code.',
-    "A rule's file, in place of an entry, says how to reason about a request; judge whether the issue asks for what it advises against.",
-    '',
-    `1. ${judging('the request').join('\n')}`,
-    `2. Read the issue with its comments, as \`gh issue view ${a.issue} --repo ${a.repo} --json title,body,comments\`, and the code that it names, in the repo's checkout at ${a.tree}.`,
-    '   Read that code at the default branch, as `git -C <checkout> show origin/HEAD:<path>`: the checkout may hold another branch.',
-    '3. Report only clear violations: what the issue asks for is the habit, by the entry and its question, not merely close to it.',
-    '   For example, an issue that asks for a helper that only its test needs is `test-only`, and one that asks a base package to serve one consumer is `boundary`.',
-    '4. For each, quote the sentence of the issue or name the code that shows it, and say what the issue would ask instead.',
-    '',
-    ...notes,
-    '',
-    `Change no file under ${a.tree}, and install nothing.`,
-    `Write any file that you need to ${a.scratch}/${group.name}.`,
-    'Report none at all if the issue asks for nothing that a habit describes.',
-  ].join('\n')
-}
-
-async function groupRun(prompt, schema) {
+if (QUESTIONS[a.mode]) {
   phase('Read')
-  a.groups = a.groups.filter(g => g.habits.length)
-  log(`${a.groups.length} subtasks audit ${a.mode === 'issue' ? `issue #${a.issue}` : 'the change'} of ${a.repo}, one to a group`)
-  const reads = await parallel(a.groups.map(g => () =>
-    agent(prompt(g), { label: `${a.mode}: ${g.name}`, phase: 'Read', schema })))
-  const findings = []
-  const failed = []
-  reads.forEach((r, i) => {
-    if (!r) failed.push(a.groups[i].name)
-    else r.findings.forEach(f => findings.push({ group: a.groups[i].name, ...f }))
-  })
-  if (failed.length) log(`Groups whose subtask returned nothing: ${failed.join(', ')}`)
-  log(`${findings.length} findings`)
+  const questions = Object.entries(QUESTIONS[a.mode])
+  const reads = await parallel(questions.map(([name, q], i) => () =>
+    agent(questionPrompt(q, questions[1 - i][1]), {
+      label: `${a.mode}: ${name}`,
+      phase: 'Read',
+      schema: POINTS_SCHEMA,
+      effort: 'high',
+      ...(a.model ? { model: a.model } : {}),
+    })))
+  const findings = reads.flatMap((r, i) => (r ? r.findings.map(f => ({ question: questions[i][0], ...f })) : []))
+  const failed = questions.filter((_, i) => !reads[i]).map(([name]) => name)
+  log(`${findings.length} findings${failed.length ? `; no answer from: ${failed.join(', ')}` : ''}`)
   return { mode: a.mode, repo: a.repo, issue: a.issue, findings, failed }
 }
-
-if (a.mode === 'change') return await groupRun(changePrompt, CHANGE_SCHEMA)
-if (a.mode === 'issue') return await groupRun(issuePrompt, ISSUE_SCHEMA)
 
 phase('Read')
 const jobs = a.parts.flatMap((part, p) => Array.from({ length: readers }, (_, k) => ({ part, p, k })))
