@@ -17,7 +17,7 @@ A line of the session list holds about 42 characters, so keep the title shorter 
 Name a repo by its short name, without a prefix that all of the project's repos share.
 Once a PR exists, show both numbers, as in `pkg#412/418`, and drop the issue number if the title would be too long.
 Name the repo that the change lands in.
-For `Report`, that is the repo where the issue is filed.
+For `Report`, that is the repo in which the issue is filed.
 
     Fix pkg#412: [1/8] exploring
     Fix pkg#412: [1/8] scope?
@@ -33,7 +33,8 @@ Work without a pipeline of its own is `Misc`, and its free text says what the se
 
 A `Fix` title carries the number of its stage out of 8, and a `Release` title out of 5; the other modes do not carry a number.
 The number names the stage that the work is at, not its progress, so it can go back.
-Change requests move a fix from 5 back to 3, and a PR that the merge queue ejects moves from 6 back to 3.
+When a reviewer requests changes, the fix goes back from 5 to 3.
+When the merge queue ejects a PR, the fix goes back from 6 to 3.
 
 ## Stages
 
