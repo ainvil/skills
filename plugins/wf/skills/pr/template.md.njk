@@ -56,6 +56,10 @@ PR=$(basename "$PR_URL")
   One bullet each: what the issue says, what the PR does, and why.
 {% endif %}
   Leave the section out if there is none.
+- **Evidence, for what CI does not show:** a `## Evidence` section before the trailer, with each command you ran and the lines of its output that show the change working.
+  For a bug, that is a repro that fails on the base and passes on the branch.
+  Leave the section out when CI's checks are the whole proof.
+  When a later push changes what the section shows, run the commands again and update it before the PR is marked ready.
 - **Draft, always.** The PR is marked ready only once it is reviewed and its departures are settled, as `/fix` describes.
   Only a departure that needs the user's judgement goes to the user.
   Merging the PR belongs to `/merge`.
@@ -65,6 +69,7 @@ PR=$(basename "$PR_URL")
 The reviewer reads this, and filler costs their attention.
 
 - **Don't restate what CI reports.** No "Tests / lints" or pass-count sections: CI gates the merge, and its badges are the source of truth.
+  The Evidence section holds only what CI does not run.
 - **Don't teach the feature.** The vignette, the reference docs and the changelog are the documentation.
   The body says what changed and why, not how to use the result; usage examples belong in the docs.
 - **Lead with the load-bearing reason.** State the bug, constraint or invariant that forced the change; cut size estimates, marketing language and "various improvements".
