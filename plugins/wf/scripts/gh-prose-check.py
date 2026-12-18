@@ -29,7 +29,10 @@ tree adds since its merge base with <base>, committed or not, and the
 commit message if one is given. The case check reads only the comments of
 a code file, skips the frontmatter of a Markdown file, and reads no symlink.
 The hard-wrap check does not run, since source files keep one sentence per
-line. With findings it prints them and
+line. The judge runs three times in parallel, and a finding counts only if
+at least two runs report it: the judge's verdicts on the same text vary
+from run to run, and a check that one run decides would pass locally and
+fail in the merge queue. With findings it prints them and
 exits 1; without, it prints "clean" and exits 0; if it cannot run, it says
 why and exits 2."""
 
@@ -40,6 +43,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGUE = os.path.join(PLUGIN, "skills/writing/references")
@@ -221,6 +225,29 @@ def added_lines(repo, base):
     return {p: l for p, l in added.items() if not p.endswith(("package-lock.json", ".lock"))}
 
 
+# How often the check of a change runs the judge, and how many of those runs
+# must report a finding for it to count.
+RUNS, AGREE = 3, 2
+
+
+def agreed(runs, judged):
+    """The findings that at least AGREE of the runs report, once each. Two
+    findings are on the same sentence when the letters of one quote hold the
+    other's, since one run may quote a whole sentence and another a part. A
+    finding whose sentence is not in the judged text does not count: the judge
+    has quoted an example from the catalogue as if the change held it."""
+    same = lambda a, b: a in b or b in a
+    runs = [[(letters(f["sentence"]), f) for f in run if letters(f["sentence"]) and letters(f["sentence"]) in judged]
+            for run in runs]
+    kept = []
+    for run in runs:
+        for key, f in run:
+            votes = sum(any(same(key, k) for k, _ in other) for other in runs)
+            if votes >= AGREE and not any(same(key, k) for k, _ in kept):
+                kept.append((key, f))
+    return [f for _, f in kept]
+
+
 def letters(text):
     """The text's letters and digits alone, in lower case. A sentence that spans
     lines of a comment matches its quote after the comment markers are gone."""
@@ -278,11 +305,11 @@ def check_diff(repo, base, message_file=None):
     sections = {"file path=\"" + p + "\"": "\n".join(t for _, t in l) for p, l in added.items()}
     if message.strip():
         sections["commit-message"] = message
-    habits, error = judge(sections, DIFF_TEXT)
-    # The judge has quoted an example from the catalogue as if the change held
-    # it. A finding counts only if its sentence is in the text that was judged.
-    judged = letters("\n".join(sections.values()))
-    habits = [f for f in habits if letters(f["sentence"]) and letters(f["sentence"]) in judged]
+    with ThreadPoolExecutor(RUNS) as pool:
+        results = list(pool.map(lambda _: judge(sections, DIFF_TEXT), range(RUNS)))
+    answers = [found for found, err in results if err is None]
+    error = next((err for _, err in results if err), None) if len(answers) < AGREE else None
+    habits = agreed(answers, letters("\n".join(sections.values()))) if not error else []
     findings += [f"`{f['habit']}`: \"{f['sentence']}\" → \"{f['rewrite']}\"" for f in habits]
     for f in findings:
         print("- " + f)

@@ -224,6 +224,9 @@ package. Nothing exists twice:
   skill's catalogue in the same plugin; the judge is `$GH_PROSE_CLAUDE`
   (default `claude`). With `--diff <repo> <base> [<message file>]` it
   judges the lines that a change adds and its commit message instead.
+  There the judge runs three times, and a finding counts only if two runs
+  report it, since its verdicts on the same text vary between runs. A
+  check that passes locally then passes in the merge queue too, as a rule.
   Every change to this repo passes this check before the commit, as the
   `contribute` skill's review step says.
   The judge gets the whole command. It finds the posted text itself, so the
