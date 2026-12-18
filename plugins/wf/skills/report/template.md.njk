@@ -52,7 +52,9 @@ To fix an issue end-to-end use `/fix`; to open a PR on the current branch use `/
 7. **Post:** `gh issue create --repo <owner/repo> --title "…" --body-file <file>`, with the labels and links below, then report the URL.
    If you filed the issue in the middle of other work, report it in your next message, as one line with the URL.
    Then go on with that work.
-   If the issue builds on another, as one that adopts what another issue asks for, add `--blocked-by <issue URL>`, so that GitHub shows it waiting.
+   If the issue builds on another issue, add `--blocked-by <issue URL>`, so that GitHub shows it waiting and `/fix` waits for it.
+   This covers an issue that adopts what another issue asks for.
+   It also covers an issue that comes after another in a planned feature.
 {% if project.integration_branches %}
    An issue of a rewrite carries the rewrite's label, named after its integration branch.
    `/fix` reads that label to pick the branch it builds the issue on, and an issue without it gets built on the default branch, as eight issues filed from one rewrite's PR would have been.
