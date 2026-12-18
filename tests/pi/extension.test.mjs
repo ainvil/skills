@@ -196,6 +196,7 @@ test("under pi the prose check judges with pi -p and the standard tier", async (
   const args = fs.readFileSync(argsFile, "utf8").split("\n");
   assert.ok(args.includes("-p") && args.includes("--no-extensions"));
   assert.equal(args[args.indexOf("--model") + 1], "openai/gpt-6.2-sol");
+  assert.equal(args[args.indexOf("--thinking") + 1], "low");
   answer([{ habit: "W1", sentence: "It was done by us.", rewrite: "We did it." }]);
   const flagged = check("It was done by us in a different temporary directory.");
   assert.match(flagged.stdout, /deny/);
