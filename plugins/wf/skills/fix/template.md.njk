@@ -181,6 +181,15 @@ Do not add an option, a helper, a test or a clean-up that the issue does not nee
 This limits only what the change covers, not how well it is built.
 Within what the issue needs, follow the `recommendations` rule to choose between a smaller and a sounder design.
 
+When the bug has a repro, write the test that reproduces it before you change the code:
+
+1. Write the test.
+2. Run it on the unfixed code, and watch it fail for the reason that the issue describes.
+3. Fix the code, and run the test again: it passes now.
+
+A test that passes on the unfixed code does not reproduce the bug, so rewrite it until it fails.
+If no test can reach the bug, reproduce it by hand before the fix.
+
 Edit inside the env's worktree.
 Every other file the fix produces (repro scripts, logs, drafts) goes in the env's scratch directory, as "Scratch space" in `/work` says.
 When other code must see the change through an installed build, install it into the env as `/work` describes.
