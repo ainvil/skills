@@ -9,9 +9,10 @@
 #            each gate writes its log to NAME.log
 #   COMMAND  a shell command, run with bash -c from the working directory;
 #            it must exit non-zero when the gate fails
-#   GATES_TAIL  the number of lines of a failing log to print (default 40)
 #
 # Runs every gate, even after one fails, and exits 1 if any failed.
+# Prints at most 40 lines of a failing log, each cut at 300 characters, so
+# that a progress bar or a one-line dump does not flood the session.
 
 set -u
 if [ $# -lt 3 ] || [ $(( ($# - 1) % 2 )) -ne 0 ]; then
@@ -20,8 +21,20 @@ if [ $# -lt 3 ] || [ $(( ($# - 1) % 2 )) -ne 0 ]; then
 fi
 
 LOGDIR=$1; shift
-TAIL=${GATES_TAIL:-40}
+TAIL=40
 mkdir -p "$LOGDIR" || exit 2
+
+SEEN=" "
+for ((i = 1; i < $#; i += 2)); do
+  NAME=${!i}
+  case "$NAME" in
+    ''|*/*) echo "run-gates.sh: a gate's name must not be empty or contain a /: '$NAME'" >&2; exit 2 ;;
+  esac
+  case "$SEEN" in
+    *" $NAME "*) echo "run-gates.sh: two gates are named '$NAME'" >&2; exit 2 ;;
+  esac
+  SEEN="$SEEN$NAME "
+done
 
 FAILED=0
 while [ $# -gt 0 ]; do
@@ -33,12 +46,12 @@ while [ $# -gt 0 ]; do
     echo "ok   $NAME"
   else
     FAILED=1
-    LINES=$(wc -l < "$LOG")
+    LINES=$(tr '\r' '\n' < "$LOG" | wc -l)
     echo "FAIL $NAME (exit $STATUS, log: $LOG)"
     if [ "$LINES" -gt "$TAIL" ]; then
       echo "     the last $TAIL of its $LINES lines:"
     fi
-    tail -n "$TAIL" "$LOG" | sed 's/^/  | /'
+    tr '\r' '\n' < "$LOG" | tail -n "$TAIL" | cut -c1-300 | sed 's/^/  | /'
   fi
 done
 exit "$FAILED"

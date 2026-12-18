@@ -25,7 +25,7 @@ GATES="{{ skill_dir }}/scripts/run-gates.sh"
 
 The log dir is the env's `scratch/gates`, and the script writes each gate's output to `<name>.log` there.
 The script prints one line for each gate that passes.
-For each gate that fails, it prints the exit status, the log's path and the last 40 lines of the log.
+For each gate that fails, it prints the exit status, the log's path and the last 40 lines of the log, each cut at 300 characters.
 A command must exit non-zero when its gate fails.
 If a runner has an option that prints less, such as a quiet mode or short tracebacks, use it.
 {% endblock %}
