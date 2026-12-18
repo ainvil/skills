@@ -31,8 +31,8 @@ a code file, skips the frontmatter of a Markdown file, and reads no symlink.
 The hard-wrap check does not run, since source files keep one sentence per
 line. The judge runs three times in parallel. A finding counts only if at
 least two runs report it, because the judge's verdicts on the same text
-vary from run to run. A check that one run decided would pass locally and
-fail in the merge queue. With findings it prints them and
+vary from run to run. If one run alone decided the check, it could pass
+locally and fail in the merge queue. With findings it prints them and
 exits 1; without, it prints "clean" and exits 0; if it cannot run, it says
 why and exits 2."""
 
