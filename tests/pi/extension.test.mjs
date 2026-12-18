@@ -176,29 +176,47 @@ test("the audit renders pi's workflow tool, without Claude Code's monitoring", a
   assert.doesNotMatch(r.text, /status\.py/);
 });
 
+test("each bash call runs the file that SessionStart hooks write to CLAUDE_ENV_FILE, after the guards", async () => {
+  const { emit } = fakePi();
+  await emit("session_start", { reason: "startup" });
+  const event = { toolName: "bash", toolCallId: "env-1", input: { command: "gh pr view 3" } };
+  assert.equal((await emit("tool_call", event))?.block, undefined);
+  const [first, ...rest] = event.input.command.split("\n");
+  assert.equal(rest.join("\n"), "gh pr view 3");
+  const file = first.match(/^\. '(.+)'$/)[1];
+  assert.match(fs.readFileSync(file, "utf8"), /plugins\/wf\/shims/, "the prose check's stand-in for gh goes on PATH");
+  const blocked = { toolName: "bash", toolCallId: "env-2", input: { command: "git push --force origin x" } };
+  assert.equal((await emit("tool_call", blocked))?.block, true);
+  assert.equal(blocked.input.command, "git push --force origin x");
+});
+
 test("under pi the prose check judges with pi -p and the standard tier", async () => {
   const { spawnSync } = await import("node:child_process");
   const fake = path.join(scratch, "fake-pi");
   const argsFile = path.join(scratch, "fake-pi-args");
+  const bin = path.join(scratch, "fake-gh-bin");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, "gh"), "#!/bin/sh\necho posted\n", { mode: 0o755 });
   const answer = (findings) => {
     fs.writeFileSync(fake, `#!/bin/sh\nprintf '%s\\n' "$@" > '${argsFile}'\ncat > /dev/null\necho 'Verdict:'\necho '${JSON.stringify({ findings })}'\n`);
     fs.chmodSync(fake, 0o755);
   };
-  const check = (body) => spawnSync("python3", [path.join(root, "plugins/wf/scripts/gh-prose-check.py")], {
-    input: JSON.stringify({ tool_name: "Bash", tool_input: { command: `gh issue comment 1 --body "${body}"` } }),
-    env: { ...process.env, PI_CODING_AGENT: "true", GH_PROSE_PI: fake, WF_MODELS: JSON.stringify({ standard: "openai/gpt-6.2-sol" }) },
+  const check = (body) => spawnSync("gh", ["issue", "comment", "1", "--body", body], {
+    env: { ...process.env, PATH: `${path.join(root, "plugins/wf/shims")}:${bin}:${process.env.PATH}`,
+      PI_CODING_AGENT: "true", GH_PROSE_PI: fake, WF_MODELS: JSON.stringify({ standard: "openai/gpt-6.2-sol" }) },
     encoding: "utf8",
   });
   answer([]);
   const clean = check("The parser now reads empty files. Tested on the fixtures in a temporary directory.");
-  assert.equal(clean.status, 0);
-  assert.doesNotMatch(clean.stdout, /deny/);
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.match(clean.stdout, /posted/);
   const args = fs.readFileSync(argsFile, "utf8").split("\n");
-  assert.ok(args.includes("-p") && args.includes("--no-extensions"));
+  assert.ok(args.includes("-p") && args.includes("--no-extensions") && args.includes("--no-tools"));
   assert.equal(args[args.indexOf("--model") + 1], "openai/gpt-6.2-sol");
   assert.equal(args[args.indexOf("--thinking") + 1], "low");
   answer([{ habit: "W1", sentence: "It was done by us.", rewrite: "We did it." }]);
   const flagged = check("It was done by us in a different temporary directory.");
-  assert.match(flagged.stdout, /deny/);
-  assert.match(flagged.stdout, /We did it/);
+  assert.equal(flagged.status, 1);
+  assert.doesNotMatch(flagged.stdout, /posted/);
+  assert.match(flagged.stderr, /We did it/);
 });

@@ -87,7 +87,7 @@ python3 "${CLAUDE_SKILL_DIR}/../../scripts/gh-prose-check.py" --diff <clone> ori
 ```
 
 It checks every line that the change adds, committed or not, and the commit message.
-Its judge is the one that the plugin's hook applies to text for GitHub.
+Its judge is the one that the plugin's stand-in for `gh` applies to text for GitHub.
 Rewrite each finding as the habit's entry in the `writing` skill says, and run the check again until it prints `clean`.
 If the check cannot run (exit 2), run `/writing check` on the changed lines and the message instead.
 A finding you leave as it is, such as a line that only names a command, goes in the PR body with the reason.
