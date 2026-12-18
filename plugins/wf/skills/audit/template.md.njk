@@ -35,132 +35,34 @@ With no command, or with an ID that no habit has, print the table and ask.
 {% block run %}
 ## Run
 
-1. **Scope.**
-   Take the habit's ID and the repo from the arguments, and the path if one is given.
-   Audit the repo as it stands on the remote, on the branch that the user names.
-{% if project.integration_branches %}
-   With no branch named, audit the integration branch of a rewrite if the repo has one, and the default branch otherwise.
-   A rewrite names its integration branch after its label.
-   The label's description links `{{ project.integration_branches.label_link }}`, and `/fix` finds the label by that link too:
+The command `run` follows a procedure of its own, which only it needs.
+Render it, and follow it step by step:
 
-   ```sh
-   gh label list --repo <owner>/<pkg> --limit 200 --json name,description \
-     --jq '.[] | select(.description | test("{{ project.integration_branches.label_link }}")) | .name' |
-     while read -r b; do
-       git -C {{ project.repos.checkout | replace("<repo>", "<pkg>") if project.repos.checkout else "<checkout>" }} ls-remote --exit-code --heads origin "$b" > /dev/null && echo "$b"
-     done
-   ```
+```sh
+"{{ skill_dir }}/../../scripts/render-skill.sh" "{{ skill_dir }}" references/run.md.njk
+```
 
-   With two such branches, ask which to audit.
-{% else %}
-   With none named, audit the default branch.
-{% endif %}
-2. **Env.**
-   Create a work env of your own, and never use another session's env.
-   If the project has a `work` skill, create it with that, as `/work create audit-<pkg>-<id>`, and add the repo on a branch `audit-<id>` that starts from the fetched branch.
-   Otherwise fetch the branch and run `git -C <repo> worktree add -b audit-<id> <env>/<pkg> origin/<branch>`, with `<env>` a new directory that also holds `scratch/`.
-   The commit that the worktree starts from is the run's base.
-   If the subtasks need to run the package's code, install it from the worktree into the env first, as the `work` skill describes, so that the subtasks can run its code without racing to install it.
-   Fetch the branch in the other repos of the code base that have it too, since the subtasks read those repos at that branch.
-{% if "<repo>" in project.repos.checkout %}
-   The other repos of the code base sit at `{{ project.repos.checkout }}`.
-{% endif %}
-3. **Parts.**
-{% if project.audit.parts | length %}
-   Pass `parts.py` these, which name the source that production runs:
+Render it again after a compaction, rather than following it from memory.
+{% endblock %}
 
-   ```sh
-   {{ project.audit.parts | join(" ") }}
-   ```
+{% block reading_notes %}
+## Reading notes
 
-{% if project.audit.test_parts | length %}
-   For a habit that lives in tests, pass `{{ project.audit.test_parts | join(" ") }}`.
-{% endif %}
-   Hand-written JavaScript in a package's installed files counts as source, but the bundles that a build writes there do not.
-{% else %}
-   Name the directories that hold the source that production runs: for an R package, `R/` and what its build bundles, which its build script names; for a JavaScript or Python package, its `src/` or package directory.
-   Leave out tests and their helpers, build scripts, and stubs that stand in for a host, even if they sit beside the source.
-   Hand-written JavaScript in a package's installed files counts as source, but the bundles that a build writes there do not.
-{% endif %}
-   Then split the directories into parts, or split the path alone if one is given:
-
-   ```sh
-   python3 {{ skill_dir }}/scripts/parts.py <worktree> HEAD <dir>... \
-     --exclude <dir> > <env>/scratch/parts.json
-   ```
-
-   The script leaves out the files that hold no code, and the tests and their helpers by their names, such as `*.test.ts`, `test_*.py`, `testing/` and `testing.ts`.
-   It groups the rest into parts of at most 200 KB, keeping a directory whole if it fits, and prints a summary of the parts.
-   A habit that lives in tests, as `upstream` does, takes the tests and their helpers instead.
-   Name the directories that hold them, and pass `--tests`, which keeps those files alone.
-   A habit whose Applies column names `comments` reads the comments in the source and in the tests: run the script once without `--tests` and once with it, and join the two lists of parts.
-   A habit that lives in files other than code, such as stylesheets, names their extensions with `--ext`, as `--ext css --ext scss`, which replaces the default list.
-4. **Filed issues.**
-   List the repo's open issues with the label `audit`, so that the subtasks leave out what those issues report:
-
-   ```sh
-   gh issue list --repo <owner>/<pkg> --label audit --state open --limit 200 --json number,title
-   ```
-
-5. **Read.**
-   Write the `args` to `<env>/scratch/args.json`: `habit`, the ID; `entry`, the absolute path of the habit's entry: `{{ skill_dir }}/references/habits/<id>.md`, or the project's `{{ settings_dir or ".claude/skill-config" }}/audit/habits/<id>.md` for a habit of the project's own, or, where both have one, `<env>/scratch/entry-<id>.md` with the general entry followed by the project's; `repo`; `branch`; `base`, the commit from step 2; `env` and `worktree`, the absolute paths of the env and of the repo's worktree in it; `parts`, the parts from step 3; `readers`, 2; `filed`, the issues from step 4; and `notes`, the lines below, with their paths filled in.
+The reading subtasks of `run`, `issue` and `change` get the project's notes as `notes`.
 {% block read_notes %}
 {% if project.language == "r" or "<repo>" in project.repos.checkout %}
-   Give each reading subtask these `notes`, with the paths filled in:
+Give each reading subtask these, with the paths filled in:
 
 {% if project.language == "r" %}
-   - Run R from `<env>`, so that R loads the package from the env's library.
+- Run R from `<env>`, so that R loads the package from the env's library.
 {% endif %}
 {% if "<repo>" in project.repos.checkout %}
-   - The other repos of the code base sit at `{{ project.repos.checkout }}`.
+- The other repos of the code base sit at `{{ project.repos.checkout }}`.
 {% endif %}
 {% else %}
-   The project gives the reading subtasks no notes: leave `notes` out.
+The project does not give the reading subtasks any notes, so leave `notes` out.
 {% endif %}
 {% endblock %}
-   The script starts two subtasks that read each part in full for the habit.
-   It starts one more subtask that merges the duplicates across all parts.
-   Each subtask that reads verifies each candidate.
-   It reads the code and every caller.
-   Then it constructs one input that someone could give the code, and states the wrong outcome that the input produces.
-   A candidate with no such input is not a finding, unless its habit's entry asks for other evidence.
-   The script returns the findings that at least two subtasks report as `agreed`, the findings that only one reports as `once`, and what each subtask read as `coverage`.
-
-{% include setup_file("audit/run.njk") %}
-6. **Report.**
-   Fetch the branch, and diff the base against the tip for the files that the findings cite:
-
-   ```sh
-   git -C <worktree> diff --stat <base> origin/<branch> -- <files>
-   ```
-
-   Check each finding whose files changed against the tip, and say which findings those are and what changed.
-   Name each subtask in `coverage` that returned nothing or left files unread.
-   Its part was then read fewer times than the others.
-   List the agreed findings, with what goes wrong without a word (`silent`) before what fails loudly (`loud`), and the findings with no input that goes wrong (`none`) last.
-   Give each a file link, the input with its wrong outcome or the evidence that its habit asks for, and the replacement, a sentence each.
-   Then list the findings that only one subtask reported, in the same way, under a heading of their own.
-   This second list is on trial: it shows which findings drop out when two subtasks must agree, and it goes once runs show that it holds little that the user files.
-   End with a recommendation for each finding, with its reason in a sentence: file it, file it later or skip it, and file findings that share one fix as one issue.
-   Then ask which findings to file.
-7. **Discuss.**
-   If the user rejects a finding for a reason that holds beyond it, draft the reason as a line under "Not this habit" in the habit's file, rendered in the reply, so that the next run does not report such a finding again.
-   Add the line once the user says yes, where [Adding a habit](#adding-a-habit) says the files live: in the general entry if the `public-text` rule allows it there, and otherwise in the project's file for the habit, `audit/habits/<id>.md` in its settings, made with a ``# <Name> (`<id>`)`` heading and a "Not this habit" list if it is not there yet.
-8. **File** each finding that the user picks as one issue, or as one issue together with the findings that share its fix, in the repo where the fix lands.
-   If the project has a `report` skill, write it in that skill's house style, and run its duplicate check just before posting.
-   Check each claim that a finding makes about history against the commit's diff, with `git show <sha>`, and leave out each claim that the diff does not bear out.
-   Link each site by a permalink at the tip that step 6 fetched, at the lines that the tip holds.
-   Give each issue the label `audit`, created in the repo first if it is missing, and name the habit and its ID in the body.
-   If a finding names `pages`, the issue names them too, since a fix changes them too.
-{% if project.integration_branches %}
-   On a rewrite's integration branch, also give each issue the rewrite's label, and end it with the footer that the rewrite's guide gives each of its issues, so that `/fix` builds it on that branch.
-{% if project.design_pages %}
-   There, the issue names the glossary entries and the rewrite's pages in the finding's `pages`.
-{% endif %}
-{% endif %}
-   If the project has a `fix` skill, `/fix` takes each issue from there.
-   The audit itself does not change code or open a PR.
-   Once the issues are filed, remove the env: `/work clean` if the project has `work`, `git worktree remove` otherwise.
 {% endblock %}
 
 {% block issue_or_change %}
@@ -190,7 +92,7 @@ python3 {{ skill_dir }}/scripts/split-diff.py <diff> <scratch>/code.diff
 The script writes the diff of the code files to `code.diff`, and prints the paths of the other files.
 If it writes no code file, run no subtask, and tell the caller that the change holds no code.
 
-Call the {{ "SubagentWorkflow" if frontend == "pi" else "Workflow" }} tool with `{{ skill_dir }}/scripts/run.js` as `scriptPath`, as an absolute path, and these `args`: `mode`, `issue` or `change`; `repo`; `tree`, the checkout or the head; `issue`, the number; `diff`, for a change the absolute path of `code.diff`; `catalogues`, a list with `{{ skill_dir }}/references`{% if settings_dir %} and, if it exists, `{{ settings_dir }}/audit`{% endif %};{% if models.standard %} `model`, `{{ models.standard }}`;{% endif %} and `notes` as in [Run](#run), if the project gives any.
+Call the {{ "SubagentWorkflow" if frontend == "pi" else "Workflow" }} tool with `{{ skill_dir }}/scripts/run.js` as `scriptPath`, as an absolute path, and these `args`: `mode`, `issue` or `change`; `repo`; `tree`, the checkout or the head; `issue`, the number; `diff`, for a change the absolute path of `code.diff`; `catalogues`, a list with `{{ skill_dir }}/references`{% if settings_dir %} and, if it exists, `{{ settings_dir }}/audit`{% endif %};{% if models.standard %} `model`, `{{ models.standard }}`;{% endif %} and `notes` from [Reading notes](#reading-notes), if the project gives any.
 This instruction, and the skill that called it, are the user's opt-in to the tool.
 The run takes a minute or a few, and its notice starts a turn of its own: take nothing further of the calling skill's steps before it, and carry on with them once it comes.
 
