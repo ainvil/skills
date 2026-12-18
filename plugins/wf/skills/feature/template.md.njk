@@ -17,14 +17,15 @@ Ask every question in plain text, as the last line of the message.
 {% block questions %}
 ## 1. Question the plan
 
-Read the code that the feature touches before you ask anything, so that you ask only what the code cannot answer.
+Before you ask anything, read the code that the feature touches.
+Then ask only what the code cannot answer.
 Then question the user about the goal, the constraints and the approach, **one question at a time**, and wait for each answer.
 
 - Set up each question before you ask it: describe the case, then ask a short question about it.
 - Give your recommendation with each question, and its reason.
 - Ask first about what the other answers depend on: the goal before the approach, the data model before the interface.
 - Question each premise, as the `premises` rule describes: ask what use needs it.
-  If the code already does what the feature asks, or a smaller change covers it, stop here and say so.
+  If the code already does what the feature asks, or a smaller change covers the feature, stop here and say so.
 - A concept that has no name yet gets one only once the user agrees to it.
   Propose the name in a question of its own.
 
@@ -56,13 +57,14 @@ Ask whether to file it, and do not file anything before the user says yes.
 File each issue with `/report`, which brings its style, its duplicate check and its posting steps.
 An issue that `/report` finds already filed is not filed again: link the waits to that issue instead.
 
-The flag `--blocked-by` of `gh issue create` names issues that exist already, so file the issues in order, each blocker before the issues that wait on it.
+The flag `--blocked-by` of `gh issue create` names issues that already exist.
+So file each blocker before the issues that wait on it.
 Pass `--blocked-by` with the numbers of every issue it waits on, as `--blocked-by 41,42`.
 A wait across repos takes the blocker's URL instead of its number.
 A wait that you find after both issues are filed is added with `gh issue edit <n> --add-blocked-by <m>`.
 
 The `fix` skill reads these links: it stops on an issue whose blocker is still open.
-So the order that GitHub shows is the order in which `/fix` takes the issues.
+So `/fix` takes the issues in the order that GitHub shows.
 
 Report the filed issues in the order they can land, with their links, and name the ones that wait on nothing, since `/fix` can start on those now.
 {% endblock %}
