@@ -151,8 +151,8 @@ package. Nothing exists twice:
   pi's events, with the JSON that Claude Code would pass them.
   - SessionStart runs on `session_start` and `session_compact`, and its
     text goes into the system prompt. Its commands get a
-    `CLAUDE_ENV_FILE`, which each bash call runs first, once the
-    PreToolUse hooks have let the call through.
+    `CLAUDE_ENV_FILE`. When the PreToolUse hooks let a bash call through,
+    the call runs that file before its command.
   - PreToolUse runs on `tool_call`, where a deny blocks the call.
   - PostToolUse runs on `tool_result`.
   - PreCompact runs on `session_before_compact`, and its text joins the
@@ -231,7 +231,7 @@ package. Nothing exists twice:
   body from `gh`'s flags and the files and stdin they name, then runs the
   mechanical checks (`case-audit.py` and hard wraps) without a model. Only
   text that passes them goes to the judge, `$GH_PROSE_CLAUDE` (default
-  `claude`), which does not get those two habits. With
+  `claude`). The judge does not get those two habits. With
   `--diff <repo> <base> [<message file>]` it checks the lines that a change
   adds and its commit message instead, and skips the judge when the case
   check finds something. Every change to this repo passes this check

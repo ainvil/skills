@@ -4,8 +4,8 @@ it is posted. If a text breaks one, gh does not run, and the findings tell
 the agent what to rewrite before it runs the command again.
 
 The check sits where the shell hands the text to gh. Run with --path as a
-SessionStart hook, the script adds a line to $CLAUDE_ENV_FILE, which runs
-before every Bash command. The line puts ../shims first on PATH, so every gh
+SessionStart hook, the script adds a line to $CLAUDE_ENV_FILE. Claude Code
+runs that file before every Bash command. The line puts ../shims first on PATH, so every gh
 call reaches the stand-in in that directory. The stand-in runs this script
 with --gh and gh's arguments. By then the shell has resolved variables, heredocs and command
 substitutions, so the script reads the title and the body from gh's own
