@@ -1,12 +1,15 @@
 # Reviewing a rewrite page with the user
 
 Reviewing a page with the user starts with a pass of your own over it: fix what is yours to decide, and gather the rest into a set of questions, ordered so that those whose answers shape others come first.
-Then take them up one at a time rather than in a list, since the user cannot answer several at once, and a list falls apart as soon as two of its questions need a back-and-forth.
+Then take the questions up one at a time rather than in a list.
+The user cannot answer several at once, and a list falls apart when two of its questions need a back-and-forth.
 Every edit, the pass's fixes included, stays local until the end.
 
 1. **Have the page read by an implementer** as part of your pass.
    Give a fresh subagent the page and the pages it links, and ask it to list every question it would have to ask before building from them.
-   What the page already answers, make easier to find; what the code settles, settle in the page and tell the user it is your call; the rest joins the set of questions.
+   If the page already answers a question, make the answer easier to find.
+   If the code settles a question, settle it in the page and tell the user it is your call.
+   Add the rest to the set of questions.
 2. **Open each question with `Question <i>/<n>:`,** so the user knows where the review stands.
    The reply with the first one also says in a few lines what the pass fixed.
    Each question stands on its own, with the passage it concerns and the answer you recommend, worded so that "yes" accepts it.

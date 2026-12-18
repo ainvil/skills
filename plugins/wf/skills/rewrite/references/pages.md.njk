@@ -138,7 +138,17 @@ A design page needed once its part is implementing is drafted and settled under 
 {% endif %}
 - **A dropped page leaves the navigation,** so it shows what is still planned, but keeps its file, so links to it still work.
   A comment names it, which keeps its ID taken.
-- **A page moves by being dropped and created again.** The page at its old ID is dropped, `dropped on <date>, because it moved to [<name>]({{ v.link("1.7.1") }})`, and keeps its file, so that old links still lead to it, while the page is created under its new parent with the next ID there, in the same commit that points every link at the new ID.
+- **A page moves by being dropped and created again.** The page at its old ID is dropped, as `dropped on <date>, because it moved to [<name>]({{ v.link("1.7.1") }})`.
+  It keeps its file, so old links still lead to it.
+  The page is created again under its new parent, with the next ID there.
+  Both happen in one commit, which also points every link at the new ID.
 - **The index script writes the navigation,** which is never edited by hand, and puts each sentence of a page on a line of its own.
   Run it before every commit: `{{ v.index }}`.
-  It writes nothing while a page breaks this structure, sits off the path its ID gives, names a parent other than its ID without the last number, names a state outside [States](#states) or one its kind cannot take, is settled while a page under it is in draft or review, is closed or done while a page under it is not closed, links a page in the other view's form, links a page or heading that does not exist, or quotes a renamed page's old name in a link text, and says which.
+  It writes nothing, and says why, while a page breaks one of these rules:
+  - It follows the structure above, at the path its ID gives.
+  - Its parent is its ID without the last number.
+  - Its state is one of [States](#states), and one its kind can take.
+  - It is settled only once no page under it is in draft or review.
+  - It is closed or done only once every page under it is closed.
+  - It links pages in its view's form, and only pages and headings that exist.
+  - Its link texts do not quote a renamed page's old name.

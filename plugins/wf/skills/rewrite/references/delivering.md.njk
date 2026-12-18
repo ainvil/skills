@@ -21,7 +21,8 @@ A switch in one step needs an integration branch in each repo the rewrite change
 It is created from the default branch with the first PR that needs it, and that PR also extends the CI triggers and the branch protection to it.
 Every feature branch of the rewrite starts from the integration branch, and every PR targets it.
 The `/fix` skill does both for an issue whose footer opens with "Branch from `<branch>` and open the PR against it".
-The default branch is merged into it to keep it current, never rebased onto, since other branches start from it.
+The default branch is merged into the integration branch to keep it current.
+The integration branch is never rebased onto the default branch, since other branches start from it.
 Nothing is released from it.
 At the switch it merges into the default branch, repo by repo in dependency order.
 {% include "lang/" + project.language + "/rewrite/pins.njk" ignore missing %}

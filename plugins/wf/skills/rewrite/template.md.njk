@@ -160,7 +160,7 @@ If the user disagrees with a change after it lands, undoing it takes another cha
 {% if v.r.land == "push" %}
 Here a `git push` lands the change, so never run one without that go-ahead.
 {% endif %}
-Only a trivial change whose go-ahead the user has already given, if implicitly, as by asking for that very change, lands without asking again.
+A trivial change lands without asking again if the user has already given the go-ahead, even implicitly, as by asking for that very change.
 {% endblock %}
 
 {% block status %}

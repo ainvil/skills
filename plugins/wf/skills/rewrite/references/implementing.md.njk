@@ -19,7 +19,9 @@ Follow `/spec` from drafting the spec through opening its issues, with these dif
   It names only the issues it waits on directly.
   It leaves out any issue that another of them builds on, directly or not.
   Then the issues that GitHub shows it waiting on are the ones it waits on next.
-  The Work list runs in an order in which each item builds only on items above it, and the issues are created in that order, so that each can cite the ones it builds on by number and `gh issue create` can link them, taking an issue in another repo by its URL:
+  The Work list runs in an order in which each item builds only on items above it.
+  Create the issues in that order, so that each can cite the issues it builds on by number.
+  The `gh issue create` command links them, and it takes an issue in another repo by its URL:
 
   ```sh
   gh issue create -R <owner>/<repo> --title "<title>" --body-file <draft> --label <label> \
@@ -52,7 +54,13 @@ Follow `/spec` from drafting the spec through opening its issues, with these dif
   python3 {{ skill_dir }}/scripts/spec-deps.py {{ v.specs }} <spec number>
   ```
 
-  It reports an issue whose sentence and links disagree, an issue blocked by one that another of its blockers builds on, an item listed above one it builds on, and an issue whose Spec line names the spec while the Work list lacks it, and gives the `gh issue edit` that fixes a link.
+  It reports four problems:
+  1. An issue whose sentence and links name different issues.
+  2. An issue blocked by one that another of its blockers already builds on.
+  3. An item listed above an item it builds on.
+  4. An issue whose Spec line names the spec, while the Work list lacks it.
+
+  For a wrong link, it also gives the `gh issue edit` command that fixes it.
   It passes over an issue closed as not planned, since an item given up leaves the Work list.
   Then it prints the open issues by wave, the first wave holding those that no open issue blocks.
   It also prints their longest chain, which bounds how soon the part can land, however many sessions take it on.

@@ -1,9 +1,11 @@
 #!/bin/sh
 # Merges a PR of a rewrite's pages, once the user has given the go-ahead:
 #   merge-pages.sh <owner/repo> <pr>
-# Run it in the background. It waits for the PR's required checks to report,
-# queues the PR if its base branch has a merge queue and merges it with a
-# squash otherwise, then waits, for two hours at most. It prints MERGED once
+# Run it in the background. It runs these steps:
+# 1. It waits for the PR's required checks to report.
+# 2. If the PR's base branch has a merge queue, it queues the PR. Otherwise
+#    it merges the PR with a squash.
+# 3. It waits for the merge, for two hours at most. It prints MERGED once
 # the PR has merged, CLOSED when someone closed it, and "OPEN none" when the
 # PR left the queue without merging, so that the caller reads the PR once more
 # and the failed run's log. It exits with status 1 on anything but MERGED.
