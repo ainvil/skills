@@ -92,6 +92,15 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
   override that is not applied, an unknown block, a leftover tag, or a
   skill above the limit. It renders the rules as the hooks do, too, and
   fails on a part at the cap or a part without a hook entry.
+- **Evals:** `plugins/wf/evals/<skill>/<case>/` holds cases in the format
+  of `claude plugin eval`: a `prompt.md` and `graders/*.md`. Claude Code
+  runs them with `claude plugin eval .` from `plugins/wf`, and pi with
+  `node tools/pi-eval.mjs`, which reads the same files. A change to a
+  skill that has cases is run before and after, and the PR says how the
+  scores, time and tokens moved. Write a case so that both harnesses can
+  run it: use only the grader types and targets that `tools/pi-eval.mjs`
+  supports, and do not use a `case.yaml`. CI does not run the cases, since each run
+  costs tokens.
 - **CI** (`.github/workflows/check.yml`) runs these checks on every PR and
   push to main, with `tools/validate.sh` (`claude plugin validate`, failing
   on any warning but the missing version), and `tools/install-check.sh`:
