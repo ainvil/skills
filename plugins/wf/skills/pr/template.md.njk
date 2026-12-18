@@ -22,7 +22,7 @@ Merging belongs to `/merge`, which runs only when the user asks for it.
 
    Check that the diff holds only what the issue needs.
    If the diff has a debug line, a leftover from an approach you dropped or an edit outside the issue, remove it with `/commit` before the push.
-   Then it does not reach CI or the review.
+   Then the debug line, the leftover or the stray edit does not reach CI or the review.
 4. **Push access.** If `gh repo view --json viewerPermission --jq .viewerPermission` reports `READ` or `TRIAGE`, the branch lives on your fork, as [references/fork.md](references/fork.md) describes.
 5. **Push.** With no upstream, `git push -u origin <branch>`; otherwise `git push`.
    If the push fails because the remote has diverged, stop and surface it.
@@ -75,7 +75,7 @@ PR=$(basename "$PR_URL")
 {% endif %}
   Leave the section out if there is none.
 - **Merge risk:** the user decides on every merge, so the last line before the trailer says what a merge risks: whether a revert undoes the change cleanly, and how far the change reaches.
-  An example is "Merge risk: easy to revert; touches only the layout code".
+  An example is "Merge risk: a revert undoes the change cleanly, and the change touches only the layout code".
   Say so plainly when a revert is not enough, as for a migration of stored data or a renamed public function that other packages call.
 - **Evidence, for what CI does not show:** a `## Evidence` section before the trailer, with each command you ran and the lines of its output that show the change working.
   For a bug, that is a repro that fails on the base and passes on the branch.
@@ -129,20 +129,26 @@ A PR opened with another PR's branch as its `--base` is not a stack to GitHub: i
   ```sh
   BELOW=$(gh pr list --head "$BASE" --state open --json number --jq '.[0].number // empty')
   gh pr list --base "$BASE" --state open --json number,url   # must list only $PR
+  ```
+
+  If `$BELOW` is empty, `$BASE` is an integration branch, and there is no stack to join.
+  If the second command lists another open PR, then either the PR below is not the top of its stack, or a second PR builds on the PR below.
+  In both cases, `gh stack link` would put this PR above one that it does not build on.
+  Stop then, and ask the user.
+  Otherwise, link the two PRs:
+
+  ```sh
   gh stack link --base "$(gh pr view "$BELOW" --json baseRefName --jq .baseRefName)" "$BELOW" "$PR"
   ```
 
   Pass both PRs by number, never by branch name.
   If you pass a branch name, `gh stack link` pushes your local copy of the branch and opens a PR for the branch if the branch has no PR.
   The branch below belongs to another session.
-  If `$BELOW` is empty, `$BASE` is an integration branch, and there is no stack to join.
-  If another open PR also has `$BASE` as its base, then either the PR below is not the top of its stack, or a second PR builds on the PR below.
-  In both cases, `gh stack link` would put this PR above one that it does not build on.
-  Stop then, and ask the user.
-  Stop too if `gh stack link` refuses, and show the user its error.
+  If `gh stack link` refuses, stop and show the user its error.
 - **After a lower PR merges:** run `gh stack sync`, which rebases the branches above and updates their bases.
   Its push starts their CI.
-  A session that joined with `gh stack link` has no local stack yet, so it runs `gh stack checkout "$PR"` first, which sets the stack up from GitHub.
+  A session that joined with `gh stack link` has no local stack yet, so it first runs `gh stack checkout "$PR"`.
+  That command sets the stack up from GitHub.
 - **Merging:** bottom-up, one PR per request, as `/merge` describes.
 {% endblock %}
 
