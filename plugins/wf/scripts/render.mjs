@@ -64,11 +64,13 @@
 // hook after /clear and compaction, clears the session's markers, so that a
 // rule the summary dropped comes back.
 //
-// A rule whose frontmatter has `commands:` (regular expressions) is loaded by
-// a command too: `render.mjs --command-rules`, run by a PreToolUse hook on
-// Bash, refuses the first call in the session whose command one of them
-// matches, with the rule as the reason. A rule may have both `paths:` and
-// `commands:`; it loads once, on whichever comes first.
+// A rule whose frontmatter has `commands:` (regular expressions) is
+// command-scoped instead: the SessionStart parts leave it out, and
+// `render.mjs --command-rules`, run by a PreToolUse hook on Bash, refuses an
+// agent's first call when one of the patterns matches the call's command, and
+// gives the rule as the reason. A rule may have both `paths:` and `commands:`; it loads once, on
+// whichever comes first. The markers are per agent of the session, and the
+// reset clears them too.
 //
 // With --project, each of these modes takes the project's own rules instead
 // of the plugin's: rules/ in the project's settings directory, as *.md
@@ -321,6 +323,8 @@ async function loadRules() {
       const meta = fm ? yaml.parse(fm[1]) || {} : {};
       const paths = meta.paths || [];
       const commands = meta.commands || [];
+      if (!Array.isArray(commands) || commands.some((c) => typeof c !== "string")) throw new Error(`rule ${name}: commands is not a list of patterns`);
+      for (const c of commands) { try { new RegExp(c); } catch (e) { throw new Error(`rule ${name}: pattern ${c} does not compile (${e.message})`); } }
       const body = fm ? src.slice(fm[0].length) : src;
       const text = file.endsWith(".njk") ? env.renderString(body, context) : body;
       return { name, paths, commands, text: `${projectRules ? "Project rule" : "Rule"} \`${name}\`:\n\n${text.trim()}` };
@@ -340,11 +344,21 @@ async function rulesParts() {
   const rules = await loadRules();
   return pack(rules.filter((r) => !r.paths.length && !r.commands.length), `${owner} rules${projectRules ? ` (${rulesDir})` : ""}`, " They hold for the whole session.");
 }
-async function stdinJson() {
-  let s = ""; for await (const c of process.stdin) s += c;
-  try { return JSON.parse(s); } catch { return {}; }
+let stdinEvent = null;
+// The hook's JSON, read once: an error handler needs it after the mode has.
+function stdinJson() {
+  stdinEvent ||= (async () => {
+    let s = ""; for await (const c of process.stdin) s += c;
+    try { return JSON.parse(s); } catch { return {}; }
+  })();
+  return stdinEvent;
 }
 const markerDir = (session) => path.join(os.tmpdir(), "claude-path-rules", String(session).replace(/[^\w-]/g, ""));
+// A rule's marker in the session. A subagent's tool calls carry the parent's
+// session_id and an agent_id of their own, and the subagent's context is not
+// the parent's, so each agent gets markers of its own.
+const marker = (event, name) => path.join(markerDir(event.session_id),
+  `${markerPrefix}-${name}` + (event.agent_id ? "@" + String(event.agent_id).replace(/[^\w-]/g, "") : ""));
 async function pathRulesPart(n) {
   const event = await stdinJson();
   const ti = event.tool_input || {};
@@ -353,38 +367,31 @@ async function pathRulesPart(n) {
   const rules = (await loadRules()).filter((r) => r.paths.some((g) => globRe(g).test(file)));
   const part = pack(rules, "x")[n - 1];
   if (!part) return null;
-  const dir = markerDir(event.session_id);
-  const fresh = part.rules.filter((r) => !fs.existsSync(path.join(dir, `${markerPrefix}-${r.name}`)));
+  const fresh = part.rules.filter((r) => !fs.existsSync(marker(event, r.name)));
   if (!fresh.length) return null;
-  fs.mkdirSync(dir, { recursive: true });
-  for (const r of fresh) fs.writeFileSync(path.join(dir, `${markerPrefix}-${r.name}`), "");
+  fs.mkdirSync(markerDir(event.session_id), { recursive: true });
+  for (const r of fresh) fs.writeFileSync(marker(event, r.name), "");
   return `${owner} rules for files like ${path.basename(file)}. They hold for the rest of the session.\n\n` +
     fresh.map((r) => r.text).join("\n\n---\n\n");
 }
 // The rules whose `commands:` match a Bash command, for the PreToolUse hook:
-// the first matching call in a session is refused with the rules as the
-// reason, since a refusal reaches the model before the command runs. The
-// markers are the path-scoped rules', so a rule loads once whichever trigger
-// fires first. Rules that do not fit under PART stay unmarked and refuse the
-// next call.
+// an agent's first matching call is refused with the rules as the reason,
+// since a refusal reaches the model before the command runs. The markers are
+// the path-scoped rules', so a rule loads once whichever trigger fires first.
+// Rules that do not fit in the first part stay unmarked and refuse the next
+// call.
 async function commandRulesDeny() {
   const event = await stdinJson();
   const command = (event.tool_input || {}).command || "";
   if (!command || !event.session_id) return null;
-  const dir = markerDir(event.session_id);
   const fresh = (await loadRules()).filter((r) => r.commands.some((c) => new RegExp(c).test(command)))
-    .filter((r) => !fs.existsSync(path.join(dir, `${markerPrefix}-${r.name}`)));
+    .filter((r) => !fs.existsSync(marker(event, r.name)));
   if (!fresh.length) return null;
   const head = `${owner} rules for this command. They hold for the rest of the session. ` +
     "The command did not run: read the rules, then run it again if they allow it.";
-  const sent = [];
-  let size = head.length;
-  for (const r of fresh) {
-    if (sent.length && size + r.text.length + 7 > PART) break;
-    sent.push(r); size += r.text.length + 7;
-  }
-  fs.mkdirSync(dir, { recursive: true });
-  for (const r of sent) fs.writeFileSync(path.join(dir, `${markerPrefix}-${r.name}`), "");
+  const sent = pack(fresh, "x")[0].rules;
+  fs.mkdirSync(markerDir(event.session_id), { recursive: true });
+  for (const r of sent) fs.writeFileSync(marker(event, r.name), "");
   return `${head}\n\n` + sent.map((r) => r.text).join("\n\n---\n\n");
 }
 const denyJson = (text) => JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: text } });
@@ -403,8 +410,15 @@ if (mode === "--path-rules-reset") {
     for (const f of names) if (f.startsWith(`${markerPrefix}-`)) fs.rmSync(path.join(dir, f), { force: true });
   }).catch(() => {}).finally(() => { process.exitCode = 0; });
 } else if (mode === "--command-rules") {
+  // A rule that does not load leaves its command unguarded, so say so, once
+  // per agent, as the SessionStart part 1 does for the rules.
   commandRulesDeny().then((text) => { if (text) emit(denyJson(text)); else process.exitCode = 0; })
-    .catch(() => { process.exitCode = 0; });
+    .catch((e) => stdinEvent.then((event) => {
+      if (!event.session_id || fs.existsSync(marker(event, "render-error"))) { process.exitCode = 0; return; }
+      fs.mkdirSync(markerDir(event.session_id), { recursive: true });
+      fs.writeFileSync(marker(event, "render-error"), "");
+      emit(denyJson(`> ${owner} rules for commands did not render (${e.message}); tell the user. The command did not run; run it again.`));
+    }).catch(() => { process.exitCode = 0; }));
 } else if (mode === "--path-rules") {
   pathRulesPart(rulesPart).then((text) => { if (text) emit(hookJson(text, "PostToolUse")); else process.exitCode = 0; })
     .catch(() => { process.exitCode = 0; });

@@ -196,7 +196,9 @@ package. Nothing exists twice:
   SessionStart parts. A PostToolUse hook on `Read|Edit|Write|MultiEdit`
   runs `render.mjs --path-rules <n>`, which injects the rules matching the
   tool's file once per session (a marker per rule in
-  `$TMPDIR/claude-path-rules/<session>/`); a SessionStart hook on
+  `$TMPDIR/claude-path-rules/<session>/`, one per agent, since a
+  subagent's calls carry the parent's session and its own `agent_id`; the
+  tests are `tests/hooks/rule-markers.test.mjs`); a SessionStart hook on
   `clear|compact` runs `--path-rules-reset`, so they load again after the
   context lost them. The language layers' rules (`layers/lang/<language>/rules/`)
   load this way; a project whose `language` has a layer gets only its

@@ -15,6 +15,7 @@
 //   node tools/check-templates.mjs [<skill-config dir>...]
 // e.g. node tools/check-templates.mjs ~/src/*/.claude/skill-config
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -123,10 +124,12 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     // in a session of its own so that the once-per-session markers start empty.
     // The plugin's rules include its language layers'.
     const langRules = project ? [] : (() => { const d = path.join(root, "plugins", plugin, "layers", "lang"); return fs.existsSync(d) ? fs.readdirSync(d).map((l) => path.join(d, l, "rules")).filter((r) => fs.existsSync(r)) : []; })();
+    // The frontmatter is read with the renderer's own yaml package.
+    const yaml = createRequire(path.join(root, "plugins", plugin, "package.json"))("yaml");
     const probes = new Set([rulesDir, ...langRules].flatMap((rd) => fs.readdirSync(rd).filter((f) => !f.startsWith(".")).map((f) => path.join(rd, f))).flatMap((f) => {
       const fm = fs.readFileSync(f, "utf8").match(/^---\n([\s\S]*?)\n---/);
-      const globs = fm && fm[1].match(/^paths:\n((?:[ \t]+-.*\n?)*)/m);
-      return globs ? [...globs[1].matchAll(/^\s*-\s*["']?([^"'\n]+)/gm)].map((g) => g[1].replace(/\*\*\//g, "").replace(/[*?]/g, "x")) : [];
+      const globs = fm ? (yaml.parse(fm[1]) || {}).paths || [] : [];
+      return globs.map((g) => g.replace(/\*\*\//g, "").replace(/[*?]/g, "x"));
     }));
     const seen = new Set();
     for (const file of probes) {
