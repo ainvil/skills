@@ -175,7 +175,10 @@ Kill by the PID you recorded when you started the process, never by a `-f` patte
 Go on working with the user while CI runs.
 When the watcher returns failing:
 
-1. Read the failure: `gh run view <id> --log-failed`.
+1. Have a subagent read the failure{% if models.standard %}, on `{{ models.standard }}`, the model of the `standard` tier{% endif %}.
+   Give it the run's id, and have it run `gh run view <id> --log-failed`.
+   Have it return the cause, the file and line that the log points at, and the lines of the log that show the cause, quoted.
+   The log stays out of this session's context; read it yourself only when the quoted lines do not let you reproduce the failure.
 2. Diagnose and fix, including failures that look unrelated to this PR (flaky tests, drift on the base branch).
    Never dismiss a failure or silently re-run.
    Reproduce locally with the project's checks as `/commit` runs them; for an R package in a `/work` task env that is the `check` skill, which runs from the task root.

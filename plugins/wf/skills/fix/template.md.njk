@@ -217,6 +217,7 @@ Keep it here, file the issue, and add `Fixes #<new>` below `Fixes #<N>` in the P
 The other exception is the same defect at another place in this PR's own repo.
 The issue names one place, but the defect can sit at others too, such as other calls of the function whose value the fix now checks.
 Before the first commit, search the repo for the function, the generic or the value that the fix changes.
+Have a subagent do a search this wide{% if frontend != "pi" %}, such as Claude Code's `Explore`{% endif %}, and have it return the files and lines, not their contents.
 Fix each place the same way, with a test, and name them in the PR body as a departure from the issue.
 A different defect, even in the same file, is still a follow-up.
 One session fixed one call of a function and proposed an issue for two more calls of it elsewhere; the user asked for those in the PR instead.
