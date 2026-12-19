@@ -38,6 +38,8 @@ jobs:
         run: node --test tests/hooks/wait-checks.test.mjs
       - name: Run the tests of the scripts that check and clean up after a merge
         run: node --test tests/hooks/merge.test.mjs
+      - name: Run the tests of the script that prints the user's messages
+        run: node --test tests/hooks/user-messages.test.mjs
       - name: Run the pi extension's tests
         run: node --test tests/pi/extension.test.mjs
       - name: Check the pi package and the model tiers against pi's registry
