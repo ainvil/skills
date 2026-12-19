@@ -9,9 +9,9 @@
 # hook that exits non-zero or says that its rules did not render.
 set -u
 repo=$(cd "$(dirname "$0")/.." && pwd -P)
-home=$(mktemp -d)
+home=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$home"' EXIT
-export HOME="$home"
+export HOME="$home" CLAUDE_SKILLS_CEILING_DIR="$home"
 status=0
 fail() { echo "FAIL $*"; status=1; }
 

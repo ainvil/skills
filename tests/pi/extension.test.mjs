@@ -25,9 +25,10 @@ const { default: wf, expandSkill, outcome } = await import("../../plugins/wf/pi/
 const { newest, resolveTiers, subagentModels } = await import("../../plugins/wf/scripts/models.mjs");
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "wf-pi-test-"));
+const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "wf-pi-test-")));
 // Hooks keep per-session markers under $TMPDIR; the user's config stays out.
 process.env.TMPDIR = scratch;
+process.env.CLAUDE_SKILLS_CEILING_DIR = scratch;
 process.env.CLAUDE_SKILLS_USER_CONFIG = path.join(scratch, "no-user.yml");
 delete process.env.CLAUDE_CODE_ENTRYPOINT;
 
