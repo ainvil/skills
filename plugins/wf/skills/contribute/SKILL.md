@@ -49,51 +49,45 @@ The test is the "What goes where" section of the source repo's `CLAUDE.md`: no p
 A difference between projects that is a value but has no profile key yet is a change here: the new key, with its default, goes to the source repo, and the project's value to its profile.
 If the change could go either way, ask the user.
 
-## 2. Prepare the clone and a worktree
+## 2. Hand the change to a subagent
 
-1. **If the clone is absent**, make it once: `gh repo clone <repo> <clone>`. It is kept for every later change.
-2. **Fetch**: `git -C <clone> fetch origin`.
-3. **Add a worktree for the change**, from the remote's default branch, and work only there:
-   `git -C <clone> worktree add <clone>.worktrees/<branch> -b <branch> origin/<default>`.
-   The clone's own checkout is never touched, so a change runs alongside others and alongside a user who edits the folder.
-4. **Without push access**, push to a fork: if `gh repo view <repo> --json viewerPermission --jq .viewerPermission` reports `READ` or `TRIAGE`, run `gh repo fork <repo> --remote=false` and add the fork to the clone as the remote `fork`.
+The edit, the checks and the PR fill the context of whoever makes them, so a fresh subagent does that work.
+Make the change yourself, by following [references/making-the-change.md](references/making-the-change.md), in two cases only:
 
-The session's working directory stays in the project.
-Address the worktree by absolute path, with `git -C <worktree>` and `(cd <worktree> && <command>)`; in the steps below, "the clone" means this worktree.
+- The session already works on the source repo: its working directory is a checkout or a worktree of the repo that the `repo:` line names.
+- The session has no tool that starts a subagent.
 
-## 3. Edit the source
+Otherwise do not read that file.
+Write a brief with these parts:
 
-Before the edit, read two files of the clone in full:
+- The failure: what ran, what the skill, rule or hook did, and what was expected instead
+- What it should do instead
+- The skill, rule, hook or file that the change concerns, as far as you know it
+- Any wording that the user agreed to, word for word
+- The number of the issue in the source repo, if there is one
+- The `repo:` and `clone:` lines above
+- The project's settings directory, if the change touches a template that the project overrides or a profile key that it sets
 
-- The `CLAUDE.md` says where each kind of change goes, how a templated skill is built, and the shape a skill keeps.
-- The `CONTRIBUTING.md` says how to edit, check and review a change.
+The source repo is public, so describe the failure in general terms, without the project's name, data or links.
 
-Then edit:
+Start a `general-purpose` subagent with the Agent tool.
+Its prompt is the brief, and before it this sentence: "Read `${CLAUDE_SKILL_DIR}/references/making-the-change.md` in full, and follow it to make the change below."
+Keep the subagent's ID.
 
-- Edit the source, never the installed copy (`${CLAUDE_SKILL_DIR}`, anything under `~/.claude/plugins`) and never the rendered text that the session shows.
-  A templated skill's text is in its `template.md.njk` and in the layers it includes (`layers/lang/<language>/`, `layers/release/<target>/`, `layers/setup/<frontend>/`), a rule's in `rules/<name>.md.njk` or a language layer's `rules/`, a catalogue entry in the skill's `references/`, and a profile key in `profile.schema.yml`.
-- An issue in the source repo gets the branch name `<n>-<descriptor>`; without one, a short descriptive name.
-- The repo is public: write examples in general terms, with no name, data or link from the session's project, as the `public-text` rule says.
+The subagent cannot ask the user, and it does not run the code audit.
+It stops and returns to you in either case:
 
-## 4. Check and review the change
+- **It has a question:** ask the user, and continue the subagent with the answer.
+- **The change holds code:** run `/audit change <diff> <worktree> <repo> [<issue>]` with the diff and the worktree that it names, and continue the subagent with the findings, or with the word that there are none.
+  If the audit names a question in `failed`, pass that on too.
 
-Follow the clone's `CONTRIBUTING.md` from its checks to its prose check.
+## 3. Report the PR
 
-## 5. Open the PR
-
-Commit in the clone with the message that passed the prose check: an imperative subject under 70 characters, and a body that says why.
-Push the branch to `origin`, or to `fork` without push access, and open the PR against the default branch:
-
-```sh
-gh pr create --repo <repo> --base <default> [--head <me>:<branch>] --title "<subject>" --body "<body>"
-```
-
-The body is a short `## Summary` of two to five bullets, and `Fixes #<n>` when an issue stands behind it.
-Say what prompted the change in general terms, such as "a correction in a project's review", never by the project's name or its issues.
-Open the PR yourself rather than through `/pr`, which reads the session's project's profile, not the source repo's.
-Never merge it.
-
-Then tell the user the PR's link, and that the change reaches the project with its next plugin update once the PR is merged.
+Tell the user the PR's link, the review that each part of the change got, and each finding that the subagent left, with its reason.
+Say that the change reaches the project with its next plugin update once the PR is merged.
 Until then the session runs the installed copy.
-Name the worktree that holds the branch: review fixes go there.
-Once the PR is merged, remove it with `git -C <clone> worktree remove <worktree>`.
+
+Continue the same subagent for review fixes.
+If it cannot be continued, start a new one as above, and add the PR's link and the worktree's path to the brief.
+
+Once the PR is merged, remove the worktree with `git -C <clone> worktree remove <worktree>`.
