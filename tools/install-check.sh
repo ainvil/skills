@@ -11,6 +11,11 @@ set -u
 repo=$(cd "$(dirname "$0")/.." && pwd -P)
 home=$(mktemp -d)
 trap 'rm -rf "$home"' EXIT
+# The renderer takes the nearest settings directory at or above its working
+# directory.
+# An empty one here ends its search, so a workspace above the temp directory
+# does not change the defaults.
+mkdir -p "$home/.claude/skill-config"
 export HOME="$home"
 status=0
 fail() { echo "FAIL $*"; status=1; }

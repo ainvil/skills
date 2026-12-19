@@ -26,6 +26,9 @@ const { newest, resolveTiers, subagentModels } = await import("../../plugins/wf/
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "wf-pi-test-"));
+// An empty settings directory ends the renderer's search for one, so a
+// workspace above the temp directory does not add its settings.
+fs.mkdirSync(path.join(scratch, ".claude", "skill-config"), { recursive: true });
 // Hooks keep per-session markers under $TMPDIR; the user's config stays out.
 process.env.TMPDIR = scratch;
 process.env.CLAUDE_SKILLS_USER_CONFIG = path.join(scratch, "no-user.yml");

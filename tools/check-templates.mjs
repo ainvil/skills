@@ -40,6 +40,11 @@ const settings = process.argv.slice(2).map((d) => path.resolve(d));
 // and one profile per language layer, with a user config that names a
 // stage command, so that every layer renders at least once.
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "check-templates-"));
+// The renderer takes the nearest settings directory at or above its working
+// directory.
+// An empty one here ends its search, so a workspace above the temp directory
+// does not change the defaults.
+fs.mkdirSync(path.join(tmpRoot, ".claude", "skill-config"), { recursive: true });
 const userConfig = path.join(tmpRoot, "user.yml");
 fs.writeFileSync(userConfig, "stage_command: ~/bin/session-stage\n");
 const langs = fs.readdirSync(path.join(root, "plugins")).flatMap((p) => {
