@@ -186,6 +186,8 @@ The script `tools/validate.sh` runs `claude plugin validate` on the marketplace 
 In the merge queue, the `prose` job in `.github/workflows/check.yml` also checks how the sentences that a PR adds start.
 The `judge` job has a model check the same lines against the writing habits.
 Its findings do not fail the PR, because they vary between runs on the same text.
+The `pi-skills` job runs `tools/check-pi-skills.mjs`.
+The script installs the package in pi and runs `/skill:commit` and `/skill:audit` with the `standard` model of each configured provider.
 
 ## Evals
 

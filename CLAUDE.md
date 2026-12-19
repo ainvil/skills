@@ -208,7 +208,10 @@ package. Nothing exists twice:
 - **Checks:** `node --test tests/pi/extension.test.mjs` drives the
   extension through a stand-in for pi's API; `node tools/check-pi.mjs
   <pi-ai dir>` checks the root package and the tier patterns against pi's
-  registry. CI runs both.
+  registry. CI runs both. In the merge queue, `node
+  tools/check-pi-skills.mjs` installs the package in a throwaway home and
+  runs `/skill:commit` and `/skill:audit` with the `standard` model of each
+  configured provider.
 
 ## Rules
 
