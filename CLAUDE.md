@@ -2,6 +2,9 @@
 
 Shared skills, consumed by several projects. See README.md for the layout.
 
+**Before the first edit, read [CONTRIBUTING.md](CONTRIBUTING.md) in full.**
+It says how to edit, check and review a change, and what runs before the commit.
+
 - Skills are written for Claude Code, in Anthropic's plugin format, and
   run in pi too. Claude-only features (`` !`cmd` `` injection,
   `$ARGUMENTS`, `${CLAUDE_SKILL_DIR}`, `argument-hint`,
@@ -25,9 +28,8 @@ Shared skills, consumed by several projects. See README.md for the layout.
   illustration are not. Examples carry no links to the PRs or issues
   they came from, and rules no "Taught by" lines: the sentence holds the
   lesson.
-- Project-only skills (one project's release target, its spec or rewrite
-  process, its dev servers), its rules, guidance and settings live with the
-  project, not here.
+- Project-only skills (one project's release target, its dev servers),
+  its rules, guidance and settings live with the project, not here.
 - **This repo is meant to be public.** Nothing goes in that a private repo
   holds, no link into one, and no detail of a client's data, deployment or
   infrastructure. Check against the `public-text` rule before committing.
@@ -109,13 +111,22 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
   it installs each plugin from the checkout into a throwaway HOME and runs
   every skill's `!` injection and every SessionStart hook on the installed
   copy, failing on one that errs or reports a problem.
-- **The prose check in CI** (the `prose` job in `check.yml`) runs
-  `gh-prose-check.py --diff` in the merge queue only, on the lines that a
-  queued PR adds to `main`. It does not judge commit messages. The
-  `contribute` skill checks a message when the author writes it. It signs in to Claude by workload identity
-  federation, so a PR's code, a fork's included, gets a token only once
-  someone who may merge has queued it; read a PR before queueing it. On a
-  PR the job is skipped, which a required check counts as passed. The repo
+- **The prose check in CI** runs in the merge queue only, on the lines that a
+  queued PR adds to `main`. It has two jobs in `check.yml`:
+  - The `prose` job runs `gh-prose-check.py --diff-mechanical`, which checks
+    only how each sentence starts (`case-audit.py`). The job is a required
+    check, so a finding removes the PR from the queue.
+  - The `judge` job runs `gh-prose-check.py --diff` and writes the findings to
+    the run's summary. A finding does not fail the job. The judge's verdicts
+    on the same text vary between runs, so never make this job a required
+    check.
+
+  Neither job checks commit messages. The author checks the message before
+  the commit, as `CONTRIBUTING.md` says. The `judge` job signs in to Claude
+  by workload identity federation. A PR's code, including a fork's, gets a token only
+  after someone who may merge has queued the PR. Read a PR before you queue
+  it. On a PR both jobs are skipped, and a required check counts a skipped job
+  as passed. The repo
   variables `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`,
   `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID` name the
   rule; no secret is stored.
@@ -209,11 +220,22 @@ package. Nothing exists twice:
   SessionStart parts. A PostToolUse hook on `Read|Edit|Write|MultiEdit`
   runs `render.mjs --path-rules <n>`, which injects the rules matching the
   tool's file once per session (a marker per rule in
-  `$TMPDIR/claude-path-rules/<session>/`); a SessionStart hook on
+  `$TMPDIR/claude-path-rules/<session>/`, one per agent, since a
+  subagent's calls carry the parent's session and its own `agent_id`; the
+  tests are `tests/hooks/rule-markers.test.mjs`); a SessionStart hook on
   `clear|compact` runs `--path-rules-reset`, so they load again after the
   context lost them. The language layers' rules (`layers/lang/<language>/rules/`)
   load this way; a project whose `language` has a layer gets only its
   rules, any other project all of them.
+- A rule with `commands:` (regular expressions) is left out of the
+  SessionStart parts too. A PreToolUse hook on `Bash` runs
+  `render.mjs --command-rules`. The script refuses the first call whose
+  command matches a rule and gives the matching rules as the reason. It
+  marks those rules with the same markers as the path-scoped rules. The
+  model reads a refusal before the command runs, but it would read added
+  context only with the command's result. A rule may have both `paths:` and `commands:`, and loads once. The check
+  tool runs each command in its `commandProbes` and fails when a command
+  rule matches none of them.
 - The same modes with `--project` take the project's own rules from
   `rules/` in its settings directory (`*.md` verbatim, `*.md.njk`
   rendered), labelled "Project rule"; the `wf` plugin's hooks run
@@ -221,7 +243,9 @@ package. Nothing exists twice:
   where a session starts, and the settings directory is found from below.
 - A rule belongs here when it must hold outside any skill (a skill counts
   only while it is loaded) and is about the workflow, not one person's
-  editor or machine.
+  editor or machine. A rule that applies to some files or to some commands
+  gets `paths:` or `commands:`; only a rule that applies to every reply
+  loads at SessionStart.
 
 ## Guards and other hooks
 
@@ -246,9 +270,12 @@ package. Nothing exists twice:
   adds and its commit message instead, and skips the judge when the case
   check finds something. Otherwise the judge runs three times there, and
   a finding counts only if two runs report it, since its verdicts on the
-  same text vary between runs. A check that passes locally then passes in
-  the merge queue too, as a rule. Every change to this repo passes this check
-  before the commit, as the `contribute` skill's review step says.
+  same text vary between runs. With `--diff-mechanical <repo> <base>` only
+  the case check runs. Every change to this repo passes the `--diff` check
+  before the commit, as `CONTRIBUTING.md` says.
+  With `--draft <gh args>` it runs the stand-in's check on the text that
+  `gh` would post, without running `gh`. The `pr`, `report` and `review`
+  skills check a draft this way before they post it.
   The script sets the judge's effort, or the judge would run at the effort
   that the user set for their sessions. The judge reads only some parts of
   each entry (`ENTRY_PARTS`), and it does not get the habits that the text

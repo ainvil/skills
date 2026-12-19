@@ -5,7 +5,7 @@ Read [accepted.md]({{ plugin_root }}/layers/release/cran/references/accepted.md)
 2. Verify the tag and release; join the release body's lines.
 3. Commit the next patch under a `(development version)` heading to the prep PR, and push.
 4. Report that the tag exists and that CI is green on the bump. Ask the user whether to merge, and run `/merge` if they say yes.
-5. Clean the env with `/work clean` once the merge has landed, without asking.
+5. Clean the env with `/work clean` once the merge has landed.
 6. A few days later, the CRAN landing page: flavours and "Additional issues".
 
 Acceptance and `/release` authorise all of it except the merge, which waits for the user's request as every merge does.

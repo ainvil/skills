@@ -3,16 +3,20 @@ Check prose against a catalogue of writing habits, and add a habit when a correc
 Each habit is a construction that a writer, Claude included, falls into and that the user has to read twice: putting "not" on the noun, making an event the actor, using "where" for a time.
 Each is grounded in the literature on clear writing, mainly Williams's *Style: Lessons in Clarity and Grace*, Gopen and Swan's "The Science of Scientific Writing", Simplified Technical English (ASD-STE100) and the plain language guidelines, and shows it with a few before and after pairs.
 The `writing` rule, which this plugin loads into every session, states the principles for every reply; this skill holds the detail and the examples.
+It also holds a guide to how documentation is structured, as [Documentation](#documentation) describes.
 {% endblock %}
 
 {% block commands %}
 ## Commands
 
 The arguments, `$ARGUMENTS`, name a command.
-With none, run `check` on the draft at hand if there is one, and print the index otherwise.
+With none, follow [Documentation](#documentation) if the session is about to write or restructure documentation.
+Otherwise run `check` on the draft at hand if there is one, and print the index if there is none.
 
 - The command `list` prints the index of [Habits](#habits) and nothing else.
-- The command `check [file]` checks a draft, as [Check](#check) describes: the file, or the draft that the conversation is about.
+- The command `check [file] [habit...]` checks a draft, as [Check](#check) describes: the file, or the draft that the conversation is about.
+  The IDs of habits after the file limit the check to those habits.
+- The command `docs` reads the guide to documentation, as [Documentation](#documentation) describes.
 - The command `add` weighs the user's latest correction for a new habit, as [Adding to the catalogue](#adding-to-the-catalogue) describes.
 {% endblock %}
 
@@ -26,10 +30,18 @@ The index, `references/habits.md`:
 Each habit's entry is `references/habits/<id>.md`: what the writer does, what the user wants instead, why it fails, its examples, what is not the habit, and how to recognise it.
 {% endblock %}
 
+{% block docs %}
+## Documentation
+
+Before you write or restructure documentation, such as a vignette, an article, a README or a page of a documentation site, read the guide `{{ skill_dir }}/references/docs.md` and follow it.
+It says how to give each document one of the four modes of Diátaxis: tutorial, how-to, reference or explanation.
+The habits apply to the document's sentences as they do to any other prose.
+{% endblock %}
+
 {% block check %}
 ## Check
 
-1. **Read the entries.** Read every habit's entry under `{{ skill_dir }}/references/habits/`.
+1. **Read the entries.** Read every habit's entry under `{{ skill_dir }}/references/habits/`, or only the entries of the habits that the command names.
    For a draft of more than about 500 words, give the draft's path and the habits directory to a subagent and have it run steps 2 and 3, so that the entries stay out of this session's context.
 {% if models.standard %}
    Start the subagent on `{{ models.standard }}`, the model of the `standard` tier.

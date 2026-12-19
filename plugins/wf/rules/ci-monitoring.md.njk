@@ -1,8 +1,14 @@
-The mechanics of watching CI — which command blocks, the `headSha` gate,
-`exit code 144`, what to do with a failed or flaky check — live in the
-`/pr` and `/merge` skills, which are loaded exactly when you are doing
-that. What stays here is the part that fires when no skill is loaded: a
-watcher that died between sessions.
+---
+commands:
+  - '\bgh\s+pr\s+checks\b.*--watch'
+  - '\bgh\s+run\s+watch\b'
+  - '\bgh\s+pr\s+merge\b'
+---
+
+The mechanics of watching CI — which command blocks, the `headSha` gate, `exit code 144`, what to do with a failed or flaky check — live in the `/pr` and `/merge` skills.
+This rule loads the first time a session starts a watch.
+It covers a watcher that dies before it reports.
+A watcher can die this way late in a session, after the context has dropped the skill's text.
 
 # A stopped watcher means the outcome is unknown, not unchanged
 

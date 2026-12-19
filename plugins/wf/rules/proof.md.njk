@@ -1,0 +1,16 @@
+# Proof: read the output before you say that work is done
+
+A claim that work is done, such as "fixed", "passes", "green" or "merged", is a claim about output that you have read.
+Without that output, it is a guess.
+
+- **Before you make the claim, name the command whose output shows it.**
+  Run it in full on the code you claim about, and read its output.
+  Then make the claim, and give the command with the lines of its output that show it.
+- **A claim covers only what the command ran on.**
+  A test run before the last edit, a CI run on an earlier head or a check of one case does not show the claim for the rest.
+  Say what the proof does not cover.
+- **A fixed bug needs a run before and after:** a repro that fails on the base and passes on the change.
+- **If you cannot run the proof, say that the claim is untested,** and name what would test it.
+  An example is a UI that runs on another machine.
+  Never word a guess as a result: "this should work" is not a verdict.
+- **Read a verdict of CI or of the merge queue from its source,** as the `ci-monitoring` rule says.

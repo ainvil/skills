@@ -37,6 +37,14 @@ GH_PROSE_PI names the command. It uses the standard tier that the extension
 resolved for the session's provider, or pi's default model if there is
 none.
 
+Run as `gh-prose-check.py --draft <gh args>`, it checks the text that gh
+would post with those arguments, as the stand-in does, but does not run gh.
+A skill runs it on a draft before it posts the draft, so that the hook does
+not refuse the post later. The judge is not deterministic, so a text that
+passed can still draw a finding when it is posted. With findings it prints
+them and exits 1; without, it prints "clean" and exits 0; if it cannot run,
+it says why and exits 2.
+
 Run by hand as `gh-prose-check.py --diff <repo> <base> [<message file>]`,
 it checks a change to a repo instead. It reads the lines that the working
 tree adds since its merge base with <base>, committed or not, and the
@@ -46,9 +54,13 @@ The hard-wrap check does not run, since source files keep one sentence per
 line. If the case check finds something, the judge does not run. Otherwise
 the judge runs three times in parallel. A finding counts only if at least
 two runs report it, because the judge's verdicts on the same text vary from
-run to run. If one run alone decided the check, it could pass locally and
-fail in the merge queue. With findings it prints them and exits 1; without,
-it prints "clean" and exits 0; if it cannot run, it says why and exits 2."""
+run to run. With findings it prints them and exits 1; without, it prints
+"clean" and exits 0; if it cannot run, it says why and exits 2.
+
+Run as `gh-prose-check.py --diff-mechanical <repo> <base>`, it runs only the
+case check on the change, and never the judge. Two runs on the same change
+then give the same verdict, so the merge queue can fail a PR on it.
+The output and the exit codes are those of --diff."""
 
 import difflib
 import glob
@@ -282,7 +294,9 @@ def letters(text):
     return re.sub(r"[^0-9a-z]", "", text.lower())
 
 
-def check_diff(repo, base, message_file=None):
+def check_diff(repo, base, message_file=None, mechanical_only=False):
+    """Checks the lines that a change adds, and its commit message if one is
+    given. With mechanical_only, the judge does not run."""
     try:
         added = added_lines(repo, base)
     except (subprocess.CalledProcessError, FileNotFoundError) as e:
@@ -313,7 +327,9 @@ def check_diff(repo, base, message_file=None):
             copy = os.path.join(tmp, "commit-message")
             with open(copy, "w") as f:
                 f.write(message)
-            targets[copy] = ("commit message", None)
+            # The case check skips a conventional subject, as it skips such a title.
+            body = set(range(2, len(message.splitlines()) + 1))
+            targets[copy] = ("commit message", body if CONVENTIONAL.match(message) else None)
         # Nor does it get the credentials that the judge needs.
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("ANTHROPIC_", "CLAUDE_CODE_OAUTH", "ACTIONS_ID_TOKEN"))}
@@ -326,8 +342,12 @@ def check_diff(repo, base, message_file=None):
         # its verdict would not matter.
         for f in findings:
             print("- " + f)
-        print("The writing habits were not judged. Fix these first, then run the check again.")
+        if not mechanical_only:
+            print("The writing habits were not judged. Fix these first, then run the check again.")
         return 1
+    if mechanical_only:
+        print("clean")
+        return 0
     sections = {"file path=\"" + p + "\"": "\n".join(t for _, t in l) for p, l in added.items()}
     if message.strip():
         sections["commit-message"] = message
@@ -359,8 +379,8 @@ CLOSE_FLAGS = {"--comment": "body", "-c": "body"}
 # The flags of gh api that carry a field, and the fields that hold a text.
 API_FIELDS = {"-f": False, "--raw-field": False, "-F": True, "--field": True}
 API_TEXTS = ("title", "body")
-# A conventional title, such as "fix(parser): read empty files", opens on a
-# lower-case type on purpose.
+# A conventional title or commit subject, such as "fix(parser): read empty
+# files", opens on a lower-case type on purpose.
 CONVENTIONAL = re.compile(r"^[a-z]+(?:\([^)]*\))?!?: ")
 
 
@@ -414,11 +434,26 @@ class Stdin:
         return cls.data.decode("utf-8", "replace")
 
 
-def from_file(path):
-    return Stdin.read() if path == "-" else read_file(path)
+class Unreadable(Exception):
+    """A file that the draft check cannot read, or a draft on stdin."""
 
 
-def posted_texts(args):
+def from_file(path, draft=False):
+    """The text of a file that a flag names. The draft check does not read
+    stdin, because the post that follows needs it. The draft check fails on a
+    file that it cannot read. The hook leaves that failure to gh."""
+    if not draft:
+        return Stdin.read() if path == "-" else read_file(path)
+    if path == "-":
+        raise Unreadable("the draft check does not read stdin, which gh needs for the post; give the draft as a file")
+    try:
+        with open(os.path.expanduser(path)) as f:
+            return f.read()
+    except OSError as e:
+        raise Unreadable(f"the draft check could not read {path}: {e.strerror}")
+
+
+def posted_texts(args, draft=False):
     """The titles and the bodies that a call of gh with args posts."""
     titles, bodies = [], []
     words = [a for a in args if not a.startswith("-")][:2]
@@ -429,12 +464,12 @@ def posted_texts(args):
             if kind == "title":
                 titles.append(value)
             else:
-                bodies.append(from_file(value) if kind == "file" else value)
+                bodies.append(from_file(value, draft) if kind == "file" else value)
     elif words[:1] == ["api"]:
         for flag, value in flag_values(args, {**API_FIELDS, "--input": None}):
             if flag == "--input":
                 try:
-                    data = json.loads(from_file(value))
+                    data = json.loads(from_file(value, draft))
                 except ValueError:
                     continue
                 if isinstance(data, dict):
@@ -449,7 +484,7 @@ def posted_texts(args):
             if not eq or key not in API_TEXTS:
                 continue
             if API_FIELDS[flag] and v.startswith("@"):
-                v = from_file(v[1:])
+                v = from_file(v[1:], draft)
             (titles if key == "title" else bodies).append(v)
     return [t for t in titles if t.strip()], [b for b in bodies if b.strip()]
 
@@ -497,12 +532,10 @@ def run_gh(args):
     sys.exit(subprocess.run([gh, *args], input=Stdin.data).returncode)
 
 
-def check_gh(args):
-    """Runs gh with args, unless the text it posts breaks a writing habit."""
+def check_posted(titles, bodies):
+    """The findings on the titles and the bodies that gh posts, and None or the
+    reason the check could not run."""
     try:
-        titles, bodies = posted_texts(args)
-        if not titles and not bodies:
-            run_gh(args)
         findings, error = mechanical(titles, bodies)
         if not findings:
             sections = {**{f'title n="{i}"': t for i, t in enumerate(titles, 1)},
@@ -511,8 +544,47 @@ def check_gh(args):
             habits, judged = judge(sections, GH_TEXT, timeout=90)
             findings = [f"`{f['habit']}`: \"{f['sentence']}\" → \"{f['rewrite']}\"" for f in habits]
             error = error or judged
+        return findings, error
     except Exception as e:
-        findings, error = [], f"{type(e).__name__}: {e}"
+        return [], f"{type(e).__name__}: {e}"
+
+
+def check_draft(args):
+    """Checks the text that gh would post with args, as the stand-in does, but
+    does not run gh. A skill runs this on a draft before it posts the draft."""
+    try:
+        titles, bodies = posted_texts(args, draft=True)
+    except Unreadable as e:
+        print(f"The prose check could not run: {e}.")
+        return 2
+    except Exception as e:
+        print(f"The prose check could not read the text: {type(e).__name__}: {e}.")
+        return 2
+    if not titles and not bodies:
+        print("These gh arguments do not post any text, so there is nothing to check.")
+        return 2
+    findings, error = check_posted(titles, bodies)
+    for f in findings:
+        print("- " + f)
+    if findings:
+        return 1
+    if error:
+        print(f"The writing habits could not be judged: {error}.")
+        return 2
+    print("clean")
+    return 0
+
+
+def check_gh(args):
+    """Runs gh with args, unless the text it posts breaks a writing habit."""
+    try:
+        titles, bodies = posted_texts(args)
+    except Exception as e:
+        titles, bodies, findings, error = [], [], [], f"{type(e).__name__}: {e}"
+    else:
+        if not titles and not bodies:
+            run_gh(args)
+        findings, error = check_posted(titles, bodies)
     if findings:
         print("gh did not run: the text for GitHub breaks the writing habits (the writing skill has each habit's entry). "
               "Rewrite these sentences, keeping their meaning, then run the command again:\n- " + "\n- ".join(findings),
@@ -542,8 +614,13 @@ def main():
         put_on_path()
     elif len(sys.argv) > 1 and sys.argv[1] == "--diff" and len(sys.argv) in (4, 5):
         sys.exit(check_diff(*sys.argv[2:]))
+    elif len(sys.argv) > 1 and sys.argv[1] == "--diff-mechanical" and len(sys.argv) == 4:
+        sys.exit(check_diff(*sys.argv[2:], mechanical_only=True))
+    elif len(sys.argv) > 2 and sys.argv[1] == "--draft":
+        sys.exit(check_draft(sys.argv[2:]))
     else:
-        print("usage: gh-prose-check.py --diff <repo> <base> [<message file>] | --gh <gh args> | --path")
+        print("usage: gh-prose-check.py --diff <repo> <base> [<message file>] | "
+              "--diff-mechanical <repo> <base> | --draft <gh args> | --gh <gh args> | --path")
         sys.exit(2)
 
 

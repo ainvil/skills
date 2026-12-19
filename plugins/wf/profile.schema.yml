@@ -6,7 +6,8 @@
 #
 # Defaults describe a single-repo project without blockr's extras; blockr's
 # workflow is the reference for the text, and its extras are switched on
-# here (integration_branches, design_pages, install_after_merge, glossary).
+# here (integration_branches, design_pages, install_after_merge, glossary,
+# specs, rewrite).
 #
 # Facts about the machine rather than the project are in user.schema.yml.
 
@@ -109,22 +110,74 @@ integration_branches:
   keys:
     label_link:
       type: string
-      description: The text that a rewrite's label description links to, which identifies a rewrite's label, such as `<owner>/<repo>/wiki/`.
+      default: ""
+      description: The text that a rewrite's label description links to. The text identifies a rewrite's label, as `<owner>/<repo>/wiki/` for pages on a wiki or `<owner>/<repo>/blob/` for pages read as files. Empty means any label whose description links a rewrite page, by the Rewrite-<ID> in its name.
     guide:
       type: path
-      description: The project's guide to fixing an issue of a rewrite (base branch, setup, what follows a green PR).
+      default: ""
+      description: A guide of the project's own to fixing an issue of a rewrite, read after the fix skill's own reference on rewrites. Empty means none.
 
 glossary:
   type: map
   default: null
-  description: Where the project's agreed names are, for the naming habit and for reading pages.
+  description: Where the project's agreed names are, for the glossary skill, the naming habit and for reading pages. Left out, the glossary is GLOSSARY.md at the top of the working directory's repo, made when the first term is agreed.
   keys:
+    repo:
+      type: string
+      default: ""
+      description: The repo that holds the glossary, as owner/name. Empty means the working directory's repo.
+    path:
+      type: string
+      default: GLOSSARY.md
+      description: The glossary's file in that repo.
     read:
       type: string
-      description: A command that prints the glossary, as git -C ~/projects/blockr.spec show origin/main:Glossary.md.
+      default: ""
+      description: A command that prints the glossary, as git -C ~/projects/spec show origin/main:Glossary.md. Empty means the skills read the file from the repo's default branch.
     url:
       type: string
-      description: Its web address.
+      default: ""
+      description: Its web address. Empty means the file's address on GitHub.
+
+specs:
+  type: map
+  description: Where /spec posts a spec and /rewrite opens a rewrite's thread, a category of a repo's GitHub Discussions.
+  keys:
+    repo:
+      type: string
+      default: ""
+      description: The repo whose Discussions hold the specs, as owner/name. Empty means the working directory's repo.
+    category:
+      type: string
+      default: specs
+      description: The category's slug, as gh discussion list --category takes it.
+
+rewrite:
+  type: map
+  description: Where /rewrite keeps a rewrite's pages and how a change to them lands.
+  keys:
+    pages:
+      type: string
+      default: ""
+      description: The repo that holds the pages, as owner/name, or owner/name.wiki for the git repo of a GitHub wiki. Empty means the working directory's repo.
+    dir:
+      type: string
+      default: docs/rewrites
+      description: The folder in that repo that holds one folder per rewrite, as docs/rewrites/1/Rewrite-1.md.
+    view:
+      type: enum
+      values: [files, wiki]
+      default: files
+      description: Where people read the pages. files is GitHub's view of the repo's files, with a README.md in the folder that lists the rewrites; wiki is a GitHub wiki, with a sidebar per page and the list on Home.md.
+    wiki:
+      type: string
+      default: ""
+      description: For view wiki, the repo whose wiki serves the pages, as owner/name. Empty means the pages repo without .wiki.
+    land:
+      type: enum
+      values: [pr, push]
+      default: pr
+      description: How a change to the pages lands. pr opens a pull request, which is merged on the user's go-ahead, or queued if the repo has a merge queue; push pushes to the default branch on the user's go-ahead, as a GitHub wiki's own repo needs.
 
 ui_check:
   type: string

@@ -1,0 +1,58 @@
+{% set ib = project.integration_branches %}
+{% set co = (project.repos.checkout | home) or "<the main checkout>" %}
+# Fixing an issue of a rewrite
+
+An issue of a rewrite with an integration branch goes through `/fix` like any other.
+This file holds what differs: where its base comes from, what the first PR on a branch sets up, and what follows once its PR is ready.
+
+## The base branch
+
+**Read the base branch off the issue; the user never has to name it.**
+The issue of a rewrite with an integration branch is built on that branch, and says so twice.
+Its footer opens with "Branch from `<base>` and open the PR against it".
+It also carries the rewrite's label, which is named after the branch, and the label's description links the rewrite's root page.
+
+```sh
+BASE=$(gh issue view "$N" --json body --jq .body |
+  sed -n 's/^Branch from `\([^`]*\)` and open the PR against it.*/\1/p' | head -n1)
+REWRITE=$(gh issue view "$N" --json labels --jq \
+  '.labels[] | select(.description | test("{{ (ib.label_link if ib else "") or "Rewrite-[0-9]" }}")) | .name')
+```
+
+An issue with a rewrite label but no footer, filed by hand, is built on the integration branch that its root page's Conventions name, if any.
+The label's description links that page.
+With neither, the base is the default branch.
+Ask when the footer and the label disagree.
+
+## Setting up on the integration branch
+
+When the base does not exist yet, this PR is the first to need it and creates it from the default branch; say so in the report.
+
+```sh
+git -C "{{ co }}" fetch origin
+git -C "{{ co }}" rev-parse --verify -q "origin/$BASE" >/dev/null ||
+  git -C "{{ co }}" push origin "origin/HEAD:refs/heads/$BASE"
+git -C "{{ co }}" fetch origin
+```
+
+Then `/work create` and `/work add` with the base, and:
+
+- **Read the part page that the spec links, and its root page,** which the part's status line names.
+  The root's Conventions say what a PR on the branch carries besides the fix, such as pinned dependencies or a version scheme.
+- **The PR that creates the branch also extends CI to it.**
+  Workflows often run on PRs to the default branch only (`on: pull_request: branches: main`), so add the base to every such filter, or no PR into it gets checks.
+- **Build against the integration branches upstream.**
+  A dependency with the same integration branch is installed from that branch into the env, as the language layer of `/work` installs a dependency at an unmerged branch.
+
+## After the PR is ready
+
+The `/fix` skill takes every PR through its review and its departures and marks it ready.
+A rewrite's PR then goes on, each step once the one before is done:
+
+1. **The user reviews it on GitHub.**
+   Say that it is ready for their review, and wait.
+2. **Go over the review comments,** each on its own thread, as `/pr` describes for review comments: make the change a comment asks for, or reply with why not, and resolve each thread you settle.
+   Ask in the session first if a comment leaves a choice open.
+3. **Merge**: the user runs `/merge`, as for any PR.
+
+The session title stays at 5 `changes` while you go over the review comments, and moves to 5 `merge?` once they are done and CI is green.
