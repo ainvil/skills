@@ -243,8 +243,8 @@ test("pi install loads the skills, the system-prompt rules and the companion too
     );
 
     const [call] = await s.prompt("hello", { text: "ready" });
-    assert.match(call.systemPrompt, /Rule `ci-monitoring`:/);
-    assert.match(call.systemPrompt, /`process` tool/);
+    assert.match(call.systemPrompt, /Rule `writing`:/);
+    assert.match(call.systemPrompt, /`set_session_title`/);
     for (const tool of ["bash", "read", "edit", "write", "Agent", "SubagentWorkflow", "process"]) {
       assert.ok(call.tools.includes(tool), `expected tool ${tool} in ${call.tools.join(", ")}`);
     }
@@ -338,7 +338,7 @@ test("compaction passes hooks/compact.md to the summary and resets path-scoped r
       { toolCall: { name: "read", arguments: { path: "pkg/R/f.R" } } },
       { text: "done" },
     );
-    assert.match(afterCompact[0].systemPrompt, /Rule `ci-monitoring`:/);
+    assert.match(afterCompact[0].systemPrompt, /Rule `writing`:/);
     assert.match(textOf(lastOfRole(afterCompact[1].messages, "toolResult")), /roxygen/i);
   });
 });

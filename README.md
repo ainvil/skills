@@ -162,6 +162,7 @@ plugins/wf/
   hooks/hooks.json                the hooks (rules, guards, compaction, the PATH for gh's stand-in)
   shims/gh                        the prose check's stand-in for gh, first on PATH
   pi/extension.js                 the plugin in pi: runs hooks.json and the skills' injections
+  pi/tools.mjs                    Claude Code's name and input for each of pi's built-in tools
   models.yml                      the model tiers and each provider's family
   scripts/                        the renderer, the guards and helpers the rules name
   evals/<skill>/<case>/           eval cases: a prompt and its graders, run in Claude Code and in pi
