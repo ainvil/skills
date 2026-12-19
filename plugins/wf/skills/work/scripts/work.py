@@ -199,14 +199,15 @@ def add(args, lang):
         die(f"'{repo}' is not a git repo at {repo_dir}")
     if os.path.isdir(wt):
         die(f"'{repo}' is already in work environment '{env_id}'")
-    if base is None:
-        cmd = ["worktree", "add", wt, "-b", branch]
-    else:
-        start = f"origin/{base}"
-        if git(repo_dir, "rev-parse", "--verify", "--quiet", start)[0]:
-            die(f"'{start}' not found in {repo_dir}; fetch origin first")
-        cmd = ["worktree", "add", "--no-track", "-b", branch, wt, start]
-    status = subprocess.run(["git", "-C", repo_dir, *cmd]).returncode
+    if subprocess.run(["git", "-C", repo_dir, "fetch", "origin"]).returncode:
+        die(f"could not fetch origin in {repo_dir}; manifest not updated")
+    if base is None and git(repo_dir, "symbolic-ref", "refs/remotes/origin/HEAD")[0]:
+        git(repo_dir, "remote", "set-head", "origin", "--auto")
+    start = f"origin/{base or default_branch(repo_dir)}"
+    if git(repo_dir, "rev-parse", "--verify", "--quiet", start)[0]:
+        die(f"'{start}' not found in {repo_dir}; manifest not updated")
+    status = subprocess.run(["git", "-C", repo_dir, "worktree", "add", "--no-track",
+                             "-b", branch, wt, start]).returncode
     if status:
         die(f"git worktree add failed (exit {status}); manifest not updated")
     if base is not None:
@@ -215,7 +216,7 @@ def add(args, lang):
     m["packages"][repo] = {"branch": branch, **({"base": base} if base else {})}
     write_manifest(d, m)
     print(f"Added '{repo}' to work environment '{env_id}' on branch '{branch}'"
-          + (f", from '{base}', which its PR targets" if base else ""))
+          + (f", from '{start}', which its PR targets" if base else f", from '{start}'"))
     print(f"Worktree: {wt}")
 
 
@@ -304,7 +305,7 @@ def resume(args, lang):
             print("  no upstream set")
         elif ahead:
             print(f"  {ahead} unpushed commit(s)")
-        since = f"origin/{i['base']}" if i.get("base") else default_branch(repo_dir)
+        since = f"origin/{i.get('base') or default_branch(repo_dir)}"
         status, out = git(wt, "rev-list", "--count", f"{since}..HEAD")
         has_commits = not status and bool(out) and out[0] != "0"
         try:

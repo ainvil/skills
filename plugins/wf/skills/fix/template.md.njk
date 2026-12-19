@@ -2,7 +2,7 @@
 The flow composes other skills:
 
 ```
-/fix → /audit issue → /work create + add → implement → /commit → /pr → /review → departures → ready
+/fix → /audit issue → /work create + add → implement → /commit → review → departures → /pr
 ```
 
 The workflow for an issue is then `/fix`, and `/merge` once the user asks for it.
@@ -10,9 +10,7 @@ The workflow for an issue is then `/fix`, and `/merge` once the user asks for it
 Every fix runs in an isolated work environment from `/work`.
 There is no in-place mode: even a one-line edit goes through `/work`.
 
-A fix is one PR.
-Never start work toward a second, in this repo or another, unless the user explicitly asks for exactly that.
-A change the fix needs elsewhere is an issue for another agent (see "Findings outside the issue").
+A fix is one PR, as "One PR per session" in `/work` says.
 
 Ask every question in this skill in plain text, as the last line of the message.
 If the user asks for more context, give it as prose and restate the question the same way.
@@ -84,19 +82,7 @@ Then read the project's own guide, `{{ project.integration_branches.guide }}`, w
 Name the base when you sum up the issue, so that a wrong one is caught before anything is built.
 
 **The issue must live in the same repo as the fix.**
-If it doesn't, because the maintainer says so ("most likely the other package, feel free to move") or your reading or repro pins the root cause to another repo, **transfer the issue first**, then do everything in the target repo:
-
-```sh
-gh issue transfer "$N" <owner>/<target-repo>   # prints the new URL
-```
-
-The transfer renumbers the issue in the target repo, and the old number becomes a redirect.
-Re-resolve the repo and `N` to the target and its **new** number before continuing, so that the branch, the PR and the `Fixes #N` trailer are all in one repo and named alike.
-Do **not** instead open the PR against the original issue with a cross-repo `Fixes owner/repo#N` trailer: the branch then does not match an issue in its own repo, the trailer is the tell that the transfer was skipped, and a redirected issue makes cross-repo auto-close unreliable.
-If you only find the wrong repo **mid-implementation**, stop, transfer, and redo step 3 in the target repo under the new number rather than papering over it.
-
-A transfer only works between repos you can write to, and in practice within one owner.
-For a root cause in a repo you don't maintain, such as an upstream dependency, don't transfer: file it there with `/report`, and keep this issue for whatever workaround belongs in this repo.
+If a comment, your reading or a repro puts the root cause in another repo, at this step or later, follow [references/transfer.md](references/transfer.md) before you go on.
 
 **Check for prior work:**
 
@@ -108,11 +94,11 @@ git ls-remote --heads origin "${N}-*"
 and `/work list` for a local env whose branch starts with `${N}-`; the env's id need not contain the number, so `/work info <id>` on a candidate shows its branches.
 
 - **An env exists:** a previous session provisioned this work, and the env is that session's.
-  Adopting it needs **explicit operator approval** (the `task-env-isolation` rule): ask the user, naming the env, and do not touch anything in it until they say yes.
-  With that yes, run `/work continue <id>`, skip step 3, and follow the briefing: `cd` into the worktree it reports and pick up at the step it indicates.
+  Ask the user whether to adopt it, as the `task-env-isolation` rule says.
+  With their yes, run `/work continue <id>`, skip step 3, and follow the briefing: `cd` into the worktree it reports and pick up at the step it indicates.
 - **An open PR or a matching remote branch exists, but no env:** skip step 3 and work on that branch, in a worktree that `/work` sets up for it.
   Do not duplicate.
-  An existing worktree is another session's as well, and needs the same approval before you `cd` into it.
+  If a worktree holds the branch already, ask before you use it, as for an env.
 {% endblock %}
 
 {% block question %}
@@ -137,8 +123,6 @@ Then question it yourself.
 Is the request reasonable?
 Does it propose the right kind of fix, in the right place?
 An issue or a page asking for something does not make it needed: ask who reads it and what they would do without it.
-One issue asked to add a detail to two error messages that already named an id from which the reader finds that detail.
-Another asked a base package for a widget behaviour that a sibling package offers as an option, and that the few callers who want it can compose from parts the base package already exports.
 
 Then act on what you and the audit found.
 A finding that changes the request is a concern, or a reason to depart, as below; name the finding in the question or in the PR body.
@@ -163,24 +147,16 @@ Pick a branch name, which is also the env's id: `<N>-<word>[-<word>]`, derived f
 Examples: `42-proxy-timeout`, `219-admin-users`.
 The name is deliberate: keep it even if `/commit`'s settings would rename a branch.
 
-`/work add` branches from wherever the main checkout is parked and fetches nothing, so if the base is the default branch, update it first:
-
-```sh
-git fetch origin
-git checkout main        # the default branch
-git pull --ff-only
-```
-
-Then:
-
 ```
 /work create <ID>
 /work add <ID> <repo> <ID>            # base is the default branch
-/work add <ID> <repo> <ID> <BASE>     # base from step 1, after a fetch
+/work add <ID> <repo> <ID> <BASE>     # another base from step 1
 ```
 
-`/work add` fails, and leaves the env as it was, if the worktree cannot be created.
-With another `<BASE>` from step 1, skip the update above: the main checkout stays where it is, since other sessions branch from it, and `git fetch origin` is enough{% if project.integration_branches %}; the guide from step 1 says what else such a base needs{% endif %}.
+The script fetches, and branches from the base on `origin`, so leave the main checkout as it is.
+{% if project.integration_branches %}
+The guide from step 1 says what else another base needs.
+{% endif %}
 
 **An issue that builds on an unmerged change elsewhere**, such as a sibling issue of the same plan, still gets its own env.
 Get that change into this env the way `/work` describes for a dependency at a branch, never by adding to the env it lives in, which belongs to another session.
@@ -220,9 +196,7 @@ Verify a UI change (templates, CSS, frontend behaviour) in the running app befor
 
 ### Findings outside the issue
 
-A follow-up is an issue, and another session takes it up in its own env.
 When something outside the issue surfaces mid-fix, such as a pre-existing bug that CI exposes, file an issue for it with `/report` rather than fixing it here.
-This session does not start a second env, branch or PR for it.
 
 One exception is a fix this PR needs to pass, in this PR's own repo.
 Keep it here, file the issue, and add `Fixes #<new>` below `Fixes #<N>` in the PR body, so that one merge closes both.
@@ -233,12 +207,9 @@ Before the first commit, search the repo for the function, the generic or the va
 Have a subagent do a search this wide{% if frontend != "pi" %}, such as Claude Code's `Explore`{% endif %}, and have it return the files and lines, not their contents.
 Fix each place the same way, with a test, and name them in the PR body as a departure from the issue.
 A different defect, even in the same file, is still a follow-up.
-One session fixed one call of a function and proposed an issue for two more calls of it elsewhere; the user asked for those in the PR instead.
 
 A change the fix needs in another repo has no such exception, however small.
-File the issue in that repo with `/report` and let another agent take it up: this session does not open a worktree, branch or PR there unless the user explicitly asks for exactly that.
-Then follow "When another issue blocks the fix" below.
-Naming a second PR in a plan is not asking for one: one session opened a PR in another repo for a menu button that way, announced but never requested.
+File the issue in that repo with `/report`, then follow "When another issue blocks the fix" below.
 {% endblock %}
 
 {% block blocked %}
@@ -271,31 +242,57 @@ This session never fixes the blocker itself.
 The fix goes on once the blocker's PR has merged.
 {% endblock %}
 
+{% block review_change %}
+## 5. Review the change
+
+Once the change is committed, review the whole branch before the PR opens, so that CI runs once, on the change as it stays.
+
+1. **Audit the change**, once, with the base from step 1:
+
+   ```sh
+   git fetch origin
+   git diff "origin/<base>...HEAD" > "$SCRATCH/change.diff"
+   ```
+
+   ```
+   /audit change $SCRATCH/change.diff <worktree> <owner>/<repo> <N>
+   ```
+
+   Its subagents do not run anything, so check each finding yourself.
+   Run `/writing check` on each prose file that the audit lists as left out, and on the comments that the diff adds.
+2. **Read the diff for what the catalogue does not hold:**
+   - Edge cases, such as the inverse of what the code does in one direction.
+   - Code paths that no test covers, and new tests that would pass without the change.
+   - Changes that together allow something that none of them allows alone.
+   - Code outside the diff that no longer fits the change.
+   - A change to the package's version: take it out unless the issue asks for it, since the user sets versions.
+3. **Fix what you agree with**, and `/commit`.
+   A fix corrects or takes out what the change holds, and adds only what the issue needs.
+   If the fixes would make the diff grow beyond that, ask the user first.
+   Before you remove code as dead, find everything that still uses it.
+   If you leave a finding, give it in the PR body with the reason, or ask the user if you cannot weigh it.
+4. **Show the user a change to the UI:** screenshots of the base and the branch side by side, or both served live if the user has to try the change.
+5. **Settle the departures**, without waiting to be asked, as [references/departures.md](references/departures.md) describes.
+   Take to the user, one at a time, only those that need their judgement.
+{% endblock %}
+
 {% block ship %}
-## 5. Ship
+## 6. Ship
 
-From inside the worktree:
+Run `/pr` from inside the worktree once the user has settled every departure that needs their judgement.
+It opens the PR ready for review, with the departures in its body, and watches CI.
+The `Fixes #<N>` trailer is wired from the branch name.
 
-- `/commit`: local commits; iterate as needed, they batch until the push.
-- `/pr`: push and open the draft PR, and watch its CI.
-  The `Fixes #<N>` trailer is wired from the branch name.
-- `/review <PR>`, once `/pr` returns green: subagents audit the change against the habit catalogue, and the review fixes on the branch what it agrees with, since the PR is your own.
-  What it leaves goes in the PR body with its reason, or to the user as a question.
-  After it pushes, `/pr`'s watch of CI applies again.
-- **Departures**, after the review, without waiting to be asked, as [references/departures.md](references/departures.md) describes:
-  1. Compare the PR as it now stands with the issue{% if project.design_pages %} and the design pages the issue builds on{% endif %}.
-  2. Bring the body's list of departures up to date.
-  3. Take to the user, one at a time, only the departures that need their judgement.
-- **Mark it ready** with `gh pr ready "$PR"` once no departure waits on the user and what is agreed is pushed and green.
-  If no departure needs the user's judgement, mark the PR ready right after the review, and name the departures in a line of the report.
+If CI fails, `/pr` says how to fix it.
+Read the diff of such a fix yourself instead of auditing again, and bring the body's departures up to date if the fix changes them.
 
 Leave the closing link to `/merge`: do not check whether GitHub linked the trailer, and never patch the body when it has not.
 
-Report the ready PR. This skill ends with a PR that is reviewed, has its departures settled and is marked ready.
+Report the PR once CI is green, with the departures in a line.
 {% if project.integration_branches %}
 For a rewrite's PR, the rewrite's guide, read in step 1, says what follows.
 {% endif %}
-Merging is not one of its steps: the user decides on it.
+Merging is not one of this skill's steps: the user decides on it.
 End the report with one question, "Merge #<PR>?", as the last line, and stop.
 A yes to that question is the user asking to merge this PR: run `/merge <PR>`.
 The `/merge` skill lands the PR, cleans up the worktree, updates the main checkout, and cleans the env with `/work clean` once its last PR has landed.
@@ -304,9 +301,8 @@ The `/merge` skill lands the PR, cleans up the worktree, updates the main checko
 {% block on_the_branch %}
 ## Already on the branch?
 
-If the working directory is already the env's worktree and the PR exists, skip steps 1 to 3 and go straight to implement, `/commit`, `/pr`, `/review`, the departures and marking it ready.
-The setup is idempotent: re-running it errors cleanly.
-If this session did not create that env, adopting it needs explicit operator approval first, as in step 1.
+If the working directory is already the env's worktree and the PR exists, skip steps 1 to 3.
+If this session did not create that env, ask first, as in step 1.
 {% endblock %}
 
 {% block session_title %}
@@ -317,8 +313,8 @@ If this session did not create that env, adopting it needs explicit operator app
 {% include setup_file("stage.njk") %}
 
 Stage 1 once the issue is resolved, or `scope?` instead when you have to ask the user something before starting.
-Then 2 `building` while implementing, and 3 `PR open` once `/pr` has run.
+Set it to 2 `building` while you implement and review, and to 3 `PR open` once `/pr` has run.
 While a departure waits on the user's judgement, the title is `departures?`.
-The later stages belong to `/pr`, `/review` and `/merge`{% if project.integration_branches %}, unless the rewrite's guide says otherwise{% endif %}.
+The later stages belong to `/pr` and `/merge`{% if project.integration_branches %}, unless the rewrite's guide says otherwise{% endif %}.
 {% endif %}
 {% endblock %}
