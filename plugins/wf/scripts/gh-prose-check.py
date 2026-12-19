@@ -515,10 +515,12 @@ def mechanical(titles, bodies):
 
 
 def real_gh():
-    """The gh that the stand-in stands for: the first on PATH that is not in
-    the stand-in's directory."""
-    own = os.path.realpath(SHIMS)
-    path = [d for d in os.environ.get("PATH", "").split(os.pathsep) if os.path.realpath(d or ".") != own]
+    """The gh that the stand-in stands for: the first on PATH that is not a
+    stand-in. PATH can hold the stand-ins of several copies of the plugin, and
+    each would call the other without end if it skipped only its own. A
+    stand-in's directory has this script at ../scripts."""
+    path = [d for d in os.environ.get("PATH", "").split(os.pathsep)
+            if not os.path.exists(os.path.join(d, "../scripts/gh-prose-check.py"))]
     return shutil.which("gh", path=os.pathsep.join(path))
 
 
