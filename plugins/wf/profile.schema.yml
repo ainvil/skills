@@ -136,7 +136,7 @@ glossary:
 
 specs:
   type: map
-  description: Where /spec posts a spec and /rewrite opens a rewrite's thread, a category of a repo's GitHub Discussions.
+  description: Where /feature posts a spec and /rewrite opens a rewrite's thread, a category of a repo's GitHub Discussions.
   keys:
     repo:
       type: string

@@ -1,31 +1,72 @@
+{% set specs = project.specs.repo or "<owner>/<repo>" %}
+{% set category = project.specs.category %}
 {% block intro %}
 Use this before any issue exists.
 The skill takes a feature idea and files issues for it.
 Each issue becomes one PR, and the issues are linked in the order they must land.
+If several issues rest on the same design, the skill first writes that design down as a spec.
+A spec is one document: the body of a discussion in the `{{ category }}` category of `{{ specs }}`'s Discussions.
+{% if not project.specs.repo %}
+Here `<owner>/<repo>` is the working directory's repo, as `gh repo view --json nameWithOwner --jq .nameWithOwner` prints it.
+{% endif %}
+
 A small fix needs no plan: file it with `/report`, or fix it with `/fix`, whose step 2 asks when the scope is unclear.
+A rewrite is a change too big for one document, with designs of its own across repos.
+Plan it with `/rewrite`, which turns each settled part into a spec.
 
 The flow composes other skills:
 
 ```
-/feature → questions → split → /report per issue, blockers first → /fix per issue, in order
+/feature → questions → spec or not → split → the spec, if any → /report per issue, blockers first → /fix per issue, in order
 ```
 
 The skill plans and files.
-It does not set up a work env, write code or open a PR: each issue goes to `/fix` in a session of its own.
+It does not write code or open a PR: each issue goes to `/fix` in a session of its own.
+{% endblock %}
 
-Ask every question in plain text, as the last line of the message.
+{% block starting %}
+## Starting
+
+The argument is an idea, or a spec's number or URL.
+
+- **A number or URL:** resume that spec.
+  Render the reference on specs (see [step 4](#4-write-the-spec)) and follow its section "Revising".
+  To open the spec's issues, go to [step 5](#5-file-the-issues-in-order).
+- **An idea:** look for an existing spec first, and resume it if one matches.
+  Search the open issues of the repos it touches as well: an issue that already asks for the change may make the plan unneeded.
+
+  ```sh
+  gh discussion list -R {{ specs }} --category {{ category }} \
+    --state all --search "<keywords>" --json number,title,closed \
+    --jq '.discussions[]'
+  ```
+
+  If the repo has no Discussions, there is no spec to find.
+- **Nothing:** ask what the feature is.
 {% endblock %}
 
 {% block questions %}
 ## 1. Question the plan
 
 Before you ask anything, read the code that the feature touches.
-Then ask only what the code cannot answer.
-Then question the user about the goal, the constraints and the approach, **one question at a time**, and wait for each answer.
+Then ask only what the code cannot answer, in this order:
 
+1. **The problem.** Talk it through before any solution.
+   Agree with the user on who is affected, what happens today, and the conditions that must hold once the problem is solved.
+   A test or a measurement could prove each condition false: "faster" is not one, "the first paint of the largest example takes no longer than today" is.
+2. **The approach.** Lay out two or three real approaches in a message of their own, each with its trade-offs, and recommend one.
+   If only one is plausible, say so instead.
+3. **What the approach leaves open,** such as the data model, then the interface.
+4. **The test for each condition.** Propose the place where a test can check it, and prefer a place that the repo's tests already use.
+
+How to ask:
+
+- Ask in plain text, at the end of the message, and let the user answer in-line.
+- Put short questions that do not depend on each other in one round.
+- Give a question a message of its own if it needs discussion, or if its answer changes the other questions.
+  Ask a question that changes the others first.
 - Set up each question before you ask it: describe the case, then ask a short question about it.
-- Give your recommendation with each question, and its reason.
-- Ask first about what the other answers depend on: the goal before the approach, the data model before the interface.
+- Give your recommendation with each question, and its reason, and word the question so that "yes" accepts the recommendation.
 - Question each premise, as the `premises` rule describes: ask what use needs it.
   If the code already does what the feature asks, or a smaller change covers the feature, stop here and say so.
 - Do not name a new concept before the user agrees to the name.
@@ -35,8 +76,18 @@ Stop asking when no choice is left open that would change what an issue asks for
 Then sum up the plan in a few plain sentences: what the code will store, where, and what reads it.
 {% endblock %}
 
+{% block spec_or_not %}
+## 2. Decide whether the feature needs a spec
+
+- **Issues alone are enough** if each issue can state the decisions that it rests on.
+- **A spec is worth writing** if several issues rest on the same decisions, or if other people should review the design first.
+
+Recommend one of the two with its reason, and let the user decide.
+If the user already asked for a spec, do not ask again.
+{% endblock %}
+
 {% block split %}
-## 2. Split it into issues
+## 3. Split it into issues
 
 Split the plan into issues that each make **one PR** in **one repo**, the repo where its change lands.
 For each, note:
@@ -44,21 +95,45 @@ For each, note:
 - **What changes**, as someone who uses the code sees it, and the decisions from step 1 that the issue rests on.
   Each issue restates what it needs.
   The `fix` skill reads it in a session that never saw this conversation.
+- **The condition it meets**, and where a test can check that condition, as agreed in step 1.
+  An issue that only prepares for another names the issue it prepares for instead.
 - **What it waits on**: the issues whose change it needs before it can be built.
   Name a wait only when the code needs it, not when an order merely looks tidy: two issues that can land in either order do not wait on each other.
+
+Every condition from step 1 needs an issue that meets it.
 
 Prefer issues that each leave the code working and add something usable, over one issue per layer of the code.
 An issue too large for one PR is split again; two issues that cannot land apart are one.
 
-Show the list to the user: each issue's title, a sentence on what it changes, and what it waits on.
+With a spec, the split becomes its Work list, so go on to step 4.
+Without one, show the list to the user: each issue's title, a sentence on what it changes, the condition it meets with the place of its test, and what it waits on.
 Ask whether to file it, and do not file anything before the user says yes.
 {% endblock %}
 
+{% block spec %}
+## 4. Write the spec
+
+Skip this step for a feature without a spec.
+A reference holds the document's skeleton, its writing rules, and the steps for drafting, posting, revising and closing it.
+Render it, and follow its section "Drafting and posting":
+
+```sh
+"{{ skill_dir }}/../../scripts/render-skill.sh" "{{ skill_dir }}" references/spec.md.njk
+```
+
+Render it again after a compaction, rather than following it from memory.
+{% endblock %}
+
 {% block file %}
-## 3. File them in order
+## 5. File the issues in order
+
+Without a spec, file once the user says yes to the list.
+With a spec, file once the user says that the spec is settled, often right after it is posted.
+A Work item that already ends in an issue's ref has its issue: do not file it again, but add each wait that its issue lacks.
+If the Work items of a resumed spec do not name what they wait on, work that out first, as step 3 describes.
 
 File each issue with `/report`, which brings its style, its duplicate check and its posting steps.
-An issue that `/report` finds already filed is not filed again: link the waits to that issue instead.
+If `/report` finds an issue that already covers the change, do not file a new one: use that issue and link the waits to it.
 
 The flag `--blocked-by` of `gh issue create` names issues that already exist.
 So file each blocker before the issues that wait on it.
@@ -66,7 +141,14 @@ Pass `--blocked-by` with the numbers of every issue it waits on, as `--blocked-b
 A wait across repos takes the blocker's URL instead of its number.
 A wait that you find after both issues are filed is added with `gh issue edit <n> --add-blocked-by <m>`.
 
-The `fix` skill reads these links: it stops on an issue whose blocker is still open.
+With a spec:
+
+- Draw each issue's body from the spec, plus whatever in its notes block concerns the issue's repo.
+  Name what must not change, if the spec says so.
+- End the body with the line `Spec: <discussion URL>`, so that whoever picks the issue up can read the reasoning behind it.
+- Once the issues exist, end each Work item with its issue's ref, and update the spec's body as the reference's section "Revising" describes.
+
+The `fix` skill reads the links between the issues: it stops on an issue whose blocker is still open.
 So `/fix` takes the issues in the order that GitHub shows.
 
 Report the filed issues in the order they can land, with their links.
@@ -77,10 +159,11 @@ Name the issues that wait on nothing, because `/fix` can start on those now.
 {% if titles %}
 ## Session title
 
-{% set stage = "Spec <repo>: questions?" %}
+{% set stage = "Spec <slug>: questions?" %}
 {% include setup_file("stage.njk") %}
 
-That is the stage while the user answers the questions of step 1.
-Then set the stage to `draft ready` once the list of issues waits on the user's yes, and to `filed` once the issues are posted.
+That is the stage while the user answers the questions of step 1, with or without a spec.
+Then set the stage to `drafting` while you write a spec, to `draft ready` while the list of issues or the spec's draft waits on the user, and to `filed` once the issues are posted.
+Once a spec is posted, name it by its number: `Spec <repo>#<n>: drafting`.
 {% endif %}
 {% endblock %}
