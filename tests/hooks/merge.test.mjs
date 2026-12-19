@@ -31,10 +31,9 @@ if (call.startsWith("pr view")) {
 }
 if (call.startsWith("pr list")) say([{ number: 1, state: "OPEN", url: "u", body: "", ...gh.pr, headRefOid: gh.heads[0] }]);
 if (call === "api user") say({ login: "me" });
-if (call.includes("graphql")) say({ data: { repository: { pullRequest: { reviewThreads: { nodes: gh.threads || [] } } } } });
-// One document per page, as older versions of gh print them.
+if (call.includes("graphql")) say([{ data: { repository: { pullRequest: { reviewThreads: { nodes: gh.threads || [] } } } } }]);
 const pages = call.includes("pulls?") ? gh.open : call.includes("/reviews") ? gh.reviews : gh.comments;
-for (const page of pages || [[]]) console.log(JSON.stringify(page));
+say(pages || [[]]);
 `, { mode: 0o755 });
 
 const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, GIT_CONFIG_GLOBAL: "/dev/null", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
@@ -139,12 +138,13 @@ test("check names each open PR that rides along, on any page, and no other", () 
 test("check asks for an approval of someone else's PR until the user gave one", () => {
   const s = setup();
   const pr = { author: { login: "you" } };
-  const review = (login, state) => [[{ user: { login }, state, body: "", submitted_at: "t" }]];
+  const review = (login, ...states) => [states.map((state) => ({ user: { login }, state, body: "", submitted_at: "t" }))];
   const approval = (reviews) => merge(s, { pr, reviews }, "check", "1").out.match(/^approval: (\w+)/m)[1];
   assert.equal(approval([[]]), "needed");
   assert.equal(approval(review("you", "APPROVED")), "needed");
   assert.equal(approval(review("me", "DISMISSED")), "needed");
-  assert.equal(approval(review("me", "APPROVED")), "given");
+  assert.equal(approval(review("me", "APPROVED", "CHANGES_REQUESTED")), "needed");
+  assert.equal(approval(review("me", "CHANGES_REQUESTED", "APPROVED", "COMMENTED")), "given");
 });
 
 test("check prints the whole discussion, without what is resolved or says nothing", () => {
@@ -153,12 +153,12 @@ test("check prints the whole discussion, without what is resolved or says nothin
   const thread = (isResolved, ...bodies) => ({ isResolved, path: "a.R", line: 3, comments: { nodes: bodies.map((body) => ({ createdAt: "t", author: null, body })) } });
   const r = merge(s, {
     comments: [[{ user, created_at: "t", body: "first" }], [{ user, created_at: "t", body: "second page" }]],
-    reviews: [[{ user, state: "CHANGES_REQUESTED", body: "", submitted_at: "t" }, { user, state: "COMMENTED", body: "", submitted_at: "t" }]],
+    reviews: [[{ user, state: "CHANGES_REQUESTED", body: "", submitted_at: "t" }, { user, state: "COMMENTED", body: "", submitted_at: "t" }, { user, state: "PENDING", body: "my draft" }]],
     threads: [thread(false, "why?", "because"), thread(true, "settled")],
   }, "check", "1");
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /^discussion: 2 comments, 1 reviews .*, 1 unresolved threads$/m);
-  for (const text of ["first", "second page", "review CHANGES_REQUESTED", "why?", "because", "ghost"]) assert.ok(r.out.includes(text), text);
+  assert.match(r.out, /^discussion: 2 comments, 2 reviews .*, 1 unresolved threads$/m);
+  for (const text of ["first", "second page", "review CHANGES_REQUESTED", "my draft", "why?", "because", "ghost"]) assert.ok(r.out.includes(text), text);
   assert.ok(!r.out.includes("settled") && !r.out.includes("COMMENTED"));
 });
 
@@ -169,6 +169,9 @@ test("a read that fails is never reported as a pass", () => {
     assert.equal(r.code, 2, fail);
     assert.match(r.err, /^UNKNOWN: .*HTTP 502/m);
   }
+  const r = merge(s, { comments: [[{ body: "no date" }]] }, "check", "1");
+  assert.equal(r.code, 2);
+  assert.match(r.err, /^UNKNOWN: /m);
 });
 
 test("after updates the main checkout and leaves an env to /work clean", () => {
@@ -254,7 +257,7 @@ test("work clean keeps a branch with commits that its merged PR lacks, or withou
   const s = setup();
   assert.doesNotMatch(clean(s, {}).out, /branch -D/);
   land(s);
-  assert.match(clean(s, { ...merged, heads: ["f".repeat(40)] }).out, /cannot check unpushed commits/);
+  assert.match(clean(s, { ...merged, heads: ["f".repeat(40)] }).out, /cannot check unpushed commits: run .* refs\/pull\/1\/head/);
   commit(s.wt, "c");
   const r = clean(s, merged);
   assert.match(r.out, /1 unpushed commit\(s\), which the merged PR lacks/);

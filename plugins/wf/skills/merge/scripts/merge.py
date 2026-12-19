@@ -29,6 +29,7 @@ import shlex
 import subprocess
 import sys
 import time
+import traceback
 
 THREADS = """
 query($owner: String!, $repo: String!, $pr: Int!, $endCursor: String) {
@@ -56,28 +57,23 @@ def run(*args):
 
 
 def gh(*args):
-    """The JSON that a gh call prints. With --paginate, older versions of gh
-    print one document per page, so this returns a list of documents then."""
-    text = run("gh", *args).strip()
-    docs = []
-    while text:
-        try:
-            doc, end = json.JSONDecoder().raw_decode(text)
-        except ValueError:
-            raise Failed(f"gh {shlex.join(args[:3])} printed output that is not JSON: {text[:200]!r}")
-        docs.append(doc)
-        text = text[end:].lstrip()
-    if "--paginate" in args:
-        return docs
-    if not docs:
-        raise Failed(f"gh {shlex.join(args[:3])} printed nothing")
-    return docs[0]
+    """The JSON that a gh call prints."""
+    text = run("gh", *args)
+    try:
+        return json.loads(text)
+    except ValueError:
+        raise Failed(f"gh {shlex.join(args[:3])} printed output that is not JSON: {text[:200]!r}")
+
+
+def pages(*args):
+    """Every page of a gh api call, as a list."""
+    return gh("api", "--paginate", "--slurp", *args)
 
 
 def rest(path):
     """Every item of a paginated REST list."""
     sep = "&" if "?" in path else "?"
-    return [item for page in gh("api", "--paginate", f"{path}{sep}per_page=100") for item in page]
+    return [item for page in pages(f"{path}{sep}per_page=100") for item in page]
 
 
 class PR:
@@ -187,9 +183,12 @@ def check_riders(pr):
 def print_approval(pr, reviews):
     me = gh("api", "user")["login"]
     author = login(pr.data["author"])
+    # GitHub lists the reviews oldest first, and a later verdict replaces an earlier one.
+    verdicts = [r["state"] for r in reviews
+                if login(r["user"]) == me and r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")]
     if author == me:
         print("approval: not needed, the PR is the user's own")
-    elif any(login(r["user"]) == me and r["state"] == "APPROVED" for r in reviews):
+    elif verdicts[-1:] == ["APPROVED"]:
         print(f"approval: given already by {me}")
     else:
         print(f"approval: needed from {me}, since {author} opened the PR")
@@ -204,9 +203,8 @@ def print_discussion(pr, reviews):
     comments = rest(f"repos/{pr.repo}/issues/{pr.number}/comments")
     said = [r for r in reviews if r["body"] or r["state"] == "CHANGES_REQUESTED"]
     owner, name = pr.repo.split("/")
-    pages = gh("api", "graphql", "--paginate", "-F", f"owner={owner}", "-F", f"repo={name}",
-               "-F", f"pr={pr.number}", "-f", f"query={THREADS}")
-    threads = [t for page in pages
+    threads = [t for page in pages("graphql", "-F", f"owner={owner}", "-F", f"repo={name}",
+                                   "-F", f"pr={pr.number}", "-f", f"query={THREADS}")
                for t in page["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
                if not t["isResolved"]]
     print(f"discussion: {len(comments)} comments, {len(said)} reviews with text or a request for changes, "
@@ -214,7 +212,7 @@ def print_discussion(pr, reviews):
     for c in comments:
         entry("comment", c["created_at"], c["user"], c["body"])
     for r in said:
-        entry(f"review {r['state']}", r["submitted_at"], r["user"], r["body"])
+        entry(f"review {r['state']}", r.get("submitted_at", "not submitted"), r["user"], r["body"])
     for t in threads:
         for c in t["comments"]["nodes"]:
             entry(f"thread {t['path']}:{t['line'] or 'outdated'}", c["createdAt"], c["author"], c["body"])
@@ -304,6 +302,12 @@ def main(argv):
     except Failed as e:
         sys.stdout.flush()
         print(f"UNKNOWN: {e}", file=sys.stderr)
+        return 2
+    except (LookupError, TypeError):
+        # Python exits with 1 on an error of its own, which would read as a STOP.
+        sys.stdout.flush()
+        traceback.print_exc()
+        print("UNKNOWN: an answer from gh or git does not have the expected shape", file=sys.stderr)
         return 2
 
 

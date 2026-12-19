@@ -417,7 +417,8 @@ def clean(args, lang):
             if not git(repo_dir, "rev-parse", "--verify", "--quiet", f"refs/heads/{i['branch']}")[0]:
                 extra = beyond_pr(repo_dir, i["branch"], pr["headRefOid"])
                 if extra is None:
-                    print(f"  cannot check unpushed commits: run 'git -C {repo_dir} fetch origin' and clean again")
+                    print(f"  cannot check unpushed commits: run "
+                          f"'git -C {repo_dir} fetch origin refs/pull/{pr['number']}/head' and clean again")
                 elif extra:
                     print(f"  {extra} unpushed commit(s), which the merged PR lacks")
                 else:
