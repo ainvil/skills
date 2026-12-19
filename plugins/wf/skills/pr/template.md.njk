@@ -193,6 +193,7 @@ It prints one line with the outcome and exits with the outcome's code:
 | 4 | `conflict` | The same. |
 | 5 | `wrong head` | Someone pushed, or your push did not arrive. Compare the branch with the PR. |
 | 6 | `API error` | Read the error, then start the script again. |
+| 7 | `missing`, with each required check that GitHub does not report | Find out why its workflow did not start. A path filter can skip it. Only `--required` gives this outcome. |
 
 With `--required`, only a check that the base branch requires can turn the outcome red.
 The script still waits for the other checks, because a required check may start only after they finish.

@@ -280,6 +280,7 @@ package. Nothing exists twice:
   With `--draft <gh args>` it runs the stand-in's check on the text that
   `gh` would post, without running `gh`. The `pr`, `report` and `review`
   skills check a draft this way before they post it.
+  The `commit` skill checks a commit message this way.
   The script sets the judge's effort, or the judge would run at the effort
   that the user set for their sessions. The judge reads only some parts of
   each entry (`ENTRY_PARTS`), and it does not get the habits that the text
