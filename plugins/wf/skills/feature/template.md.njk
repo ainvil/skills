@@ -13,6 +13,7 @@ Here `<owner>/<repo>` is the working directory's repo, as `gh repo view --json n
 A small fix needs no plan: file it with `/report`, or fix it with `/fix`, whose step 2 asks when the scope is unclear.
 A rewrite is a change too big for one document, with designs of its own across repos.
 Plan it with `/rewrite`, which turns each settled part into a spec.
+A new project, or an addition that takes several phases, starts with `/bootstrap`, which hands each phase to this skill.
 
 The flow composes other skills:
 
@@ -33,6 +34,9 @@ The argument is an idea, or a spec's number or URL.
   Render the reference on specs (see [step 4](#4-write-the-spec)) and follow its section "Revising".
   To open the spec's issues, go to [step 5](#5-file-the-issues-in-order).
 - **An idea:** look for an existing spec first, and resume it if one matches.
+  A discussion whose title starts with `Roadmap:` is a project's roadmap, not a spec: never resume it here.
+  If the user names a phase of that roadmap, start with `/bootstrap`, which then runs this skill for the phase.
+  If `/bootstrap` already handed you the phase, go on here.
   Search the open issues of the repos it touches as well: an issue that already asks for the change may make the plan unneeded.
 
   ```sh

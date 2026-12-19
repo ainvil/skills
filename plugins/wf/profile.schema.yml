@@ -136,12 +136,12 @@ glossary:
 
 specs:
   type: map
-  description: Where /feature posts a spec and /rewrite opens a rewrite's thread, a category of a repo's GitHub Discussions.
+  description: Where /feature posts a spec, /bootstrap posts a roadmap and /rewrite opens a rewrite's thread, a category of a repo's GitHub Discussions.
   keys:
     repo:
       type: string
       default: ""
-      description: The repo whose Discussions hold the specs, as owner/name. Empty means the working directory's repo.
+      description: The repo whose Discussions hold the specs and roadmaps, as owner/name. Empty means the working directory's repo.
     category:
       type: string
       default: specs
