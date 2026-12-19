@@ -285,6 +285,6 @@ Each `/merge` removes its own worktree, so one still present belongs to a PR tha
 {% include setup_file("stage.njk") %}
 
 Use `queued` on the queue path, and `ejected` if the queue throws the PR out.
-Then 7 `cleanup` while the worktree comes down, 7 `clean?` while the step 6 question waits on the user, and 8 `done` once step 6 is settled.
+Then 7 `cleanup` while the worktree and the env come down, and 8 `done` once step 6 is settled.
 {% endif %}
 {% endblock %}
