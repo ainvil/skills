@@ -171,6 +171,7 @@ Wait for them with the plugin's script, {{ "started with the `process` tool and 
 Go on only if it prints `green`.
 On any other line, stop.
 On `red`, diagnose and fix on the branch.
+On `missing`, a required check never started, and `--admin` would merge the PR without it.
 The `pr` skill describes the other outcomes.
 
 **Never `--admin` past a red required check.** The override exists to bypass review requirements; on a failing check it merges code whose test signal is red.

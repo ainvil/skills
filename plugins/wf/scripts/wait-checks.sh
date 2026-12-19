@@ -4,12 +4,14 @@
 # Usage: wait-checks.sh OWNER/REPO PR SHA [--required]
 #   SHA: the full commit that the checks must belong to, such as the one just pushed.
 #   --required: a failed check counts only if the base branch requires it.
-#               If the branch requires none, every check counts.
+#               If the branch requires none, every check counts. The script
+#               also waits for each required check that is not reported yet.
 #
 # The script exits with a code for each outcome:
 #   0  green: every check that GitHub reports has finished, and none that
-#      counts has failed. GitHub does not report a required check that never
-#      started, so green does not mean that the PR can merge.
+#      counts has failed. Without --required, the script does not look for a
+#      required check that never started, so green does not mean that the PR
+#      can merge.
 #   1  red: a check that counts has failed or was cancelled
 #   2  the arguments are wrong
 #   3  no checks: GitHub reported no check for five minutes
@@ -17,6 +19,8 @@
 #      not start a pull_request workflow
 #   5  wrong head: the PR's head is not SHA, or not any more
 #   6  API error: every call failed for five minutes
+#   7  missing, only with --required: the other checks have finished, but
+#      GitHub did not report a required check for five minutes
 # A run that did not print a line was killed, and its exit code is not an outcome.
 
 set -u
@@ -40,13 +44,23 @@ checks() {
   echo "$out"
 }
 
+# Prints the name of each check that the branch $1 requires, one per line, or
+# gh's error. A ruleset and classic branch protection can each require checks.
+required_names() {
+  gh api --paginate "repos/$REPO/rules/branches/$1" --jq '.[]
+    | select(.type == "required_status_checks")
+    | .parameters.required_status_checks[] | [.context] | @tsv' 2>&1 &&
+    gh api "repos/$REPO/branches/$1" \
+      --jq '.protection.required_status_checks.contexts[]? | [.] | @tsv' 2>&1
+}
+
 # Sets OUTCOME and CODE if this poll shows one. Fails if a call failed.
 poll() {
-  local head mergeable all counted failed note=""
+  local head mergeable base all counted failed names missing="" note=""
   OUTCOME=""
-  OUT=$(gh pr view "$PR" --repo "$REPO" --json headRefOid,mergeable \
-    --jq '"\(.headRefOid) \(.mergeable)"' 2>&1) || return 1
-  read -r head mergeable <<< "$OUT"
+  OUT=$(gh pr view "$PR" --repo "$REPO" --json headRefOid,mergeable,baseRefName \
+    --jq '"\(.headRefOid) \(.mergeable) \(.baseRefName)"' 2>&1) || return 1
+  read -r head mergeable base <<< "$OUT"
   if [ "$head" != "$SHA" ]; then
     # GitHub reports the previous head for a moment after a push.
     BEHIND=$((BEHIND + 1))
@@ -60,12 +74,16 @@ poll() {
   OUT=$(checks) || return 1
   all=$OUT counted=$OUT
   if [ -n "$REQUIRED" ]; then
+    OUT=$(required_names "$base") || return 1
+    names=$OUT
     OUT=$(checks --required) || return 1
-    if [ -n "$OUT" ]; then counted=$OUT; else note=", none of them required"; fi
+    if [ -n "$names$OUT" ]; then counted=$OUT; else note=", none of them required"; fi
+    missing=$(grep -vxFf <(cut -f 2 <<< "$OUT") <<< "$names" | sort -u)
   fi
 
   failed=$(awk -F '\t' '$1 == "fail" || $1 == "cancel" { printf "%s%s (%s) %s", sep, $2, $1, $3; sep = ", " }' <<< "$counted")
   if grep -q '^pending' <<< "$all"; then
+    MISSING=0
     # A check that needs others, such as one that sums them up, is reported
     # only once they have finished. So while any check runs, the required ones
     # may be missing, and only a failure among those reported is final.
@@ -74,6 +92,11 @@ poll() {
     OUTCOME="red: $failed" CODE=1
   elif [ "$mergeable" = CONFLICTING ]; then
     OUTCOME="conflict: the branch conflicts with its base, so GitHub does not start a pull_request workflow" CODE=4
+  elif [ -n "$all" ] && [ -n "$missing" ]; then
+    MISSING=$((MISSING + 1))
+    if [ "$MISSING" -ge 10 ]; then
+      OUTCOME="missing: GitHub does not report these required checks on $SHA: ${missing//$'\n'/, }" CODE=7
+    fi
   elif [ -n "$all" ]; then
     OUTCOME="green: $(awk 'END { print NR }' <<< "$all") checks finished on $SHA$note" CODE=0
   else
@@ -83,7 +106,7 @@ poll() {
   return 0
 }
 
-SEEN=0 BEHIND=0 NONE=0 ERRORS=0 LAST=""
+SEEN=0 BEHIND=0 NONE=0 MISSING=0 ERRORS=0 LAST=""
 while true; do
   if poll; then
     ERRORS=0
