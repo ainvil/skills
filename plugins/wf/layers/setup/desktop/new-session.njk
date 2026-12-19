@@ -1,0 +1,13 @@
+Call the desktop app's tool `mcp__ccd_session__start_session` once per issue (load it with ToolSearch when it is deferred), with these arguments:
+
+- The `initiation` is `"own_initiative"`, which shows a card that the user starts with a click.
+  If the user has already said yes to the session, it is `"user_asked"`, which starts the session at once.
+- The `title` is `Fix <repo>#<n>`, the `context` is `"fresh"`, and the `prompt` is `/fix <n>`.
+- The `background` names the issue's repo as `<owner>/<repo>` and the path of its main checkout, and says in a sentence why the issue comes next.
+  The tool refuses a `background` of fewer than 80 characters.
+- The `cwd` is the main checkout of the issue's repo, but only with `"user_asked"`: the tool does not take a `cwd` for a card.
+- The `use_worktree` is `false`, since `/fix` sets up a work env of its own from the main checkout.
+
+Show at most three cards in one turn, the app's limit.
+Name the other issues, and say that you can offer them next.
+Report which sessions started, and which cards wait for the user's click.

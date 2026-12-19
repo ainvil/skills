@@ -124,6 +124,10 @@ The procedure of `/audit run <id> <repo> [path]`.
    There, the issue names the glossary entries and the rewrite's pages in the finding's `pages`.
 {% endif %}
 {% endif %}
-   If the project has a `fix` skill, `/fix` takes each issue from there.
+   If the project has a `fix` skill, offer a new session for each issue that does not wait on another, as [Offer a session for each issue](#offer-a-session-for-each-issue) describes.
    The audit itself does not change code or open a PR.
    Once the issues are filed, remove the env: `/work clean` if the project has `work`, `git worktree remove` otherwise.
+
+## Offer a session for each issue
+
+{% include setup_file("new-session.njk") %}

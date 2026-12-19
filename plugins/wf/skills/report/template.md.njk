@@ -81,6 +81,17 @@ Close yours, never theirs, and say plainly that you failed to re-check.
 Read their report properly, move only what is genuinely additive onto their thread, and fix any downstream link that now points at the dead one.
 {% endblock %}
 
+{% block new_session %}
+## Offer a session for the fix
+
+After posting an issue that the user asked for in one of their own repos, offer a new session that fixes it.
+If the issue waits on an open issue, name that issue instead, and do not offer a session yet.
+Do not offer a session for an issue that you decided on your own to file.
+If another skill filed the issue through this one, leave the offer to that skill.
+
+{% include setup_file("new-session.njk") %}
+{% endblock %}
+
 {% block whether_to_file %}
 ## Is there an issue to write at all?
 
