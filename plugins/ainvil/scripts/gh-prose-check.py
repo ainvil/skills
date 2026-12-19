@@ -94,12 +94,12 @@ PI = os.environ.get("PI_CODING_AGENT") == "true"
 
 def standard_model():
     """The standard tier's model. Under Claude Code it is Claude Code's
-    alias; under pi it is the model that the extension resolved (WF_MODELS),
+    alias; under pi it is the model that the extension resolved (AINVIL_MODELS),
     or "" if there is none."""
     if not PI:
         return "sonnet"
     try:
-        return json.loads(os.environ.get("WF_MODELS") or "{}").get("standard") or ""
+        return json.loads(os.environ.get("AINVIL_MODELS") or "{}").get("standard") or ""
     except ValueError:
         return ""
 

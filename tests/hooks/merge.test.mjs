@@ -10,8 +10,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const skills = path.join(root, "plugins", "wf", "skills");
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "wf-merge-")));
+const skills = path.join(root, "plugins", "ainvil", "skills");
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ainvil-merge-")));
 process.on("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
 const bin = path.join(tmp, "bin");
 fs.mkdirSync(bin);

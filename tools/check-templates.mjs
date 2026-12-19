@@ -11,7 +11,7 @@
 // its hooks do (SessionStart for the rules without paths, PostToolUse for
 // those with paths, on a file each glob matches, PreToolUse for those with
 // commands, on a probe command each), and each project's own
-// rules (rules/ in its settings) as the wf plugin's hooks do with
+// rules (rules/ in its settings) as the ainvil plugin's hooks do with
 // --project, and fails on a part at or
 // above the hook's cap, more parts than hooks.json has entries, a leftover
 // tag or a profile problem. It also fails on a call to agent() in a skill's
@@ -87,7 +87,7 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
   if (dir && !fs.existsSync(path.join(cwd, ".claude", "skill-config"))) fs.symlinkSync(dir, path.join(cwd, ".claude", "skill-config"));
   if (profile) { fs.mkdirSync(path.join(cwd, ".claude", "skill-config"), { recursive: true }); fs.writeFileSync(path.join(cwd, ".claude", "skill-config", "project.yml"), profile); }
   const env = { ...process.env, CLAUDE_SKILLS_CEILING_DIR: tmpRoot, CLAUDE_CODE_ENTRYPOINT: entry, CLAUDE_SKILLS_USER_CONFIG: user || path.join(tmp, "no-user.yml"),
-    ...(pi ? { PI_CODING_AGENT: "true", WF_MODELS: JSON.stringify({ light: "openai/gpt-6.1-terra", standard: "openai/gpt-6.2-sol", strong: "openai/gpt-6.2-astra" }) } : { PI_CODING_AGENT: "" }) };
+    ...(pi ? { PI_CODING_AGENT: "true", AINVIL_MODELS: JSON.stringify({ light: "openai/gpt-6.1-terra", standard: "openai/gpt-6.2-sol", strong: "openai/gpt-6.2-astra" }) } : { PI_CODING_AGENT: "" }) };
   // The templates stay out of the copy: their rendered text goes in below.
   if (outDir) for (const sk of allSkills) fs.cpSync(sk, outSkill(variant, sk), { recursive: true, filter: (f) => !f.endsWith(".njk") });
   for (const [sk, ref] of skills.flatMap((sk) => [[sk, ""], ...references(sk).map((r) => [sk, r])])) {
@@ -124,9 +124,9 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     if (problems.length) failed++;
   }
   // Each plugin's rules, and the project's (rules/ in its settings), which
-  // the wf plugin loads with --project.
+  // the ainvil plugin loads with --project.
   const sources = rulePlugins.map((plugin) => ({ plugin, flags: [], rulesDir: path.join(root, "plugins", plugin, "rules"), name: plugin }))
-    .concat(dir && fs.existsSync(path.join(dir, "rules")) ? [{ plugin: "wf", flags: ["--project"], rulesDir: path.join(dir, "rules"), name: "project" }] : []);
+    .concat(dir && fs.existsSync(path.join(dir, "rules")) ? [{ plugin: "ainvil", flags: ["--project"], rulesDir: path.join(dir, "rules"), name: "project" }] : []);
   for (const { plugin, flags, rulesDir, name } of sources) {
     const project = flags.length > 0;
     const render = path.join(root, "plugins", plugin, "scripts", "render.mjs");
@@ -137,7 +137,7 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     if (/profile problems/.test(summary)) problems.push(summary.split("\n").pop());
     // The session-titles rule renders only when the session can set its title.
     const titles = entry === "claude-desktop" || Boolean(pi) || Boolean(user);
-    if (plugin === "wf" && !project && /\bsession-titles\b/.test(summary) !== titles) problems.push(`session-titles rule ${titles ? "missing" : "present without a way to set the title"}`);
+    if (plugin === "ainvil" && !project && /\bsession-titles\b/.test(summary) !== titles) problems.push(`session-titles rule ${titles ? "missing" : "present without a way to set the title"}`);
     const parts = summary.split("\n").filter((l) => /^part \d+:/.test(l));
     const pathParts = summary.split("\n").filter((l) => /^path part \d+:/.test(l));
     const hooks = JSON.parse(fs.readFileSync(path.join(root, "plugins", plugin, "hooks", "hooks.json"), "utf8")).hooks;

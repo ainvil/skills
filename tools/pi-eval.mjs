@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Runs the wf plugin's eval cases in pi, as `claude plugin eval` runs them in
-// Claude Code. The cases are the same files (plugins/wf/evals/<case>/prompt.md
+// Runs the ainvil plugin's eval cases in pi, as `claude plugin eval` runs them in
+// Claude Code. The cases are the same files (plugins/ainvil/evals/<case>/prompt.md
 // and graders/*.md), so a case is written once and run in both harnesses.
 //
 // Usage: node tools/pi-eval.mjs [options] [-- <pi args>]
@@ -19,8 +19,8 @@
 //   --threshold <0..1>    exit 1 if a case scores below it (default: 1)
 //   -j <n>                runs at once (default: 1)
 //   --json <path>         where to write the result (default:
-//                         plugins/wf/evals/results/pi-<time>/aggregate-result.json)
-//   --eval-dir <dir>      the cases (default: plugins/wf/evals)
+//                         plugins/ainvil/evals/results/pi-<time>/aggregate-result.json)
+//   --eval-dir <dir>      the cases (default: plugins/ainvil/evals)
 //
 // Arguments after `--` go to every pi call, runs and judges alike, such as
 // `-e <path>` for an extension that provides the model's provider.
@@ -58,11 +58,11 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { TOOLS } from "../plugins/wf/pi/tools.mjs";
-import { resolveTiers } from "../plugins/wf/scripts/models.mjs";
+import { TOOLS } from "../plugins/ainvil/pi/tools.mjs";
+import { resolveTiers } from "../plugins/ainvil/scripts/models.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const plugin = path.join(root, "plugins", "wf");
+const plugin = path.join(root, "plugins", "ainvil");
 const YAML = createRequire(path.join(plugin, "package.json"))("yaml");
 
 // Options.

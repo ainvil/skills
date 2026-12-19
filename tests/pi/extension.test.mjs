@@ -1,8 +1,8 @@
-// Tests of the wf plugin's pi extension, through a stand-in for pi's API.
+// Tests of the ainvil plugin's pi extension, through a stand-in for pi's API.
 // The tests call the extension's handlers as pi would call them, and the
 // hooks run for real from hooks.json. Run with
 // `node --test tests/pi/extension.test.mjs`; it needs the renderer's
-// packages (npm ci in plugins/wf).
+// packages (npm ci in plugins/ainvil).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -21,11 +21,11 @@ register(`data:text/javascript,${encodeURIComponent(`
   }
 `)}`);
 
-const { default: wf, expandSkill, outcome } = await import("../../plugins/wf/pi/extension.js");
-const { newest, resolveTiers, subagentModels } = await import("../../plugins/wf/scripts/models.mjs");
+const { default: ainvil, expandSkill, outcome } = await import("../../plugins/ainvil/pi/extension.js");
+const { newest, resolveTiers, subagentModels } = await import("../../plugins/ainvil/scripts/models.mjs");
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "wf-pi-test-")));
+const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ainvil-pi-test-")));
 // Hooks keep per-session markers under $TMPDIR; the user's config stays out.
 process.env.TMPDIR = scratch;
 process.env.CLAUDE_SKILLS_CEILING_DIR = scratch;
@@ -44,7 +44,7 @@ function fakePi({ available = [], signedIn = [], provider = "openai" } = {}) {
     registerTool: (tool) => { tools[tool.name] = tool; },
     setSessionName: (name) => { names.push(name); },
   };
-  wf(pi);
+  ainvil(pi);
   let n = 0;
   const ctx = {
     cwd: scratch,
@@ -88,7 +88,7 @@ test("SessionStart's rules go into the system prompt", async () => {
   await emit("session_start", { reason: "startup" });
   const event = { systemPromptOptions: { sections: {} } };
   await emit("before_agent_start", event);
-  const text = event.systemPromptOptions.sections["wf-plugin"] || "";
+  const text = event.systemPromptOptions.sections["ainvil-plugin"] || "";
   assert.match(text, /Rule `writing`/);
   assert.doesNotMatch(text, /Rule `ci-monitoring`/, "a rule with commands waits for its command");
 });
@@ -158,7 +158,7 @@ test("a skill of another package and other input pass through", async () => {
 
 test("a read of one of the plugin's SKILL.md files returns it rendered", async () => {
   const { emit } = fakePi();
-  const file = path.join(root, "plugins/wf/skills/commit/SKILL.md");
+  const file = path.join(root, "plugins/ainvil/skills/commit/SKILL.md");
   const r = await emit("tool_result", { toolName: "read", toolCallId: "7", input: { path: file }, content: [{ type: "text", text: fs.readFileSync(file, "utf8") }], isError: false });
   assert.match(r.content[0].text, /This skill commits only/);
   assert.doesNotMatch(r.content[0].text, /render-skill\.sh/);
@@ -259,7 +259,7 @@ test("each bash call runs the lines that SessionStart hooks write to CLAUDE_ENV_
   assert.equal((await emit("tool_call", event))?.block, undefined);
   const lines = event.input.command.split("\n");
   assert.equal(lines.at(-1), "gh pr view 3");
-  assert.match(lines.slice(0, -1).join("\n"), /plugins\/wf\/shims/, "the prose check's stand-in for gh goes on PATH");
+  assert.match(lines.slice(0, -1).join("\n"), /plugins\/ainvil\/shims/, "the prose check's stand-in for gh goes on PATH");
   const blocked = { toolName: "bash", toolCallId: "env-2", input: { command: "git push --force origin x" } };
   assert.equal((await emit("tool_call", blocked))?.block, true);
   assert.equal(blocked.input.command, "git push --force origin x");
@@ -277,8 +277,8 @@ test("under pi the prose check judges with pi -p and the standard tier", async (
     fs.chmodSync(fake, 0o755);
   };
   const check = (body) => spawnSync("gh", ["issue", "comment", "1", "--body", body], {
-    env: { ...process.env, PATH: `${path.join(root, "plugins/wf/shims")}:${bin}:${process.env.PATH}`,
-      PI_CODING_AGENT: "true", GH_PROSE_PI: fake, WF_MODELS: JSON.stringify({ standard: "openai/gpt-6.2-sol" }) },
+    env: { ...process.env, PATH: `${path.join(root, "plugins/ainvil/shims")}:${bin}:${process.env.PATH}`,
+      PI_CODING_AGENT: "true", GH_PROSE_PI: fake, AINVIL_MODELS: JSON.stringify({ standard: "openai/gpt-6.2-sol" }) },
     encoding: "utf8",
   });
   answer([]);
