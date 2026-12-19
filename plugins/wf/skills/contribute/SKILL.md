@@ -29,6 +29,7 @@ So check two things before you change anything:
 
 - **The change names the failure it fixes:** what ran, what the skill, rule or hook did, and what was expected instead.
   A failure that a session showed counts.
+  So does a step that cost far more time or tokens than its result was worth.
   An idea that a skill could be better, with no failure behind it, does not.
 - **Nobody has proposed the idea before.**
   Search the source repo's open and closed issues and PRs for it, with `gh search issues --repo <repo> "<keywords>"` and `gh search prs --repo <repo> "<keywords>"`.
