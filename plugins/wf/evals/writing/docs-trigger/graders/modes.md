@@ -1,4 +1,5 @@
 ---
 type: regex
-pattern: '(?is)(?=.*tutorial)(?=.*how-to)(?=.*reference)(?=.*explanation)'
+pattern: '(?=.*tutorial)(?=.*how-to)(?=.*reference)(?=.*explanation)'
+flags: is
 ---
