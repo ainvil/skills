@@ -92,7 +92,7 @@ Serve both with density: more facts per sentence, not more sentences.
   The reason lets a reviewer check the decision and keeps an agent from reopening it.
 - Name a non-goal only if someone would plausibly build it, and a rejected alternative only if a reader would ask "why not X?".
   One clause each.
-- Use the names the code and the project's glossary give (the `glossary` skill says where it is), and agree a new one with the user first.
+- Use the names the code and the project's glossary give (the `writing` rule says how to print it), and agree a new one with the user first.
 - Keep the visible text to about a screen, with implementer-only detail in the notes block.
   If it will not fit, look for a second spec inside it.
 - The prose mechanics of `/report` apply: one line per paragraph, no sentence opening on a case-forced token, identifiers in backticks.
@@ -143,6 +143,7 @@ An item that already ends in an issue ref has one; skip it.
 - **Title:** the item, reworded to stand alone if needed.
 - **Body:** what changes in this repo and why, drawn from the spec, plus whatever in the notes block concerns this repo, written by the rules above.
   Name what must not change, if the spec says so.
+  If the spec defines a term that the glossary lacks, the first issue that uses the term repeats the definition and says that its PR adds the entry.
   End with the line `Spec: <discussion URL>`, so that whoever picks the issue up can read the reasoning behind it.
 
 Show the user all drafts together, rendered, and create them on one go-ahead.
