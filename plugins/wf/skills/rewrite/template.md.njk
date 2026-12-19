@@ -1,0 +1,285 @@
+{% import "vars.njk" as v with context %}
+{% set ref = '"' + skill_dir + '/../../scripts/render-skill.sh" "' + skill_dir + '" references/' %}
+{% block intro %}
+A rewrite is a change too big for one spec: it reaches across repos, runs for months, and needs designs of its own before anything is built.
+It is planned top-down as a tree of pages, from a root page through parts, each of which becomes a spec once it is settled, down to issues that `/fix` can take.
+A change one document can hold is a spec (`/spec`), and a smaller one an issue.
+
+| Page | Holds | Yields |
+|---|---|---|
+| Root | Why, the end state, the decisions every part builds on, the migration, the parts, and the rewrite's conventions | Parts |
+| Part | One repo, or one area of a large repo: its decisions and its Work list | A spec once settled, whose Work items become issues |
+| Design | One API or area in full, under the part it details | Nothing of its own: its part, the spec and the issues link it |
+
+The pages are Markdown files in `{{ v.pages }}`, under `{{ v.dir }}/`, read {% if v.r.view == "wiki" %}on the wiki of `{{ v.wiki_repo }}`{% else %}in GitHub's view of the repo's files{% endif %}.
+{% if not v.r.pages %}
+Here `<owner>/<repo>` is the working directory's repo.
+{% endif %}
+They link each other and change together, and they live in git: a change across pages is one commit with a message, and `git log -p` shows how the design moved.
+Each rewrite also has one discussion, its thread, in the `{{ v.category }}` category of `{{ v.specs }}`: a place for others to comment, and a closed state for the rewrite as a whole.
+
+This skill holds what every rewrite needs.
+What belongs to one rewrite lives on its root page: its own principles, and the names its conventions take, such as its label and its integration branch.
+
+Ask every question in plain text and let the user answer in-line.
+Work in the scratch directory of the task env named for the page that the session creates or edits (see [Starting](#starting)); it holds the clone of the pages and anything pulled for reading.
+{% endblock %}
+
+{% block language %}
+## Language
+
+A rewrite is argued over many sessions, so its pages, its issues and the conversation have to share one vocabulary.
+Load the `glossary` skill before any work: it says where the agreed names are, and how a new one is proposed, added or renamed.
+Speak the pages' terms in the session too, so that the user never has to translate between what you say and what a page says.
+The pull to name each new grouping with a fresh noun is strong; resist it.
+Each root's Conventions link the glossary.
+{% endblock %}
+
+{% block before %}
+## Before any work
+
+Open the page's env (see [Starting](#starting)) and update the clone (see [Publishing](#publishing)), then read, before changing anything:
+
+1. **The root page,** in full: the rewrite's principles and conventions bind every page and issue under it.
+2. **The page list,** `{{ v.index }} --list`, for the tree and where each page stands.
+3. **The thread's comments** since the last ones folded into a page.
+
+Then what the task needs:
+
+- **Writing or revising a page:** every page on its path to the root, in full, and the sections it links on other pages.
+  For a part, its design pages too.
+  For a design page, the opening paragraph and "What must hold" of its siblings, which say what each owns.
+- **Implementing a part:** the part and its design pages, in full, `/spec`, and the issues the rewrite already has in that repo.
+- **Status:** every part's "What must hold", "Open questions" and "Work", its spec, and the rewrite's issues.
+- **Closing a part:** the part, its spec, its issues, and the PRs that closed them, which say where the work landed.
+
+The skeleton of a page, its sections, its states, and how pages are named and linked are in a reference.
+Render it before writing or moving any page:
+
+```sh
+{{ ref }}pages.md.njk
+```
+{% endblock %}
+
+{% block principles %}
+## What matters in a rewrite
+
+### Designing it
+
+**Conditions before design.** Every page says what must hold once it is done, as numbered conditions, and its proposal is argued against them.
+Each condition is a statement that a test or a measurement could prove false.
+"Faster" is not a condition; "first paint on the largest example takes no longer than today" is one.
+When a condition is checked, the result is verified, not verified, or inconclusive, and inconclusive is not a pass.
+
+**Account for everything the current system does.** A rewrite drops what nobody listed.
+The root's Parts table has a row for every repo of the current system, those the rewrite leaves alone included, and each part lists what its repo or area does today and where each piece goes: carried over, replaced, or dropped for a stated reason.
+
+**Name the use behind what a component holds.** For each thing that a component holds, sends or does on a page, the page names the use that needs it.
+It drops what no use needs, because the current system or another page doing something is not a use.
+
+**Contracts before consumers.** What other parts build on comes first: protocols, data models, extension APIs.
+A part names what it builds on, the Parts table runs in the order parts can start, and a Work list runs so that each item needs only the items above it or work settled elsewhere.
+
+**Decide on evidence, riskiest first.** The case for the rewrite and its bar for done are measurements, with the machine and the data they were taken on.
+A choice that rests on an untested claim gets a spike as its first Work item, with the result that decides it written down beforehand.
+A mechanism proven elsewhere beats a new one; link it.
+
+**Pin behaviour before structure moves.** A part that restructures code has, as its first Work item, tests that pin what the code does today, so that a change in behaviour shows as a failing test.
+Type checks and lint do not pin behaviour.
+
+**Weigh code by who maintains it.** {% include "lang/" + project.language + "/rewrite/maintainers.njk" ignore missing %}
+Code that the user maintains is a basis to build on.
+Code that other collaborators maintain shows what the framework must let a package do, but rarely how the core should do it: an extension is often written to ship fast rather than as infrastructure, and a mechanism that does for one extension would not do for the core.
+Cite such code as evidence of a need, never as the pattern a page follows, and check a mechanism there before a page relies on it.
+
+**No new features, no closed doors.** What neither parity nor the new design needs goes to the root's Out of scope, named once, and never becomes a page.
+Futures the design must not rule out are named too, and kept open if that costs nothing now.
+
+**One home per decision.** A decision is argued in full on the lowest page that owns it, and elsewhere linked with a one-line summary.
+The root is an index of decisions, not their store.
+Issues are the exception, since each has to stand alone for whoever picks it up.
+A changed decision is chased through every page and open issue that restates it, the pages in the same commit.
+
+**Sort open questions by what settles them.** A question whose answer changes what an issue asks is settled before that issue is opened, and a page with one is not settled.
+One that only building or measuring can answer goes into the issue under "To settle here".
+A question that cannot yet be stated precisely goes to the root's "Not yet specified"; it gets a page of its own once it can be stated, even if it cannot yet be answered.
+
+**Settle bottom up.** A page settles only once every page under it has, since a design page can still change its part, and a part the root.
+The root settles last, and no part waits for it: a part moves on to implementing once it and its design pages are settled.
+
+### Delivering it
+
+How the switch happens, what crosses it, the label, the branches, and when the pages close are in a reference.
+Render it before writing a root page, its Migration or Conventions, or a part's Work list:
+
+```sh
+{{ ref }}delivering.md.njk
+```
+{% endblock %}
+
+{% block starting %}
+## Starting
+
+| Argument | Section |
+|---|---|
+| None, or `status` | [Status](#status) |
+| `new <topic>` | [A new rewrite](#a-new-rewrite) |
+| A page's ID or name | [Writing a page](#writing-a-page) |
+| `review <page>` | [Reviewing a page](#reviewing-a-page) |
+| `implement <page>` | [Implementing a part](#implementing-a-part) |
+| `close <page>` | [Closing](#closing) |
+
+An ID names a page exactly and a name matches one loosely.
+A name that does not match any page is a new page: confirm its parent before drafting it.
+
+The session's env is named after the page's ID, with dashes for dots: page 1.2.3 is worked on in `rewrite-1-2-3`, and a new rewrite in the env of its root, such as `rewrite-2`.
+For a name or a new page, the page list gives the ID: a new page takes the highest ID among its parent's children plus one, the dropped ones counted, and a new rewrite the highest root plus one.
+Create the env with `/work create rewrite-<ID with dashes>`.
+
+- **An env that already exists** belongs to the session that created it.
+  Adopting it needs explicit operator approval (the `task-env-isolation` rule): ask the user, naming the env, and touch nothing in it, its clone included, until they say yes.
+  For a page, the question is whether to resume it, since that session may still be writing.
+  With a yes, name whatever its clone holds that has not landed, and ask before building on that.
+  For a new page, the env holds another session's draft of that ID, not landed yet, so take the next ID.
+- **Other pages the work reaches,** such as the parts of a new rewrite or the pages a change is chased through, are edited in the same env.
+- **A status read** does not edit a page or open an env: its clone goes in a `mktemp -d` directory.
+{% endblock %}
+
+{% block publishing %}
+## Publishing
+
+How the clone is made and updated, how a change lands, and what to do on a conflict are in a reference.
+Render it before the first edit of a session:
+
+```sh
+{{ ref }}publishing.md.njk
+```
+
+{{ v.save | capitalize }} on your own, and land a change only on the user's go-ahead.
+If the user disagrees with a change after it lands, undoing it takes another change.
+{% if v.r.land == "push" %}
+Here a `git push` lands the change, so never run one without that go-ahead.
+{% endif %}
+A trivial change lands without asking again if the user has already given the go-ahead, even implicitly, as by asking for that very change.
+{% endblock %}
+
+{% block status %}
+## Status
+
+```sh
+{{ v.index }} --list   # each page's ID, state, parent and name
+gh search issues --owner {{ v.owner }} --label <label> \
+  --limit 300 --json repository,number,title,state
+gh discussion list -R {{ v.specs }} --label <label> \
+  --state all --json number,title,closed,url   # the thread and the specs
+gh discussion view <thread> -R {{ v.specs }} --comments
+python3 {{ skill_dir }}/scripts/spec-deps.py {{ v.specs }} <spec>   # its open issues by wave
+```
+
+Report each open rewrite part by part: its state, its spec, its issues, how many are closed and which can start now, its design pages and their states, and its open questions.
+Name the gaps: a repo of the current system missing from the Parts table, a problem the index script reports, a page in review, which waits on the user, a settled part without a spec, an implementing part whose issues are all closed, a comment on the thread not yet folded into a page.
+End with the next step in dependency order: the first contract still open, a part whose dependencies have settled, or a settled part without a spec.
+{% endblock %}
+
+{% block new %}
+## A new rewrite
+
+1. **Look for prior work:** a rewrite that covers the topic, and open specs it would absorb.
+
+   ```sh
+   gh discussion list -R {{ v.specs }} --category {{ v.category }} \
+     --search "<keywords>" --json number,title --jq '.discussions[]'
+   ```
+
+2. **Problem first,** as in `/spec`: agree on the problem and its conditions before drafting a proposal.
+3. **Draft the root page** with the highest rewrite number plus one, its Conventions included.
+4. **{{ v.save | capitalize }} it, then land it and open the thread when the user says so.**
+   The thread's body is one paragraph on what the rewrite is, the root page's URL, and that comments are folded into the pages.
+   Create the label in `{{ v.specs }}` first if it is missing, then write the thread's link into the root's Conventions.
+
+   ```sh
+   gh discussion create -R {{ v.specs }} --category {{ v.category }} \
+     --label <label> --title "<rewrite name>" --body-file "$SCRATCH/thread.md"
+   ```
+
+5. **Break it down.** Fill the Parts table, then draft the parts one at a time in the order they can start, each with the design pages its proposal needs.
+   A spec the rewrite absorbs closes as outdated, with a comment linking the page that takes it over.
+{% endblock %}
+
+{% block writing_page %}
+## Writing a page
+
+Draft in the clone and {{ v.save }} as you go, the page in draft while you write it and in review once it is complete.
+A new page takes the highest ID at its level plus one, and a new part or root starts with the problem, agreed with the user before the proposal.
+Once the user agrees a page is settled, its status line says so, with the date.
+
+Every page follows "Writing for two readers" in `/spec` and passes `python3 {{ plugin_root }}/scripts/case-audit.py` before it is {{ v.saved }}.
+A page is a file in a repo, not prose posted to GitHub, so it puts each sentence on a line of its own (see the `line-breaks` rule); the index script breaks any line that still holds more than one.
+A root page runs to about two screens and a part to one, with detail in its notes block.
+Give the user {% if v.r.land == "pr" %}the URL of each PR you push and {% endif %}the URL of each page once it lands, and show a change that waits on their go-ahead rendered.
+
+Revising starts from what has happened since the last edit.
+Fold in what the thread settled about the page.
+Read the merged PRs of the part's issues, since a PR that departed from a page says so in its body, and the page follows what was built.
+Then:
+
+- **Chase the change through the tree.** A change to the root reaches the parts that build on it, a change to a part its design pages and open issues, and a change to a design page the issues whose ask it changes, the Work list, on its part or its spec, if that moves, and any page that restates it.
+  Find restatements with `git -C "$PAGES" grep`, and in issues with `gh search issues --owner {{ v.owner }} --label <label> "<term>"`.
+- **Make a change one commit,** with every page it touches.
+  If it touches a page past review, an issue or a spec, show the user all of it as one change, and land it on one go-ahead.
+  Edit issues and specs through body files, as `/spec` edits its discussions.
+{% endblock %}
+
+{% block reviewing %}
+## Reviewing a page
+
+Reviewing a page with the user is a pass of your own over it, then its questions one at a time.
+Render the procedure and follow it:
+
+```sh
+{{ ref }}reviewing.md
+```
+{% endblock %}
+
+{% block implementing %}
+## Implementing a part
+
+Once the user says a settled part moves to implementing, turn it into a spec by following `/spec` from drafting through opening its issues, with the differences that a reference lists: labels, the issue's footer, the links between issues, and how the part is marked.
+Render it and follow it:
+
+```sh
+{{ ref }}implementing.md.njk
+```
+{% endblock %}
+
+{% block closing %}
+## Closing
+
+Closing is the user's call.
+A part closes once its work is done, which usually means every issue in its spec's Work list is closed: the spec closes as resolved, as `/spec` closes one, and the status lines of the part and its design pages become closed, with the date, where the work landed and that the code and its documentation are the reference from here.
+A page given up is dropped instead, with the reason, and its spec, if it has one, closes as outdated.
+A closed or dropped page is not edited again, except to repair a link.
+
+The rewrite is done at the switch, once every part is closed or dropped: its root becomes done, with the date and where the work landed, and its thread closes as `/spec` closes a spec.
+One given up has its root and every page still open dropped, and its thread closes as outdated.
+{% endblock %}
+
+{% block session_title %}
+{% if titles %}
+## Session title
+
+The index script checks a stage word against the page and prints the title, as `Rewrite 1.2: drafting`:
+
+```sh
+{{ v.index }} --title 1.2 drafting
+```
+
+{% set stage = "<the title it prints>" %}
+{% include setup_file("stage.njk") %}
+
+The words are `drafting` while you write, `questions?` while a question waits on the user, the page's state once the page shows it on the default branch, and a state with `?` while you ask the user for that move: `settled?`, `implementing?`, `closed?`, `done?` or `dropped?`.
+A page in review waits on the user without one.
+The script refuses any other word, a state the default branch does not show yet, and a move the page cannot make, such as `settled?` for a part whose design pages are still drafts.
+A status read has no page, and is `Rewrite: status`.
+{% endif %}
+{% endblock %}

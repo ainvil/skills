@@ -10,14 +10,13 @@ typing the command — that is exactly when the style gets missed, because
 hard-wrapped prose reads fine as a local file and renders broken the moment
 it is posted.
 
-**Write to GitHub with the `gh` CLI**; there is no GitHub MCP server. A
-`PreToolUse` hook checks every title and body that `gh` is about to post: it refuses the call when
-a sentence opens on a lower-case word or inline code, when a paragraph is
-hard-wrapped, or when a sentence breaks one of the `writing` skill's
-habits, and lists each finding with a rewrite. Rewrite those sentences and
-post again. The hook sees `--title`, `--body`, heredocs and the files that
-`--body-file`, `-F @file` and `--input` name, but not a write routed
-through a script of your own, so post with `gh` directly.
+**Write to GitHub with the `gh` CLI**; there is no GitHub MCP server.
+The plugin puts a stand-in for `gh` first on `PATH`, and the stand-in checks every title and body before `gh` posts it.
+It stops the call when a sentence opens on a lower-case word or inline code, when a paragraph is hard-wrapped, or when a sentence breaks one of the `writing` skill's habits.
+It then lists each finding with a rewrite.
+Rewrite those sentences and run the command again.
+The stand-in reads the text after the shell has expanded it, so a variable, a heredoc or a script of your own does not hide the text.
+A call of `gh` by its full path skips the check, so call it as `gh`.
 
 
 A sentence must start on a capital. Never begin one — or a **title** —

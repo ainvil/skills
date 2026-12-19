@@ -13,7 +13,7 @@ frontend:
 stage_command:
   type: path
   default: ""
-  description: A command that sets the session's title on this machine, run with the stage as its one argument, as ~/bin/session-stage. Empty means none; the desktop app's own tool is used there regardless.
+  description: A command such as ~/bin/session-stage that sets the session title. The workflow passes the stage as the command's only argument. Leave stage_command empty if you have no title command. The desktop app and pi use their own tools instead.
 
 models:
   type: map
@@ -22,3 +22,13 @@ models:
     light: { type: string, default: "", description: The model for small, quick work. }
     standard: { type: string, default: "", description: "The model for everyday work, such as judging prose." }
     strong: { type: string, default: "", description: The model for the hardest work. }
+
+subagents:
+  type: map
+  description: Where pi runs the subagents that check the session's work, such as the audit's readers and the prose check. Claude Code runs them on Anthropic.
+  keys:
+    providers:
+      type: list
+      items: string
+      default: []
+      description: "The providers to run the subagents on, in order of preference, such as [openai-codex, anthropic]. The first one that is not the session's provider and has a model for every tier wins. A list that holds only the session's provider keeps the subagents there. Empty means the providers of models.yml that you signed in to, in the file's order; a provider that you use with an API key runs subagents only if you list it."

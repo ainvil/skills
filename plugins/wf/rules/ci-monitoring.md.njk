@@ -1,8 +1,17 @@
-The mechanics of watching CI — which command blocks, the `headSha` gate,
-`exit code 144`, what to do with a failed or flaky check — live in the
-`/pr` and `/merge` skills, which are loaded exactly when you are doing
-that. What stays here is the part that fires when no skill is loaded: a
-watcher that died between sessions.
+---
+commands:
+  - '\b(wait-checks|watch-queue)\.sh\b'
+  - '\bgh\s+pr\s+checks\b.*--watch'
+  - '\bgh\s+run\s+watch\b'
+  - '\bgh\s+pr\s+merge\b'
+---
+
+**Wait with the plugin's scripts, never with `gh pr checks --watch`, `gh run watch` or a loop of your own.**
+The `/pr` skill waits for a PR's checks with `wait-checks.sh`, and the `/merge` skill waits for the merge queue with `watch-queue.sh`.
+Both skills describe the outcomes that their script prints.
+This rule loads the first time a session starts a watch.
+It covers a watcher that dies before it reports.
+A watcher can die this way late in a session, after the context has dropped the skill's text.
 
 # A stopped watcher means the outcome is unknown, not unchanged
 
@@ -75,20 +84,8 @@ licence to answer "no response requested".
 
 # One wait, one watcher — extra pollers are what blind you
 
-The blocking call emits exactly one notification, and that is the point
-of it. Supplementing an armed watcher with `sleep N; gh run view`
-background commands produces a stream of `completed` notifications that
-all say nothing, and thirty of those in a row is how the one saying
-`stopped` gets skimmed. This has shipped: an armed `gh pr checks
---watch` was doing its job correctly while ~25 redundant pollers ran
-beside it, and the merge-queue monitor's death notice arrived as the
-41st task event and was waved through.
-
-So: one wait, one watcher. If a blocking watcher is armed, that is the
-whole mechanism — do not add polls to "check on it". To see interim
-state, read it once, deliberately, and say what you learned; never
-schedule a recurring read.
-
-Note too that `sleep` is not a reliable way to pass wall time in this
-sandbox — a `sleep 900` can elapse a second or two of real time — so a
-poll loop here is not merely noisy, it does not even wait.
+A script sends one notification, when it has an outcome.
+Do not run polls such as `sleep N; gh run view` beside it.
+Each poll sends a notification that says nothing.
+A session once received about 25 of them and overlooked the notice that its watcher had stopped.
+To see the state in between, read it once and say what you learned.

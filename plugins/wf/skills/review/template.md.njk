@@ -128,19 +128,25 @@ The audit in section 4 still needs the head on disk whenever the PR changes code
 
 You're looking for real issues, not style nits.
 
-**First, the audit.** Have subagents read the change against the habit catalogue, with fresh context and without a stake in the PR.
-The audit takes the PR by file: it reads the code and the tests, each habit in the part it applies to, comments included, and leaves the rest to you:
+**First, the audit.** Have two subagents read the change, with fresh context and without a stake in the PR.
+One checks that the change does what its issue asks for and nothing more.
+The other looks for what goes wrong with the change.
+The audit reads the PR's code and tests, including their comments.
+You read the other files yourself:
 
 ```sh
 gh pr diff {N} --repo {OWNER}/{REPO} > "$SCRATCH/pr{N}.diff"
 ```
 
 ```
-/audit change $SCRATCH/pr{N}.diff <the head: $SCRATCH/pr{N} or the worktree> {OWNER}/{REPO}
+/audit change $SCRATCH/pr{N}.diff <the head: $SCRATCH/pr{N} or the worktree> {OWNER}/{REPO} <the issue it closes>
 ```
 
-Each finding comes back with its habit, its file and lines, its evidence and its replacement.
-Weigh each one: a finding you agree with is a finding of the review, and one you leave needs a reason, given with the findings.
+Each finding comes back with its ID, its file and lines, its evidence and what to do instead.
+The subagents ran nothing, so check each one yourself.
+A finding you agree with is a finding of the review, and one you leave needs a reason, given with the findings.
+If a `scope` finding on your own PR shows more than the issue asks for, take that part out, or ask the user whether it stays.
+Audit a PR once: read the fixes and any later push yourself.
 The audit also lists the files it left out: docs, prose and metadata, which no code habit applies to.
 If the `writing` skill is installed, run `/writing check` on each of them that is prose, and on the comments the diff adds, gathered into one file in `$SCRATCH`; its findings are findings of the review too.
 A PR that changes no code gets only this check, and no audit.
@@ -173,6 +179,9 @@ A repo someone else maintains keeps its own versioning.
 
 In a take-over of someone else's PR, present the findings sorted into the fixes you would make and the calls you need from the user, and start fixing once the user has confirmed the split.
 In a take-over of your own, fix what you agree with right away, and bring the user only the calls.
+A fix from the review takes out or corrects what the PR holds, and adds only what the PR's issue needs.
+Do not add a test, a helper or a check to answer a nit.
+If the fixes would make the diff grow beyond what the issue needs, stop and ask the user before you make them.
 
 Before calling code dead, in a finding or in a fix, find everything that still uses it and compare with and without it.
 In one PR an event no longer did what its comment said, but other widgets still relied on it.
@@ -201,7 +210,19 @@ After each, the user may approve, edit or skip; don't move on until they've resp
 After all inline comments are settled, draft the **summary body** and pick the **verdict** together: they're a pair.
 The body sets the framing the verdict lands in: an `APPROVE` reads very differently with "LGTM, a few thoughts inline" than with a wall of caveats, and a `REQUEST_CHANGES` needs the body to spell out what the author has to do before re-review.
 
-Draft the body, check it and the inline comments with the `writing` skill (`/writing check`), if it is installed, then propose a verdict and present both to the user in the same turn.
+Draft the body, and write it with the inline comments to the payload of section 7, `$SCRATCH/pr{N}-review.json`.
+Check the payload with the prose check.
+It runs the check that the stand-in for `gh` runs on the post, but does not post:
+
+```sh
+python3 "{{ skill_dir }}/../../scripts/gh-prose-check.py" --draft api repos/{OWNER}/{REPO}/pulls/{N}/reviews --input "$SCRATCH/pr{N}-review.json"
+```
+
+Rewrite each finding as the habit's entry in the `writing` skill says, then run the check again until it prints `clean`.
+The check does not judge `coined-term` and `borrowed-phrasing`, because it does not see the conversation.
+Run `/writing check <payload> coined-term borrowed-phrasing` for those two.
+If the check cannot run (exit 2), run `/writing check` on the payload instead.
+Then propose a verdict, and present the body and the verdict to the user in the same turn.
 Fold into the body:
 
 - A one-line overall take that matches the verdict.
@@ -268,7 +289,7 @@ A finding you leave, and the reason, goes in the PR body, among its departures i
 {% block clean_up %}
 ## 9. Clean up
 
-Once the review or the take-over's last comment is posted, ask the user whether to run `/work clean pr<N>-review` on an env the review created; it removes the checkout, the payload and every other file the review made.
+Once the review or the take-over's last comment is posted, run `/work clean pr<N>-review` on an env the review created; it removes the checkout, the payload and every other file the review made.
 After a take-over, the local copy of the PR's branch stays in the main checkout.
 Once `/work clean` has gone through, which it only does with nothing unpushed, delete that copy with `git branch -D {head_ref}` in the main checkout.
 An env the session already had open stays, and its own `/work clean` removes the review's files later.

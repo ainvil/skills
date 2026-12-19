@@ -116,14 +116,26 @@ def repo_slug(repo_dir):
     return m.group(1) if m else None
 
 
+class PRUnknown(Exception):
+    """The PR of a branch could not be read, as opposed to there being none."""
+
+
 def pr_for_branch(slug, branch):
+    """The branch's PR in any state, or None if it has none; raises PRUnknown."""
     if not slug:
-        return None
-    status, out = run(["gh", "pr", "list", "--repo", slug, "--head", branch, "--state", "all",
-                       "--json", "number,state,url,body", "--limit", "1"])
-    if status or not out:
-        return None
-    prs = json.loads("\n".join(out))
+        raise PRUnknown("the repo has no GitHub remote 'origin'")
+    try:
+        p = subprocess.run(["gh", "pr", "list", "--repo", slug, "--head", branch, "--state", "all",
+                            "--json", "number,state,url,body", "--limit", "1"],
+                           capture_output=True, text=True)
+    except OSError as e:
+        raise PRUnknown(f"gh could not run: {e.strerror}")
+    if p.returncode:
+        raise PRUnknown(p.stderr.strip() or f"gh exited with {p.returncode}")
+    try:
+        prs = json.loads(p.stdout or "[]")
+    except ValueError:
+        raise PRUnknown(f"gh printed output that is not JSON: {p.stdout[:200]!r}")
     return prs[0] if prs else None
 
 
@@ -154,31 +166,23 @@ def unpushed(wt):
 
 
 def create(args, lang):
-    if not args:
-        die("Usage: work.py create <id> [<spec>]")
-    env_id, spec = args[0], args[1] if len(args) > 1 else None
+    if len(args) != 1:
+        die("Usage: work.py create <id>")
+    env_id = args[0]
     d = task_dir(env_id)
     if os.path.isdir(d):
         die(f"Work environment '{env_id}' already exists at {d}. It belongs to the session that "
             "created it: adopting it needs explicit operator approval, so ask the user before touching it.")
-    # A spec is a URL, recorded as given, or a local path, recorded absolute.
-    if spec and not re.match(r"^[a-z]+://", spec):
-        if not os.path.exists(spec):
-            die(f"Spec path does not exist: {spec}")
-        spec = os.path.realpath(spec)
     for sub in ("worktrees", "scratch"):
         os.makedirs(os.path.join(d, sub))
     write_manifest(d, {
         "id": env_id,
         "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "status": "active",
-        "spec": spec,
         "language": lang,
         "packages": {},
     })
     print(f"Work environment '{env_id}' created at {d}")
-    if spec:
-        print(f"Linked spec: {spec}")
     if hook(lang, "setup", d):
         die(f"The {lang} layer could not provision the env; it is created without it.")
 
@@ -235,7 +239,6 @@ def list_envs(args, lang):
 def header(m, d, lang):
     print(f"Status:  {m.get('status')}")
     print(f"Created: {m.get('created')}")
-    print(f"Spec:    {m.get('spec') or '(none)'}")
     print(f"Scratch: {os.path.join(d, 'scratch')}")
     hook(lang, "describe", d)
     print()
@@ -304,16 +307,24 @@ def resume(args, lang):
         since = f"origin/{i['base']}" if i.get("base") else default_branch(repo_dir)
         status, out = git(wt, "rev-list", "--count", f"{since}..HEAD")
         has_commits = not status and bool(out) and out[0] != "0"
-        pr = pr_for_branch(repo_slug(repo_dir), i["branch"])
+        try:
+            pr = pr_for_branch(repo_slug(repo_dir), i["branch"])
+        except PRUnknown as e:
+            print(f"  could not read the PR: {e}")
+            print("  next: PR state unknown -> fix gh access and run 'work continue' again")
+            print()
+            continue
         print(f"  PR #{pr['number']} {pr['state']} {pr['url']}" if pr else f"  no PR found for branch {i['branch']}")
         print(f"  next: {next_step(dirty, has_commits, ahead, pr)}")
         print()
     print("---")
-    print("cd into a worktree above, re-read the issue / spec for intent,")
+    print("cd into a worktree above, re-read the issue for intent,")
     print("then resume at the indicated step.")
 
 
 def finish(args, lang):
+    """Decides by PR state whether the env's work has landed. A merged PR's
+    worktree and branch may be gone already, since /merge removes them."""
     if not args:
         die("Usage: work.py finish <id>")
     env_id = args[0]
@@ -321,42 +332,43 @@ def finish(args, lang):
     m = read_manifest(d)
     print(f"Work environment: {env_id}")
     print()
-    done = bool(m["packages"])
+    in_flight = []
+    unknown = []
     for repo, i in m["packages"].items():
         wt = os.path.join(d, "worktrees", repo)
         print(f"--- {repo} (branch: {i['branch']}) ---")
-        if not os.path.isdir(wt):
-            print(f"  worktree missing at {wt}")
-            done = False
+        try:
+            pr = pr_for_branch(repo_slug(os.path.join(WORKSPACE, repo)), i["branch"])
+        except PRUnknown as e:
+            print(f"  could not read the PR: {e}")
+            unknown.append(repo)
             print()
             continue
-        dirty = uncommitted(wt)
-        if dirty:
-            print(f"  uncommitted changes ({dirty} file(s))")
-            done = False
-        ahead = unpushed(wt)
-        if ahead is None:
-            print("  no upstream set")
-            done = False
-        elif ahead:
-            print(f"  {ahead} unpushed commit(s)")
-            done = False
-        pr = pr_for_branch(repo_slug(os.path.join(WORKSPACE, repo)), i["branch"])
-        if pr:
-            print(f"  PR #{pr['number']} {pr['state']} {pr['url']}")
-            done = done and pr["state"] == "MERGED"
-        else:
-            print(f"  no PR found for branch {i['branch']}")
-            done = False
+        print(f"  PR #{pr['number']} {pr['state']} {pr['url']}" if pr else "  no PR yet")
+        if not (pr and pr["state"] == "MERGED"):
+            in_flight.append(repo)
+            if not os.path.isdir(wt):
+                print(f"  worktree missing at {wt}")
+            else:
+                dirty = uncommitted(wt)
+                if dirty:
+                    print(f"  uncommitted changes ({dirty} file(s))")
+                ahead = unpushed(wt)
+                if ahead:
+                    print(f"  {ahead} unpushed commit(s)")
         print()
     print("---")
-    if done:
+    if unknown:
+        die(f"Could not read the PR state of {', '.join(unknown)}. Tell the user, and keep the env.")
+    if not m["packages"]:
+        print("No repos added yet: the env holds no work to finish.")
+    elif in_flight:
+        print(f"Still in flight: {', '.join(in_flight)}. Keep the env.")
+    else:
         m["status"] = "completed"
         write_manifest(d, m)
         print("All PRs merged. Manifest status set to 'completed'.")
         print(f"Run 'work clean {env_id}' to remove worktrees and the task dir.")
-    else:
-        print("Not all repos are ready. See per-repo status above.")
 
 
 def clean(args, lang):
@@ -369,12 +381,19 @@ def clean(args, lang):
     print(f"Work environment: {env_id}")
     print()
     to_close = []
+    unknown = []
     for repo, i in m["packages"].items():
         wt = os.path.join(d, "worktrees", repo)
         print(f"--- {repo} (branch: {i['branch']}) ---")
         slug = repo_slug(os.path.join(WORKSPACE, repo))
-        pr = pr_for_branch(slug, i["branch"])
-        print(f"  PR #{pr['number']} {pr['state']}" if pr else f"  no PR found for branch {i['branch']}")
+        try:
+            pr = pr_for_branch(slug, i["branch"])
+        except PRUnknown as e:
+            print(f"  could not read the PR: {e}")
+            unknown.append(repo)
+            pr = None
+        else:
+            print(f"  PR #{pr['number']} {pr['state']}" if pr else f"  no PR found for branch {i['branch']}")
         # A merge closes the issues its trailers name only if GitHub linked
         # them, and GitHub has silently stopped linking them before.
         if pr and pr["state"] == "MERGED":
@@ -397,6 +416,9 @@ def clean(args, lang):
         elif ahead:
             print(f"  {ahead} unpushed commit(s)")
         print()
+    if unknown:
+        die(f"Could not read the PR state of {', '.join(unknown)}, so the issues its merge left open "
+            "are unknown. Tell the user, and remove nothing.")
     if to_close:
         print("---")
         print("Issues a merged PR left open (close them before removing):")
@@ -405,7 +427,7 @@ def clean(args, lang):
             print(f"  {c}")
         print()
     print("---")
-    print("Removal commands (run after confirming with the user):")
+    print("Removal commands:")
     print()
     for repo in m["packages"]:
         print(f"  git -C {os.path.join(WORKSPACE, repo)} worktree remove {os.path.join(d, 'worktrees', repo)}")
@@ -414,7 +436,7 @@ def clean(args, lang):
 
 
 USAGE = """Usage: python3 work.py [--lang <language>] <subcommand> [args...]
-  create <id> [<spec>]
+  create <id>
   add <id> <repo> <branch> [<base>]
   list
   info <id>

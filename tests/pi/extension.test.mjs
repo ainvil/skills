@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import wf, { expandSkill, outcome } from "../../plugins/wf/pi/extension.js";
-import { newest, resolveTiers } from "../../plugins/wf/scripts/models.mjs";
+import { newest, resolveTiers, subagentModels } from "../../plugins/wf/scripts/models.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "wf-pi-test-"));
@@ -19,9 +19,18 @@ process.env.TMPDIR = scratch;
 process.env.CLAUDE_SKILLS_USER_CONFIG = path.join(scratch, "no-user.yml");
 delete process.env.CLAUDE_CODE_ENTRYPOINT;
 
-function fakePi({ models = [], provider = "openai" } = {}) {
+// The list available holds the models that the user can use, as
+// provider/id, and signedIn the providers that the user signed in to rather
+// than gave an API key for.
+function fakePi({ available = [], signedIn = [], provider = "openai" } = {}) {
   const handlers = {};
-  const pi = { on: (event, h) => { (handlers[event] ||= []).push(h); } };
+  const tools = {};
+  const names = [];
+  const pi = {
+    on: (event, h) => { (handlers[event] ||= []).push(h); },
+    registerTool: (tool) => { tools[tool.name] = tool; },
+    setSessionName: (name) => { names.push(name); },
+  };
   wf(pi);
   let n = 0;
   const ctx = {
@@ -29,7 +38,10 @@ function fakePi({ models = [], provider = "openai" } = {}) {
     hasUI: false,
     model: { provider, id: "gpt-6.2-sol" },
     sessionManager: { getSessionId: () => `test-${process.pid}-${++n}`, getSessionFile: () => "" },
-    modelRegistry: { getAvailable: () => models.map((id) => ({ provider, id })) },
+    modelRegistry: {
+      getAvailable: () => available.map((m) => ({ provider: m.split("/")[0], id: m.slice(m.indexOf("/") + 1) })),
+      isUsingOAuth: (m) => signedIn.includes(m.provider),
+    },
   };
   const sid = ctx.sessionManager.getSessionId();
   ctx.sessionManager.getSessionId = () => sid;
@@ -38,8 +50,17 @@ function fakePi({ models = [], provider = "openai" } = {}) {
     for (const h of handlers[event] || []) result = (await h(payload, ctx)) ?? result;
     return result;
   };
-  return { handlers, ctx, emit };
+  return { handlers, ctx, emit, tools, names };
 }
+
+test("the title tool sets the pi session name as the stage changes", async () => {
+  const { tools, names } = fakePi();
+  const { execute } = tools.set_session_title;
+  await execute("title-1", { title: "Fix pkg#42: [1/8] exploring" });
+  await execute("title-2", { title: "Fix pkg#42: [2/8] building" });
+  await assert.rejects(execute("title-3", { title: " " }), /must not be blank/);
+  assert.deepEqual(names, ["Fix pkg#42: [1/8] exploring", "Fix pkg#42: [2/8] building"]);
+});
 
 test("the extension handles the events that hooks.json needs", () => {
   const { handlers } = fakePi();
@@ -54,8 +75,19 @@ test("SessionStart's rules go into the system prompt", async () => {
   const event = { systemPromptOptions: { sections: {} } };
   await emit("before_agent_start", event);
   const text = event.systemPromptOptions.sections["wf-plugin"] || "";
-  assert.match(text, /ci-monitoring/);
-  assert.match(text, /process` tool/, "the rules render for the pi front end");
+  assert.match(text, /Rule `writing`/);
+  assert.doesNotMatch(text, /Rule `ci-monitoring`/, "a rule with commands waits for its command");
+});
+
+test("a rule's command is refused once with the rule, then runs", async () => {
+  const { emit } = fakePi();
+  const watch = { toolName: "bash", input: { command: "gh pr checks 1 --watch" } };
+  const first = await emit("tool_call", { ...watch, toolCallId: "w1" });
+  assert.equal(first?.block, true);
+  assert.match(first.reason, /Rule `ci-monitoring`/);
+  assert.match(first.reason, /process` tool/, "the rule renders for the pi front end");
+  const again = await emit("tool_call", { ...watch, toolCallId: "w2" });
+  assert.equal(again?.block, undefined);
 });
 
 test("a guard blocks a force push, and lets an ordinary command pass", async () => {
@@ -154,6 +186,51 @@ test("each tier takes the newest version of its family, without variants or snap
     { light: "google/gemini-4-hydrogen", standard: "google/gemini-4-neon", strong: "" });
 });
 
+const ANTHROPIC = ["anthropic/claude-haiku-5-5", "anthropic/claude-sonnet-5-5", "anthropic/claude-opus-5-5"];
+const CODEX = ["openai-codex/gpt-6.1-terra", "openai-codex/gpt-6.2-sol", "openai-codex/gpt-6.3-astra"];
+const GOOGLE = ["google/gemini-4-hydrogen", "google/gemini-4-neon", "google/gemini-4-carbon"];
+const available = (...lists) => lists.flat().map((m) => ({ provider: m.split("/")[0], id: m.slice(m.indexOf("/") + 1) }));
+const signedIn = (...ps) => (p) => ps.includes(p);
+
+test("the subagents run on another provider that the user signed in to", async () => {
+  const all = available(ANTHROPIC, CODEX, GOOGLE);
+  const codex = { light: "openai-codex/gpt-6.1-terra", standard: "openai-codex/gpt-6.2-sol", strong: "openai-codex/gpt-6.3-astra" };
+  const anthropic = { light: "anthropic/claude-haiku-5-5", standard: "anthropic/claude-sonnet-5-5", strong: "anthropic/claude-opus-5-5" };
+  assert.deepEqual(await subagentModels("anthropic", all, { signedIn: signedIn("anthropic", "openai-codex") }), codex);
+  assert.deepEqual(await subagentModels("openai-codex", all, { signedIn: signedIn("anthropic", "openai-codex") }), anthropic,
+    "the file's order puts anthropic first");
+  assert.deepEqual(await subagentModels("anthropic", all, { signedIn: signedIn("anthropic") }), anthropic,
+    "a provider with only an API key is no candidate");
+  assert.deepEqual(await subagentModels("anthropic", available(ANTHROPIC, CODEX.slice(0, 2), GOOGLE),
+    { signedIn: signedIn("anthropic", "openai-codex", "google") }),
+  { light: "google/gemini-4-hydrogen", standard: "google/gemini-4-neon", strong: "google/gemini-4-carbon" },
+  "a provider without a model for every tier is skipped");
+  assert.deepEqual(await subagentModels("anthropic", available(ANTHROPIC)), anthropic);
+});
+
+test("the user's list of providers replaces the file's order, and a pin wins", async () => {
+  const all = available(ANTHROPIC, CODEX, GOOGLE);
+  const user = (u) => ({ signedIn: signedIn("anthropic", "openai-codex"), user: u });
+  assert.equal((await subagentModels("anthropic", all, user({ subagents: { providers: ["google", "openai-codex"] } }))).standard,
+    "google/gemini-4-neon", "a listed provider qualifies with an API key");
+  assert.equal((await subagentModels("anthropic", all, user({ subagents: { providers: ["anthropic", "openai-codex"] } }))).standard,
+    "openai-codex/gpt-6.2-sol", "the session's provider is skipped");
+  assert.equal((await subagentModels("anthropic", all, user({ subagents: { providers: ["anthropic"] } }))).standard,
+    "anthropic/claude-sonnet-5-5", "a list of the session's provider alone keeps the subagents there");
+  assert.deepEqual(await subagentModels("anthropic", available(ANTHROPIC, CODEX.slice(1)), user({ models: { light: "anthropic/claude-haiku-5-5" } })),
+    { light: "anthropic/claude-haiku-5-5", standard: "openai-codex/gpt-6.2-sol", strong: "openai-codex/gpt-6.3-astra" },
+    "a pinned tier does not need a model in the provider");
+  assert.equal((await subagentModels("anthropic", all, user({ subagents: { providers: "google" }, models: "x" }))).standard,
+    "openai-codex/gpt-6.2-sol", "a value of the wrong type counts as unset, as the renderer treats it");
+});
+
+test("the extension hands the skills the models of the other provider", async () => {
+  const { emit } = fakePi({ provider: "anthropic", available: [...ANTHROPIC, ...CODEX, ...GOOGLE], signedIn: ["anthropic", "openai-codex"] });
+  await emit("model_select", {});
+  const r = await emit("input", { text: "/skill:writing check draft.md" });
+  assert.match(r.text, /openai-codex\/gpt-6\.2-sol/);
+});
+
 test("the audit renders pi's workflow tool, without Claude Code's monitoring", async () => {
   const { emit } = fakePi();
   const r = await emit("input", { text: "/skill:audit" });
@@ -161,28 +238,46 @@ test("the audit renders pi's workflow tool, without Claude Code's monitoring", a
   assert.doesNotMatch(r.text, /status\.py/);
 });
 
+test("each bash call runs the lines that SessionStart hooks write to CLAUDE_ENV_FILE, after the guards", async () => {
+  const { emit } = fakePi();
+  await emit("session_start", { reason: "startup" });
+  const event = { toolName: "bash", toolCallId: "env-1", input: { command: "gh pr view 3" } };
+  assert.equal((await emit("tool_call", event))?.block, undefined);
+  const lines = event.input.command.split("\n");
+  assert.equal(lines.at(-1), "gh pr view 3");
+  assert.match(lines.slice(0, -1).join("\n"), /plugins\/wf\/shims/, "the prose check's stand-in for gh goes on PATH");
+  const blocked = { toolName: "bash", toolCallId: "env-2", input: { command: "git push --force origin x" } };
+  assert.equal((await emit("tool_call", blocked))?.block, true);
+  assert.equal(blocked.input.command, "git push --force origin x");
+});
+
 test("under pi the prose check judges with pi -p and the standard tier", async () => {
   const { spawnSync } = await import("node:child_process");
   const fake = path.join(scratch, "fake-pi");
   const argsFile = path.join(scratch, "fake-pi-args");
+  const bin = path.join(scratch, "fake-gh-bin");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, "gh"), "#!/bin/sh\necho posted\n", { mode: 0o755 });
   const answer = (findings) => {
     fs.writeFileSync(fake, `#!/bin/sh\nprintf '%s\\n' "$@" > '${argsFile}'\ncat > /dev/null\necho 'Verdict:'\necho '${JSON.stringify({ findings })}'\n`);
     fs.chmodSync(fake, 0o755);
   };
-  const check = (body) => spawnSync("python3", [path.join(root, "plugins/wf/scripts/gh-prose-check.py")], {
-    input: JSON.stringify({ tool_name: "Bash", tool_input: { command: `gh issue comment 1 --body "${body}"` } }),
-    env: { ...process.env, PI_CODING_AGENT: "true", GH_PROSE_PI: fake, WF_MODELS: JSON.stringify({ standard: "openai/gpt-6.2-sol" }) },
+  const check = (body) => spawnSync("gh", ["issue", "comment", "1", "--body", body], {
+    env: { ...process.env, PATH: `${path.join(root, "plugins/wf/shims")}:${bin}:${process.env.PATH}`,
+      PI_CODING_AGENT: "true", GH_PROSE_PI: fake, WF_MODELS: JSON.stringify({ standard: "openai/gpt-6.2-sol" }) },
     encoding: "utf8",
   });
   answer([]);
   const clean = check("The parser now reads empty files. Tested on the fixtures in a temporary directory.");
-  assert.equal(clean.status, 0);
-  assert.doesNotMatch(clean.stdout, /deny/);
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.match(clean.stdout, /posted/);
   const args = fs.readFileSync(argsFile, "utf8").split("\n");
-  assert.ok(args.includes("-p") && args.includes("--no-extensions"));
+  assert.ok(args.includes("-p") && args.includes("--no-extensions") && args.includes("--no-tools"));
   assert.equal(args[args.indexOf("--model") + 1], "openai/gpt-6.2-sol");
+  assert.equal(args[args.indexOf("--thinking") + 1], "low");
   answer([{ habit: "W1", sentence: "It was done by us.", rewrite: "We did it." }]);
   const flagged = check("It was done by us in a different temporary directory.");
-  assert.match(flagged.stdout, /deny/);
-  assert.match(flagged.stdout, /We did it/);
+  assert.equal(flagged.status, 1);
+  assert.doesNotMatch(flagged.stdout, /posted/);
+  assert.match(flagged.stderr, /We did it/);
 });

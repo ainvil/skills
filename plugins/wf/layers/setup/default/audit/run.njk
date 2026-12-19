@@ -1,4 +1,5 @@
-   Then call the Workflow tool with these `args`, and with `{{ skill_dir }}/scripts/run.js` as `scriptPath`, as an absolute path.
+   Then copy `{{ skill_dir }}/scripts/run.js` into the session's scratchpad directory with `cp`, since the Workflow tool refuses a path in the plugin's directory.
+   Call the Workflow tool with these `args`, and with the copy's absolute path as `scriptPath`.
    This instruction is the user's opt-in to the tool.
 
    The session stays in its turn until the run ends, and prints a line in the chat each time a subtask finishes.

@@ -5,26 +5,33 @@
 #   <provider>  for pi, a pattern of the family's model IDs in pi's registry.
 #               A * stands for the version: numbers joined by dots or
 #               hyphens, as in 4-5 or 6.2. The pi extension takes the newest
-#               version from the session's provider, among the models that
-#               the user can use.
-# A tier with no match runs on the session's model. The user config's
-# models.<tier> pins a tier to a model of the user's choice.
+#               version among the models that the user can use.
+# Under pi the subagents check the session's work, so the extension resolves
+# the tiers in another provider than the session's: the first provider in
+# this file's order that the user signed in to and that has a model for
+# every tier. The user config's subagents.providers replaces that order.
+# Without such a provider the tiers resolve in the session's provider. A tier
+# with no match runs on the session's model. The user config's models.<tier>
+# pins a tier to a model of the user's choice.
 # The script tools/check-pi.mjs checks every pattern against pi's registry.
 
 light:
   claude: haiku
   anthropic: claude-haiku-*
   openai: gpt-*-terra
+  openai-codex: gpt-*-terra
   google: gemini-*-hydrogen
 
 standard:
   claude: sonnet
   anthropic: claude-sonnet-*
   openai: gpt-*-sol
+  openai-codex: gpt-*-sol
   google: gemini-*-neon
 
 strong:
   claude: opus
   anthropic: claude-opus-*
   openai: gpt-*-astra
+  openai-codex: gpt-*-astra
   google: gemini-*-carbon

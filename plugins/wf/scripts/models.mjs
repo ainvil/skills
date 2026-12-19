@@ -62,3 +62,52 @@ export async function resolveTiers(provider, ids) {
     return [t, id ? `${provider}/${id}` : ""];
   }));
 }
+
+// The pi providers that the tier map names, in the order in which the file
+// first names them. The key claude is Claude Code's, not a provider.
+export function providers(tiers) {
+  return [...new Set(TIERS.flatMap((t) => Object.keys(tiers[t] || {})))].filter((p) => p !== "claude");
+}
+
+// The user's config as it is written, or {} if it is missing or unreadable.
+export async function loadUserConfig() {
+  try {
+    const yaml = (await import("yaml")).default;
+    return yaml.parse(fs.readFileSync(userConfigPath(), "utf8")) || {};
+  } catch {
+    return {};
+  }
+}
+
+// Each tier's model for the subagents of a pi session on the provider
+// session, as { tier: "<provider>/<id>" }. The subagents check the
+// session's work, so they run on another provider if one qualifies.
+// A provider qualifies when every tier that the user has not pinned
+// resolves there. The candidates are the providers of user.subagents.providers,
+// in its order, or else the providers of models.yml that signedIn(provider)
+// accepts, in the file's order. The session's provider is never a
+// candidate: without one that qualifies, the tiers resolve there. A tier
+// pinned in user.models takes the pinned model. The argument available
+// holds the models that the user can use, as [{ provider, id }]. The
+// function signedIn says whether the user signed in to a provider, rather
+// than giving an API key that bills each call.
+export async function subagentModels(session, available, { signedIn = () => false, user = {} } = {}) {
+  const tiers = await loadTiers();
+  const ids = (p) => available.filter((m) => m.provider === p).map((m) => m.id);
+  const map = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+  const pinned = Object.fromEntries(TIERS
+    .map((t) => [t, map(user.models)[t]])
+    .filter(([, m]) => typeof m === "string" && m));
+  const list = map(user.subagents).providers;
+  const listed = (Array.isArray(list) ? list : []).filter((p) => typeof p === "string");
+  const candidates = listed.length ? listed : providers(tiers).filter(signedIn);
+  const open = TIERS.filter((t) => !pinned[t]);
+  let models = null;
+  for (const p of candidates) {
+    if (p === session) continue;
+    const r = await resolveTiers(p, ids(p));
+    if (open.every((t) => r[t])) { models = r; break; }
+  }
+  models ||= await resolveTiers(session, ids(session));
+  return { ...models, ...pinned };
+}

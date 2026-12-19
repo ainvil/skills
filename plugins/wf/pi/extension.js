@@ -15,18 +15,25 @@
 //                           tool's result, as is a PreToolUse hook's
 //   PreCompact              session_before_compact: its output joins the
 //                           summary's instructions
+//   CLAUDE_ENV_FILE         a file per session. SessionStart hooks may
+//                           write shell lines to it. The extension reads the
+//                           file once the hooks have run. Each bash call runs
+//                           those lines first, after the PreToolUse hooks
+//                           have let the call through
 //   skill loading           input (/skill:<name> args) and tool_result (a
 //                           read of a SKILL.md): ${CLAUDE_SKILL_DIR} and the
 //                           arguments are substituted, and each !`command`
 //                           runs and is replaced by its output
 //
 // Every command also gets two variables. PI_CODING_AGENT=true makes the
-// renderer pick the pi front end. WF_MODELS holds each model tier, resolved
-// for the session's provider (see ../models.yml).
+// renderer pick the pi front end. WF_MODELS holds the model of each tier
+// for the subagents, which run on another provider than the session's if
+// the user has one (see subagentModels in ../scripts/models.mjs).
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { pluginRoot, resolveTiers } from "../scripts/models.mjs";
+import { loadUserConfig, pluginRoot, subagentModels } from "../scripts/models.mjs";
 
 const SKILLS_DIR = path.join(pluginRoot, "skills");
 
@@ -38,8 +45,8 @@ function loadHooks() {
 const abs = (cwd, p) => (p ? path.resolve(cwd, String(p).replace(/^@/, "")) : "");
 
 // Claude Code's name and input for each of pi's built-in tools that a hook
-// can match.
-const TOOLS = {
+// can match. The eval runner, tools/pi-eval.mjs, reads tool calls with it too.
+export const TOOLS = {
   bash: (i) => ({ name: "Bash", input: { command: i.command } }),
   read: (i, cwd) => ({ name: "Read", input: { file_path: abs(cwd, i.path), offset: i.offset, limit: i.limit } }),
   edit: (i, cwd) => ({ name: "Edit", input: { file_path: abs(cwd, i.path),
@@ -121,8 +128,26 @@ function ownSkill(file) {
 }
 
 export default function wf(pi) {
+  pi.registerTool({
+    name: "set_session_title",
+    label: "Set session title",
+    description: "Set the current pi session's display title.",
+    parameters: {
+      type: "object",
+      properties: { title: { type: "string", minLength: 1 } },
+      required: ["title"],
+      additionalProperties: false,
+    },
+    async execute(_toolCallId, { title }) {
+      const name = title.trim();
+      if (!name) throw new Error("The session title must not be blank.");
+      pi.setSessionName(name);
+      return { content: [{ type: "text", text: "Session title set." }], details: undefined };
+    },
+  });
+
   const hooks = loadHooks();
-  const state = { context: "", models: {}, notes: new Map() };
+  const state = { context: "", models: {}, notes: new Map(), env: "" };
 
   const commands = (event, value) => (hooks[event] || [])
     .filter((m) => matches(m.matcher, value))
@@ -156,26 +181,33 @@ export default function wf(pi) {
     cwd: ctx.cwd,
     hook_event_name: event,
   });
-  const runHook = (h, input, ctx) => run(h.command, input, ctx, { timeout: h.timeout || 60 });
+  const runHook = (h, input, ctx, env = {}) => run(h.command, input, ctx, { timeout: h.timeout || 60, env });
   const runSkillCommand = (ctx) => (cmd, env) => run(cmd, null, ctx, { env });
 
   async function resolveModels(ctx) {
     const provider = ctx.model?.provider;
     if (!provider) { state.models = {}; return; }
-    const ids = ctx.modelRegistry.getAvailable().filter((m) => m.provider === provider).map((m) => m.id);
-    state.models = await resolveTiers(provider, ids);
+    const signedIn = (p) => Boolean(ctx.modelRegistry.isUsingOAuth?.({ provider: p }));
+    state.models = await subagentModels(provider, ctx.modelRegistry.getAvailable(),
+      { signedIn, user: await loadUserConfig() });
   }
 
   // Runs Claude Code's SessionStart hooks for source. Their output becomes
   // the system-prompt section that before_agent_start sets on every run.
   async function sessionStart(source, ctx) {
     await resolveModels(ctx);
+    const dir = path.join(os.tmpdir(), "wf-pi-env");
+    fs.mkdirSync(dir, { recursive: true });
+    const envFile = path.join(dir, `${ctx.sessionManager.getSessionId()}.sh`);
+    fs.writeFileSync(envFile, "");
     const texts = [];
     for (const h of commands("SessionStart", source)) {
-      const o = outcome(await runHook(h, { ...base(ctx, "SessionStart"), source }, ctx));
+      const o = outcome(await runHook(h, { ...base(ctx, "SessionStart"), source }, ctx, { CLAUDE_ENV_FILE: envFile }));
       texts.push(...o.context, ...(o.text ? [o.text] : []));
     }
     state.context = texts.join("\n\n---\n\n");
+    state.env = fs.readFileSync(envFile, "utf8").trim();
+    fs.rmSync(envFile);
   }
 
   // Pi rebuilds the system prompt from the extensions on every start, so a
@@ -213,6 +245,7 @@ export default function wf(pi) {
       }
     }
     if (notes.length) state.notes.set(event.toolCallId, notes);
+    if (name === "Bash" && state.env) event.input.command = `${state.env}\n${event.input.command}`;
   });
 
   pi.on("tool_result", async (event, ctx) => {

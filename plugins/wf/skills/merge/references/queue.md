@@ -45,7 +45,7 @@ Read the error rather than retrying:
 - *"Pull request has merge conflicts and Pull request not in mergeable state"*: the base moved.
   Merge it in, re-run the local gate, push, and enqueue again.
 - *"N of M required status checks are in progress"*: this repo's queue wants the PR's own checks green first, not only the `merge_group` ones.
-  Wait for them as `/pr` waits for CI, with the head-SHA check, then enqueue.
+  Wait for them as `/pr` waits for CI, then enqueue.
 - *"At least 1 approving review is required"*: the PR lacks an approval the queue wants.
   For someone else's PR, a push after the approval may have dismissed it, so approve again and enqueue again.
   For the user's own PR, stop and tell the user.
@@ -64,7 +64,6 @@ Watching "the run for the ref" silently picks whichever sorts first, reports its
 The PR's own state aggregates every run; it is the single source of truth.
 (`gh run watch` is unreliable on these refs anyway: its per-job call 404s and it exits 0 early.)
 
-This is the one wait with no `gh` verb, so a poll loop is warranted here.
 Run the skill's `scripts/watch-queue.sh` as step 2a of SKILL.md gives the command and the tool.
 It prints one line on every terminal state, since a watcher that echoes only the merge leaves silence and ejection looking alike:
 
@@ -83,7 +82,9 @@ Check first whether a `pkill -f` of your own matched its own shell (see `/pr`).
 ### The monitor will die mid-wait: plan for it
 
 A monitor lives and dies with the session that armed it, and a queue wait routinely outlives one.
-Expect it to come back `stopped` with no verdict: that says the queue is now unobserved, not that it is still queued.
+Expect the monitor to expire or to come back `stopped`, without a verdict.
+Either one means that nothing watches the queue any more.
+It does not mean that the PR is still queued.
 
 Recover in this order, ahead of anything else in the turn:
 
@@ -113,7 +114,7 @@ gh run list --repo "$REPO" --event merge_group --limit 20 \
 ```
 
 State must be `MERGED`.
-If it is `OPEN`, the queue ejected the PR: name every failed run, pull its logs (`gh api repos/$REPO/actions/jobs/<id>/logs` is more reliable than `gh run view --log` on these refs), diagnose, fix on the branch and enqueue again.
+If it is `OPEN`, the queue ejected the PR: name every failed run, read its logs with `gh run view <id> --log-failed`, diagnose, fix on the branch and enqueue again.
 Do not go on to the steps after the merge.
 An ejection you judge to be a flake still earns a diagnosis first, and whether it earns an issue is decided as the `pr` skill's flaky-failure rule says: not by recurrence, but by whether we could have prevented it.
 Re-enqueue without a code fix only for a failure that diagnosis showed to be infrastructure (a runner crash, a network timeout), never for a failing test.

@@ -1,0 +1,9 @@
+List the picks, and ask which of them to start a session for.
+For each pick that the user names, start a session with the desktop app's tool `mcp__ccd_session__start_session` (load it with ToolSearch when it is deferred), with these arguments:
+
+- The `initiation` is `"user_asked"`, since the user named the pick.
+- The `context` is `"fresh"`, and the `prompt` is `/fix <n>`.
+- The `background` says in two sentences, at least 80 characters, that triage picked the issue and why it comes next.
+- The `use_worktree` is `false`, since `/fix` sets up a work env of its own from the main checkout.
+
+Report each session that started, with its issue.

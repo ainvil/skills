@@ -5,9 +5,10 @@ The plugin also runs in pi.
 
 | Skills | |
 |---|---|
-| Workflow | `fix`, `work` (a task env of worktrees and scratch), `commit`, `check` (the package's tests, formatter, linter and spell check), `pr`, `review`, `merge`, `release`, `report` |
+| Workflow | `fix`, `debug` (which traces a failure back to its cause), `work` (a task env of worktrees and scratch), `commit`, `check` (the package's tests, formatter, linter and spell check), `pr`, `review`, `merge`, `release`, `report`, `feature` (a feature idea planned with the user and filed as ordered issues), `triage` (which goes through a repo's open issues and offers a `/fix` session for each of the next ones), `catchup` (where a session's work stands, read from its live state, and what waits on the user) |
+| Design | `spec` (one design document, posted as a discussion, whose Work items become issues), `rewrite` (a change too big for one spec, planned as a tree of pages: a root, parts that each become a spec, and design pages), `glossary` (the project's agreed names for its concepts) |
 | Habits | `audit`, which audits a repo, an issue or a PR's change for habits that assistants bring to code; `writing`, which checks prose against habits that make it hard to read |
-| These skills | `contribute`, which takes a change to these skills from any project to this repo as a PR |
+| These skills | `retro`, which looks back over a session for what went wrong and hands each lesson to the skill that makes the change; `contribute`, which takes a change to these skills from any project to this repo as a PR |
 
 ## Install
 
@@ -33,7 +34,13 @@ pi install npm:@aliou/pi-processes
 
 The two other packages give pi the subagents, the workflow runs and the background commands that the skills use.
 Skills load as `/skill:commit`.
-When a step wants a smaller or a larger model, it names a tier of [`models.yml`](plugins/wf/models.yml), and the extension takes the newest model of that family from the session's provider: Anthropic, OpenAI or Google.
+When a step wants a smaller or a larger model, it names a tier of [`models.yml`](plugins/wf/models.yml), and the extension takes the newest model of that family: Anthropic, OpenAI, an OpenAI subscription (`openai-codex`) or Google.
+The subagents check the session's work, so the extension picks the model from another provider than the session's.
+It takes the first provider of `models.yml` that you signed in to and that has a model for every tier.
+A provider that you use with an API key bills each call.
+It runs subagents only if you list it in `subagents.providers` of your user config.
+That list also sets the order.
+Without such a provider, the subagents run on the session's provider.
 
 ## Configuring them for a project
 
@@ -46,7 +53,6 @@ repos:
 language: r
 formatting_gate: lintr
 commit:
-  subject: conventional
   scopes:
     - { name: api, covers: "`R/api-*.R`" }
     - { name: misc, covers: cross-cutting }
@@ -76,23 +82,39 @@ What differs by language, release target or front end lives in `plugins/wf/layer
 
 | Layer | Picked by | Holds |
 |---|---|---|
-| `lang/<language>/` | `language` in the profile | the task env's provisioning (`env.R` for R's task library), the `check` gates, the language's parts of `work`, `fix`, `merge` and `review`, and its path-scoped rules |
+| `lang/<language>/` | `language` in the profile | the task env's provisioning (`env.R` for R's task library), the `check` gates, the language's parts of `work`, `fix`, `merge`, `review` and `rewrite`, and its path-scoped rules |
 | `release/<target>/` | `release.target` in the profile | the target's body of each `release` phase, its checklist and references |
 | `setup/<frontend>/` | the front end, detected from `$CLAUDE_CODE_ENTRYPOINT`, or pi | how the session sets its title and links a file, and for pi the tools that stand in for Claude Code's; `setup/default/` serves a front end without its own |
 
-Facts about the machine rather than the project go in a user config, `~/.config/claude-skills/user.yml`, which [`user.schema.yml`](plugins/wf/user.schema.yml) describes: the front end, if detection gets it wrong; `stage_command`, a command that sets the session's title outside the desktop app; and `models`, a model of the user's choice for a tier.
+Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.schema.yml`](plugins/wf/user.schema.yml) for the available settings. Set `frontend` if automatic detection gets it wrong, `models` to choose a model for a tier, and under pi `subagents.providers` to choose the providers that the subagents run on. Use `stage_command` to set the session title when you use neither the desktop app nor pi.
 
 ## Rules
 
-The `wf` plugin also carries rules: how to write for people and for GitHub, how to reason about premises and recommendations, how to watch CI, when to re-check for duplicate issues, what may go into public text, and how to stay inside one's own task env.
-Its SessionStart hook loads them into every session, and again after `/clear` and compaction, so they hold outside the skills too.
+The `wf` plugin also carries rules on these topics:
+
+- How to write for people and for GitHub
+- How to reason about premises and recommendations
+- What proof a claim of done needs
+- How to watch CI
+- How to title a session by its stage
+- When to re-check for duplicate issues
+- What may go into public text
+- How to stay inside one's own task env
+
+Its SessionStart hook loads the rules that apply to every reply into every session, and again after `/clear` and compaction, so they hold outside the skills too.
 They are templates in `plugins/wf/rules/`, rendered with the project profile; a project turns one off with `rules: {off: [<name>]}`.
 
 A rule with `paths:` in its frontmatter loads only when a tool first reads or edits a matching file, once per session.
+A rule with `commands:`, a list of regular expressions, loads when a Bash command first matches one of them.
+The plugin refuses that call once and gives the rule as the reason.
+The model then reads the rule before the command runs.
+The rules on filing issues, watching CI, public text, line breaks and task envs load this way, on commands such as `gh issue create`, `wait-checks.sh` and `git commit`, or on a path under `.tasks/`.
+A rule may have both `paths:` and `commands:`.
+The rule then loads on whichever matches first.
 The language layers' rules work this way: for R, code style, documentation and tests, and roxygen, for `.R`, `.Rd`, `NAMESPACE` and `DESCRIPTION` files.
 A project whose profile names a language gets only that language's rules; any other project gets every layer's.
 
-A project's own rules go in `.claude/skill-config/rules/`, as Markdown (`<name>.md`) or as templates that read the profile (`<name>.md.njk`), with `paths:` where they apply to some files only.
+A project's own rules go in `.claude/skill-config/rules/`, as Markdown (`<name>.md`) or as templates that read the profile (`<name>.md.njk`), with `paths:` or `commands:` if they apply to some files or commands only.
 The `wf` plugin loads them the same way, so they also hold in a session started in a repo below the project, where Claude Code would not read the project's `.claude/rules/`.
 
 ## Hooks
@@ -125,8 +147,11 @@ The `contribute` skill takes an accepted habit to this repo as a PR.
 
 ```
 .claude-plugin/marketplace.json   catalogue of the plugin below
+CONTRIBUTING.md                   how a change is edited, checked and reviewed before its PR
 package.json                      the pi package: the extension and the skills below
+tests/hooks/                      the prose check's tests, against stand-ins for its judge and for gh
 tests/pi/                         the extension's tests, against a stand-in for pi
+tools/pi-eval.mjs                 runs the eval cases below in pi
 plugins/wf/
   .claude-plugin/plugin.json      name, description
   skills/<skill>/SKILL.md         one skill per directory
@@ -134,10 +159,12 @@ plugins/wf/
   skills/<skill>/scripts/         deterministic helpers, called via ${CLAUDE_SKILL_DIR}
   layers/<kind>/<name>/           partials and files of a language, release target or front end
   rules/<name>.md.njk             rules, loaded by the plugin's hooks
-  hooks/hooks.json                the hooks (rules, guards, compaction)
+  hooks/hooks.json                the hooks (rules, guards, compaction, the PATH for gh's stand-in)
+  shims/gh                        the prose check's stand-in for gh, first on PATH
   pi/extension.js                 the plugin in pi: runs hooks.json and the skills' injections
   models.yml                      the model tiers and each provider's family
   scripts/                        the renderer, the guards and helpers the rules name
+  evals/<skill>/<case>/           eval cases: a prompt and its graders, run in Claude Code and in pi
   profile.schema.yml              the project profile's keys
   user.schema.yml                 the user config's keys
 ```
@@ -150,14 +177,56 @@ CI runs these on every PR and every push to main; run them locally before pushin
 node tools/check-templates.mjs
 tools/validate.sh
 tools/install-check.sh
+node --test tests/hooks/gh-prose-check.test.mjs
 node --test tests/pi/extension.test.mjs
 node tools/check-pi.mjs
 ```
 
 The script `tools/validate.sh` runs `claude plugin validate` on the marketplace and the plugin and fails on any warning but the missing version, which the plugins leave out on purpose.
-In the merge queue, each PR also gets a prose check of the lines it adds and of its commit messages (the `prose` job in `.github/workflows/check.yml`).
-A second merge-queue job, `pi-skills`, runs `tools/check-pi-skills.mjs`.
+In the merge queue, the `prose` job in `.github/workflows/check.yml` also checks how the sentences that a PR adds start.
+The `judge` job has a model check the same lines against the writing habits.
+Its findings do not fail the PR, because they vary between runs on the same text.
+The `pi-skills` job runs `tools/check-pi-skills.mjs`.
 The script installs the package in pi and runs `/skill:commit` and `/skill:audit` with the `standard` model of each configured provider.
+
+## Evals
+
+The checks above show that the skills render and install, but not what an agent does with them.
+For that, `plugins/wf/evals/` holds eval cases that run a real session headless and grade what it did.
+Each case is a `prompt.md` and a `graders/` folder in the format of [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals), and both harnesses run the same files.
+
+In Claude Code, from `plugins/wf`:
+
+```
+claude plugin eval . --no-publish
+```
+
+In pi, from the repo's root:
+
+```
+node tools/pi-eval.mjs
+```
+
+The pi runner takes the options of `claude plugin eval` that pi can honour (`--case`, `--tag`, `--runs`, `--model`, `--judge-model`, `--ablation`, `--allow-tools`, `-j`, `--json`); the comment at the top of the script lists them.
+Arguments after `--` go to every pi call, such as `-e <path>` for an extension that provides the model's provider.
+It supports the grader types `regex`, `tool_used`, `tool_order`, `file_exists` and `llm`.
+It does not read a `case.yaml`.
+A case that needs more fails with a note.
+
+Both run each case three times with the plugin and three times without it.
+They report each case's score, how much the score differs from the runs without the plugin, and what the runs cost.
+The pi runner also reports the spread of the scores and each run's time and tokens.
+Results go to `plugins/wf/evals/results/`, which git ignores.
+
+Run the cases of a skill before and after changing it, and compare the two results.
+The runs cost real tokens, so CI does not run them.
+Both harnesses need the renderer's packages (`npm ci` in `plugins/wf`).
+
+A skill renders its text with a shell command, and `claude plugin eval` denies that command unless the run grants Bash with `--allow-tools Bash`.
+Without the grant, a skill still fires, but Claude does not see the skill's text.
+Only the cases that test whether a skill loads then give a valid score.
+With the grant, Claude Code refuses to run unless it can start [its sandbox](https://code.claude.com/docs/en/sandboxing).
+The pi runner needs neither.
 
 ## License
 
