@@ -28,7 +28,7 @@ A session without a PR or an issue gets a report on the rest.
 
 ## 2. Read the live state
 
-Run this for each PR, from its repo:
+Run this for each PR, from the worktree that holds its branch, or from the main checkout if that worktree is gone:
 
 ```sh
 PR=<number>
@@ -70,6 +70,7 @@ Keep it short enough to read in 15 seconds, and leave out a part that has nothin
 
 End with the one next step.
 If it is the user's, ask for it as the last line.
+If it is yours, such as a fix for red CI, name it and ask whether to go on.
 If the work has landed, say so first, and name only the cleanup that remains, such as a task env.
 If the work is no longer needed, say so first, with the evidence, and recommend closing the PR or the issue.
 Do not list the commits or retell how the work went.
