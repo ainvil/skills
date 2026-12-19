@@ -144,7 +144,10 @@ Never merge it with `gh pr merge --admin` instead, which lands it without the qu
 ## 2a. Queue path
 
 Enqueue, read any refusal, and watch the outcome as [references/queue.md](references/queue.md) describes.
-The watcher is this skill's script, {% if frontend == "pi" %}started with the `process` tool and `notify.onKilled` set to `turn`{% else %}run with the `Monitor` tool (`timeout_ms` up to 3600000, `persistent: true`){% endif %}, with `SINCE` set as the enqueue block there sets it:
+The watcher is this skill's script.
+{% if frontend == "pi" %}Start it with the `process` tool, and set `notify.onKilled` to `turn`.{% else %}Run it with the `Monitor` tool, and set `timeout_ms` to 1800000, the tool's longest deadline.{% endif %}
+
+The enqueue block in that reference sets `SINCE`:
 
 ```sh
 "{{ skill_dir }}/scripts/watch-queue.sh" "$REPO" "$PR" "$SINCE"
