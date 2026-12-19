@@ -234,11 +234,12 @@ test("the diff check stops before the judge when the case check finds something"
 // The judge gives the answers in turn, one per call, and the last one to
 // every call after them.
 function runDiff(text, ...answers) {
-  return runCheck("--diff", text, ...answers);
+  return runCheck({}, text, ...answers);
 }
 
-// The same with the mode of the check given: --diff or --diff-mechanical.
-function runCheck(mode, text, ...answers) {
+// Does the same in the mode that the caller gives, --diff or
+// --diff-mechanical. In --diff mode the caller can also give a commit message.
+function runCheck({ mode = "--diff", message }, text, ...answers) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wf-prose-diff-"));
   const repo = path.join(dir, "repo");
   const git = (...args) => spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" });
@@ -256,7 +257,12 @@ cat "${dir}/answer$n"
 `, { mode: 0o755 });
   const env = { ...process.env, GH_PROSE_CLAUDE: path.join(dir, "claude") };
   delete env.PI_CODING_AGENT;
-  const r = spawnSync("python3", [path.join(plugin, "scripts/gh-prose-check.py"), mode, repo, "main"], { env, encoding: "utf8" });
+  const args = [path.join(plugin, "scripts/gh-prose-check.py"), mode, repo, "main"];
+  if (message) {
+    fs.writeFileSync(path.join(dir, "message"), message);
+    args.push(path.join(dir, "message"));
+  }
+  const r = spawnSync("python3", args, { env, encoding: "utf8" });
   const calls = path.join(dir, "calls");
   return { ...r, calls: fs.existsSync(calls) ? Number(fs.readFileSync(calls, "utf8")) : 0 };
 }
@@ -300,15 +306,32 @@ test("the check of a change cannot run when two of the three runs fail", () => {
   assert.equal(r.status, 2);
 });
 
+test("the check of a change passes a conventional commit subject", () => {
+  for (const subject of ["feat(parser): read empty files", "fix: read empty files", "feat(api)!: drop the old call"]) {
+    const r = runCheck({ message: `${subject}\n\nThe parser failed on them.\n` }, "The parser reads empty files.\n", verdict());
+    assert.equal(r.stdout.trim(), "clean", r.stdout + r.stderr);
+    assert.equal(r.status, 0);
+  }
+});
+
+test("the check of a change still flags the case of other subjects and of a conventional commit's body", () => {
+  for (const message of ["read empty files\n", "fix: read empty files\n\nthe parser failed on them.\n"]) {
+    const r = runCheck({ message }, "The parser reads empty files.\n", verdict());
+    assert.match(r.stdout, /commit message: opens on a lower-case word/);
+    assert.equal(r.status, 1);
+    assert.equal(r.calls, 0);
+  }
+});
+
 test("the mechanical check of a change passes a text that the judge would flag, and does not ask the judge", () => {
-  const r = runCheck("--diff-mechanical", draft, verdict(finding));
+  const r = runCheck({ mode: "--diff-mechanical" }, draft, verdict(finding));
   assert.equal(r.stdout.trim(), "clean", r.stderr);
   assert.equal(r.status, 0);
   assert.equal(r.calls, 0);
 });
 
 test("the mechanical check of a change fails on a sentence that opens on inline code", () => {
-  const r = runCheck("--diff-mechanical", "`foo()` reads the file.\n", verdict());
+  const r = runCheck({ mode: "--diff-mechanical" }, "`foo()` reads the file.\n", verdict());
   assert.match(r.stdout, /notes\.md: opens on a lower-case word or inline code/);
   assert.equal(r.status, 1);
   assert.equal(r.calls, 0);

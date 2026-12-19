@@ -327,7 +327,9 @@ def check_diff(repo, base, message_file=None, mechanical_only=False):
             copy = os.path.join(tmp, "commit-message")
             with open(copy, "w") as f:
                 f.write(message)
-            targets[copy] = ("commit message", None)
+            # The case check skips a conventional subject, as it skips such a title.
+            body = set(range(2, len(message.splitlines()) + 1))
+            targets[copy] = ("commit message", body if CONVENTIONAL.match(message) else None)
         # Nor does it get the credentials that the judge needs.
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("ANTHROPIC_", "CLAUDE_CODE_OAUTH", "ACTIONS_ID_TOKEN"))}
@@ -377,8 +379,8 @@ CLOSE_FLAGS = {"--comment": "body", "-c": "body"}
 # The flags of gh api that carry a field, and the fields that hold a text.
 API_FIELDS = {"-f": False, "--raw-field": False, "-F": True, "--field": True}
 API_TEXTS = ("title", "body")
-# A conventional title, such as "fix(parser): read empty files", opens on a
-# lower-case type on purpose.
+# A conventional title or commit subject, such as "fix(parser): read empty
+# files", opens on a lower-case type on purpose.
 CONVENTIONAL = re.compile(r"^[a-z]+(?:\([^)]*\))?!?: ")
 
 
