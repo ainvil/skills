@@ -25,7 +25,9 @@ jobs:
       - name: Install the renderer's packages
         run: for p in plugins/*/; do (cd "$p" && npm ci --silent); done
       - name: Render every templated skill and the rules
-        run: node tools/check-templates.mjs
+        run: node tools/check-templates.mjs --out "$RUNNER_TEMP/skills"
+      - name: Validate the rendered skills against the Agent Skills spec
+        run: tools/validate-skills.sh "$RUNNER_TEMP/skills"
       - name: Validate the marketplace and each plugin
         run: tools/validate.sh
       - name: Install the plugins and run their skills and hooks

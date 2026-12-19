@@ -15,6 +15,7 @@ Add a sentence only if no existing one can carry the fix.
 - Install the renderer's packages once per worktree: `for p in plugins/*/; do (cd "$p" && npm ci --silent); done`.
 - Run `node tools/check-templates.mjs`, with the project's settings directory as an argument when the change touches a template that the project overrides or a key it sets.
   It renders every skill with the defaults, in each front end, and with each language layer.
+- Run `tools/validate-skills.sh <dir>` on the rendered skills, which `node tools/check-templates.mjs --out <dir>` writes.
 - Run `tools/validate.sh`, which validates the marketplace and the plugin.
 - Run `tools/install-check.sh`, which installs the plugins into a throwaway HOME and runs every skill's injection and every SessionStart hook.
 - CI runs these on the PR too, but run them here first: a fix costs less before the push.
