@@ -47,15 +47,22 @@ A root cause there is filed upstream with `/report`, and this issue keeps whatev
 If the line "Fix GitHub issue … end-to-end" above names no issue, list the five most recent open issues and ask which one to fix:
 
 ```sh
-gh issue list --state open --limit 5
+gh issue list --state open --limit 5 --json number,title,blockedBy \
+  --jq '.[] | "#\(.number) \(.title)\([.blockedBy.nodes[] | select(.state == "OPEN") | "#\(.number)"] | if length > 0 then " (waits on \(join(", ")))" else "" end)"'
 ```
+
+Mark each issue that waits on an open issue, so that the user picks one that can be built now.
 
 Strip a leading `#` and read the issue:
 
 ```sh
 N=<issue-number>
-gh issue view "$N" --json number,title,state,body,url,labels,comments
+gh issue view "$N" --json number,title,state,body,url,labels,comments,blockedBy
 ```
+
+**An issue that waits on an open issue** cannot be built yet: its base lacks the change it needs.
+If `blockedBy` lists an issue whose state is `OPEN`, stop, name that issue, and ask whether to wait for it or to build on its unmerged branch, as step 3 describes for an unmerged change elsewhere.
+The `feature` skill files a feature's issues with these links, so this check keeps them in order.
 
 If no issue exists yet, because the user described the work without a number, create one with a short title and a body of one or two lines, then continue with its number.
 If the issue is closed, say so and confirm before continuing.
@@ -64,7 +71,14 @@ If the issue is closed, say so and confirm before continuing.
 **The base branch** is the default branch for most issues.
 Some issues belong to a rewrite: those with a rewrite's label, or a footer that opens with "Branch from `<base>`".
 Such an issue is built on the rewrite's integration branch.
-Read `{{ project.integration_branches.guide }}` now, and follow it for the base, the setup on that branch and what to do once the PR is ready.
+Render the guide to such an issue now, and follow it for the base, the setup on that branch and what to do once the PR is ready:
+
+```sh
+"{{ skill_dir }}/../../scripts/render-skill.sh" "{{ skill_dir }}" references/rewrite.md.njk
+```
+{% if project.integration_branches.guide %}
+Then read the project's own guide, `{{ project.integration_branches.guide }}`, which adds to it.
+{% endif %}
 {% else %}
 **The base branch** is the repo's default branch: every fix is built on it.
 {% endif %}
@@ -104,6 +118,9 @@ and `/work list` for a local env whose branch starts with `${N}-`; the env's id 
 
 {% block question %}
 ## 2. Question the issue, then go ahead or ask
+
+If the repo's `CLAUDE.md` is not in your context yet, read it in full, with each file that it tells you to read before a change.
+A session that started in a folder above the repo does not load the repo's `CLAUDE.md`.
 
 Read the body and comments, and question the issue before you plan the fix.
 Before you form your own plan, have two subagents audit the issue:
@@ -203,6 +220,7 @@ Keep it here, file the issue, and add `Fixes #<new>` below `Fixes #<N>` in the P
 The other exception is the same defect at another place in this PR's own repo.
 The issue names one place, but the defect can sit at others too, such as other calls of the function whose value the fix now checks.
 Before the first commit, search the repo for the function, the generic or the value that the fix changes.
+Have a subagent do a search this wide{% if frontend != "pi" %}, such as Claude Code's `Explore`{% endif %}, and have it return the files and lines, not their contents.
 Fix each place the same way, with a test, and name them in the PR body as a departure from the issue.
 A different defect, even in the same file, is still a follow-up.
 One session fixed one call of a function and proposed an issue for two more calls of it elsewhere; the user asked for those in the PR instead.
@@ -228,7 +246,7 @@ From inside the worktree:
   1. Compare the PR as it now stands with the issue{% if project.design_pages %} and the design pages the issue builds on{% endif %}.
   2. Bring the body's list of departures up to date.
   3. Take to the user, one at a time, only the departures that need their judgement.
-- **Mark it ready** with `gh pr ready "$PR"`, without asking, once no departure waits on the user and what is agreed is pushed and green.
+- **Mark it ready** with `gh pr ready "$PR"` once no departure waits on the user and what is agreed is pushed and green.
   If no departure needs the user's judgement, mark the PR ready right after the review, and name the departures in a line of the report.
 
 Leave the closing link to `/merge`: do not check whether GitHub linked the trailer, and never patch the body when it has not.
@@ -240,7 +258,7 @@ For a rewrite's PR, the rewrite's guide, read in step 1, says what follows.
 Merging is not one of its steps: the user decides on it.
 End the report with one question, "Merge #<PR>?", as the last line, and stop.
 A yes to that question is the user asking to merge this PR: run `/merge <PR>`.
-`/merge` lands the PR, cleans up the worktree, updates the main checkout, and closes by asking whether to `/work clean` the env.
+The `/merge` skill lands the PR, cleans up the worktree, updates the main checkout, and cleans the env with `/work clean` once its last PR has landed.
 {% endblock %}
 
 {% block on_the_branch %}

@@ -1,0 +1,88 @@
+{% set g = project.glossary %}
+{% set grepo = (g.repo if g else "") or "<owner>/<repo>" %}
+{% set gpath = (g.path if g else "") or "GLOSSARY.md" %}
+{% block intro %}
+The glossary holds the names that the project has agreed on for its concepts, one entry per concept.
+A design is argued over many sessions, so its pages, its issues, its code and the conversation have to share one vocabulary.
+A term that clashes with an existing one, or muddles it, makes the design impossible to discuss: "registry export" leaves open which of two registries is meant.
+The `writing` rule says to agree a new name before using it; this skill says where agreed names live and how one is added or changed.
+{% endblock %}
+
+{% block where %}
+## Where it is
+
+The glossary is `{{ gpath }}` in `{{ grepo }}`{% if not (g and g.repo) %}, the working directory's repo{% endif %}.
+{% if g and g.read %}
+Print it with `{{ g.read }}`{% if g.url %}; people read it at {{ g.url }}{% endif %}.
+{% else %}
+Print it from the default branch with `gh api repos/{{ grepo }}/contents/{{ gpath }} -H "Accept: application/vnd.github.raw"`{% if g and g.url %}; people read it at {{ g.url }}{% endif %}.
+{% endif %}
+A project without the file has no agreed terms yet: the file is made when the first term is agreed.
+
+Read it before writing a spec, a design page or an issue, and before naming a concept in code.
+With a term as the argument, print its entry and the entries that mention it, and say where the code uses it.
+{% endblock %}
+
+{% block format %}
+## The entries
+
+```markdown
+# Glossary
+
+**Pipeline**:
+What a user builds: its **steps**, the links between them and their layout.
+_Avoid_: document, workspace
+
+**Step**:
+One stage of a **pipeline**, which takes data in and gives a result out.
+_Avoid_: node, stage
+
+## Relationships
+
+- A **pipeline** holds any number of **steps**; a **step** belongs to one **pipeline**.
+
+## Flagged ambiguities
+
+- "Registry" was used for both the **step registry** and the **command registry**; it always names one of them.
+```
+
+- **One entry per concept,** sorted by term: the term in bold, then one or two sentences on what it is, not on how the code does it.
+  A definition names other terms of the glossary in bold.
+- **`_Avoid_:`** lists the words that were rejected for the concept, so that nobody brings them back.
+- **Relationships** says how terms relate when one entry alone cannot, as which holds which and how many.
+- **Flagged ambiguities** records a word that was used for two things, and which name each thing now has.
+- **Only the project's own concepts.** A word that means what it means everywhere, such as "function" or "test", needs no entry.
+{% endblock %}
+
+{% block proposing %}
+## Proposing a term
+
+Reuse before you coin: call a thing what the code, the pages or the glossary already call it.
+If nothing names it yet, describe it in plain words before reaching for a new noun, and combine existing names before coining one.
+
+When a concept does need a new name, propose it to the user with:
+
+1. What it means, in the form of an entry.
+2. Why no existing term will do, naming the closest ones.
+3. Any clash: a term of the glossary or a name in the code that it could be confused with.
+
+Do not use the term in a reply, page, issue, comment or code before the user agrees.
+A new sense for an old term is a new term.
+When the user proposes a term that clashes with the glossary or the code, say so at once, and name both.
+Check what the user says about the code against the code before you build on it.
+{% endblock %}
+
+{% block adding %}
+## Adding and changing a term
+
+Write an agreed term into the glossary at once, not at the end of the work.
+
+- **Where the change lands:** in the same change as the page or the code that first uses the term, when that change is in `{{ grepo }}`.
+  Otherwise, in a change of its own to the glossary's repo, made in the session's task env and opened as a PR with `/pr`.
+- **Making the file:** the first agreed term creates `{{ gpath }}`, with the heading and the two sections above.
+- **Renaming a term** is a decision like any other: agreed first, then chased through every page, open issue and identifier that uses the old name.
+  The pages and the glossary change in one commit, and the entry keeps `(formerly "<old>")` once, so a reader of an old issue finds it.
+  Add the old name to `_Avoid_:`.
+- **One name per thing, one thing per name.** Never two names for one thing, and never one name for two things.
+  Splitting a term in two adds a line to Flagged ambiguities.
+{% endblock %}

@@ -162,6 +162,49 @@ test("the judge runs only on a call that posts a text", () => {
   }
 });
 
+test("the draft check judges the text that gh would post, as the stand-in does, and does not run gh", () => {
+  const draft = `python3 '${script}' --draft`;
+  const files = { "body.md": "The body.\n" };
+  const clean = run(`${draft} pr create --title 'The title' --body-file body.md`, verdict(), { files });
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.equal(clean.judged, '<title n="1">\nThe title\n</title>\n\n<body n="1">\nThe body.\n</body>');
+  assert.equal(clean.posted, null);
+  const hook = run("gh pr create --title 'The title' --body-file body.md", verdict(), { files });
+  assert.equal(clean.judged, hook.judged);
+  assert.equal(clean.arg("--system-prompt"), hook.arg("--system-prompt"));
+
+  const found = run(`${draft} issue create --title 'The title' --body-file body.md`, verdict(finding), { files });
+  assert.equal(found.status, 1);
+  assert.equal(found.posted, null);
+});
+
+test("the draft check stops on a mechanical finding without a model", () => {
+  const r = run(`python3 '${script}' --draft issue create --title 'make it work' --body 'The body.'`);
+  assert.equal(r.status, 1);
+  assert.equal(r.judged, null);
+  assert.equal(r.posted, null);
+});
+
+test("the draft check exits 2 when the judge fails or the arguments post no text", () => {
+  const failed = run(`python3 '${script}' --draft ${comment.slice(3)}`, { is_error: true, result: "overloaded" });
+  assert.equal(failed.status, 2);
+  assert.equal(failed.posted, null);
+  const none = run(`python3 '${script}' --draft pr view 3`);
+  assert.equal(none.status, 2);
+  assert.equal(none.judged, null);
+});
+
+test("the draft check exits 2 on a file that it cannot read, and does not read stdin", () => {
+  const missing = run(`python3 '${script}' --draft pr create --title 'The title' --body-file missing.md`);
+  assert.equal(missing.status, 2);
+  assert.equal(missing.judged, null);
+  const stdin = run(`printf 'The body.\\n' | python3 '${script}' --draft issue comment 3 --body-file -`);
+  assert.equal(stdin.status, 2);
+  assert.equal(stdin.judged, null);
+  const review = run(`python3 '${script}' --draft api repos/o/r/pulls/3/reviews --input missing.json`);
+  assert.equal(review.status, 2);
+});
+
 test("the SessionStart hook puts the stand-in first on PATH once", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wf-prose-path-"));
   const envFile = path.join(dir, "env.sh");
@@ -191,6 +234,12 @@ test("the diff check stops before the judge when the case check finds something"
 // The judge gives the answers in turn, one per call, and the last one to
 // every call after them.
 function runDiff(text, ...answers) {
+  return runCheck({}, text, ...answers);
+}
+
+// Does the same in the mode that the caller gives, --diff or
+// --diff-mechanical. In --diff mode the caller can also give a commit message.
+function runCheck({ mode = "--diff", message }, text, ...answers) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wf-prose-diff-"));
   const repo = path.join(dir, "repo");
   const git = (...args) => spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" });
@@ -208,8 +257,14 @@ cat "${dir}/answer$n"
 `, { mode: 0o755 });
   const env = { ...process.env, GH_PROSE_CLAUDE: path.join(dir, "claude") };
   delete env.PI_CODING_AGENT;
-  const r = spawnSync("python3", [path.join(plugin, "scripts/gh-prose-check.py"), "--diff", repo, "main"], { env, encoding: "utf8" });
-  return { ...r, calls: Number(fs.readFileSync(path.join(dir, "calls"), "utf8")) };
+  const args = [path.join(plugin, "scripts/gh-prose-check.py"), mode, repo, "main"];
+  if (message) {
+    fs.writeFileSync(path.join(dir, "message"), message);
+    args.push(path.join(dir, "message"));
+  }
+  const r = spawnSync("python3", args, { env, encoding: "utf8" });
+  const calls = path.join(dir, "calls");
+  return { ...r, calls: fs.existsSync(calls) ? Number(fs.readFileSync(calls, "utf8")) : 0 };
 }
 
 const draft = "The upload's failure removes the draft.\n";
@@ -249,4 +304,35 @@ test("the check of a change cannot run when two of the three runs fail", () => {
   const r = runDiff(draft, failed, failed, verdict(finding));
   assert.match(r.stdout, /could not be judged/);
   assert.equal(r.status, 2);
+});
+
+test("the check of a change passes a conventional commit subject", () => {
+  for (const subject of ["feat(parser): read empty files", "fix: read empty files", "feat(api)!: drop the old call"]) {
+    const r = runCheck({ message: `${subject}\n\nThe parser failed on them.\n` }, "The parser reads empty files.\n", verdict());
+    assert.equal(r.stdout.trim(), "clean", r.stdout + r.stderr);
+    assert.equal(r.status, 0);
+  }
+});
+
+test("the check of a change still flags the case of other subjects and of a conventional commit's body", () => {
+  for (const message of ["read empty files\n", "fix: read empty files\n\nthe parser failed on them.\n"]) {
+    const r = runCheck({ message }, "The parser reads empty files.\n", verdict());
+    assert.match(r.stdout, /commit message: opens on a lower-case word/);
+    assert.equal(r.status, 1);
+    assert.equal(r.calls, 0);
+  }
+});
+
+test("the mechanical check of a change passes a text that the judge would flag, and does not ask the judge", () => {
+  const r = runCheck({ mode: "--diff-mechanical" }, draft, verdict(finding));
+  assert.equal(r.stdout.trim(), "clean", r.stderr);
+  assert.equal(r.status, 0);
+  assert.equal(r.calls, 0);
+});
+
+test("the mechanical check of a change fails on a sentence that opens on inline code", () => {
+  const r = runCheck({ mode: "--diff-mechanical" }, "`foo()` reads the file.\n", verdict());
+  assert.match(r.stdout, /notes\.md: opens on a lower-case word or inline code/);
+  assert.equal(r.status, 1);
+  assert.equal(r.calls, 0);
 });
