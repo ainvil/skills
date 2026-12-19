@@ -140,7 +140,7 @@ def pr_for_branch(slug, branch):
 
 
 def closing_issues(body):
-    refs = re.findall(r"(?i)\b(?:close|fix|resolve)[a-z]* #(\d+)", body or "")
+    refs = re.findall(r"(?i)\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \t]+#(\d+)", body or "")
     return list(dict.fromkeys(refs))
 
 

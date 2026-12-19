@@ -12,7 +12,8 @@ The check command does not merge the PR or change anything on GitHub. It checks
 that the PR is open, that the user may merge it, that its head holds the
 local branch's commits and that no other open PR rides along. It then says
 whether the PR needs the user's approval, and prints every comment, review
-and unresolved thread for the session to judge.
+and unresolved thread for the session to judge. It prints the comments of the
+issues that the PR closes as well.
 
 The after command updates the main checkout once the PR has merged. It then
 deletes the PR's local branch, unless a worktree holds the branch or the
@@ -76,6 +77,13 @@ def rest(path):
     return [item for page in pages(f"{path}{sep}per_page=100") for item in page]
 
 
+def closing_issues(body):
+    """The issues that the body's closing trailers name. GitHub's own list
+    lacks an issue whenever it failed to link the trailer."""
+    refs = re.findall(r"(?i)\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \t]+#(\d+)", body or "")
+    return list(dict.fromkeys(refs))
+
+
 class PR:
     """The PR, and where this machine holds its branch."""
 
@@ -89,12 +97,13 @@ class PR:
         self.number = str(self.data["number"])
         self.base = self.data["baseRefName"]
         self.branch = self.data["headRefName"]
+        self.issues = closing_issues(self.data["body"])
         self.find_checkouts()
 
     def read(self):
         number = [self.number] if self.number else []
         self.data = gh("pr", "view", *number, "--json",
-                       "number,state,isDraft,baseRefName,headRefName,headRefOid,author")
+                       "number,state,isDraft,baseRefName,headRefName,headRefOid,author,body")
         self.head = self.data["headRefOid"]
 
     def find_checkouts(self):
@@ -138,7 +147,7 @@ class PR:
     def print_facts(self):
         for name, value in (("PR", self.number), ("REPO", self.repo), ("DEFAULT", self.default),
                             ("BASE", self.base), ("BRANCH", self.branch), ("PKG_DIR", self.main),
-                            ("WT", self.worktree), ("ID", self.env)):
+                            ("WT", self.worktree), ("ID", self.env), ("ISSUES", " ".join(self.issues))):
             print(f"{name}={shlex.quote(value) if value else ''}")
         print()
 
@@ -201,6 +210,7 @@ def login(user):
 
 def print_discussion(pr, reviews):
     comments = rest(f"repos/{pr.repo}/issues/{pr.number}/comments")
+    on_issues = [(n, rest(f"repos/{pr.repo}/issues/{n}/comments")) for n in pr.issues]
     said = [r for r in reviews if r["body"] or r["state"] == "CHANGES_REQUESTED"]
     owner, name = pr.repo.split("/")
     threads = [t for page in pages("graphql", "-F", f"owner={owner}", "-F", f"repo={name}",
@@ -209,6 +219,10 @@ def print_discussion(pr, reviews):
                if not t["isResolved"]]
     print(f"discussion: {len(comments)} comments, {len(said)} reviews with text or a request for changes, "
           f"{len(threads)} unresolved threads")
+    for n, said_there in on_issues:
+        print(f"issue: #{n}, which the PR closes, has {len(said_there)} comments")
+    if not on_issues:
+        print("issues: the PR's body does not name any issue of this repo that it closes")
     for c in comments:
         entry("comment", c["created_at"], c["user"], c["body"])
     for r in said:
@@ -216,6 +230,9 @@ def print_discussion(pr, reviews):
     for t in threads:
         for c in t["comments"]["nodes"]:
             entry(f"thread {t['path']}:{t['line'] or 'outdated'}", c["createdAt"], c["author"], c["body"])
+    for n, said_there in on_issues:
+        for c in said_there:
+            entry(f"comment on issue #{n}", c["created_at"], c["user"], c["body"])
 
 
 def entry(kind, when, user, body):
