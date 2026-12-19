@@ -139,7 +139,7 @@ For a new project, ask the user for the repo's owner, name and visibility in one
    Ask the user about a tool that it leaves open.
 4. Read CI's result for that commit, and fix what fails before any issue builds on it.
 
-Then post the roadmap, and give the user its URL:
+Then post the roadmap in the category that the user chose, and give them its URL:
 
 ```sh
 gh discussion create -R {{ specs }} --category {{ category }} \
@@ -154,7 +154,8 @@ Plan the phase as a whole.
 Planning each capability by itself would repeat the questions, and would miss an issue of one capability that waits on an issue of another.
 
 1. List the capabilities of the phase, and settle each open decision that the phase needs with the user.
-2. Run `/feature` once, with the whole phase as the feature.
+2. Change to the checkout of the project's repo, so that `/feature` reads the project's profile.
+   Then run `/feature` once, with the whole phase as the feature.
    - The roadmap has settled the problem and the approach, so ask only what it leaves open.
    - The conditions are the phase's "Done when" list.
    - One spec holds the decisions that the capabilities share.
