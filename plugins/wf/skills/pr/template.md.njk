@@ -1,5 +1,5 @@
 {% block intro %}
-**This skill opens the PR and watches its CI. It never marks the PR ready for merging, never merges and never enqueues.**
+**This skill opens the PR and watches its CI. It never merges and never enqueues.**
 Merging belongs to `/merge`, which runs only when the user asks for it.
 {% endblock %}
 
@@ -41,7 +41,8 @@ TITLE=$(git log -1 --pretty=%s)
 DEFAULT=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
 BASE=$(git config --get "branch.$(git branch --show-current).gh-merge-base" || echo "$DEFAULT")
 
-PR_URL=$(gh pr create --draft --base "$BASE" --title "$TITLE" --body "$(cat <<EOF
+DRAFT=--draft   # empty if the change is reviewed already, see "Draft or ready" below
+PR_URL=$(gh pr create $DRAFT --base "$BASE" --title "$TITLE" --body "$(cat <<EOF
 ## Summary
 
 <2–5 bullet points: what changed and why>
@@ -78,10 +79,9 @@ PR=$(basename "$PR_URL")
 - **Evidence, for what CI does not show:** a `## Evidence` section before the trailer, with each command you ran and the lines of its output that show the change working.
   For a bug, that is a repro that fails on the base and passes on the branch.
   Leave the section out when CI's checks are the whole proof.
-  When a later push changes what the section shows, run the commands again and update it before the PR is marked ready.
-- **Draft, always.** The PR is marked ready only once it is reviewed and its departures are settled, as `/fix` describes.
-  Only a departure that needs the user's judgement goes to the user.
-  Merging the PR belongs to `/merge`.
+  When a later push changes what the section shows, run the commands again and update it.
+- **Draft or ready:** open the PR ready if this session has reviewed the change and settled its departures, as `/fix` does before it runs this skill.
+  Otherwise open it as a draft.
 
 ### Keep the body lean
 
@@ -115,11 +115,8 @@ The reviewer reads this, and filler costs their attention.
 {% block one_pr_per_session %}
 ## One PR per session
 
-A session opens one PR.
-Never start work toward a second, a branch, worktree or PR in this repo or any other, unless the user explicitly asks for exactly that.
-A change the PR needs in another repo is an issue filed there for another agent (the `report` skill), and naming a second PR in a plan is not the user asking for one.
-File a follow-up, or work that falls outside this PR, as an issue too.
-In one of the user's own repos, file each such issue, and tell the user afterwards, with the link.
+A session opens one PR, as "One PR per session" in `/work` says.
+Anything else that needs a change is an issue, filed with `/report`.
 {% endblock %}
 
 {% block stacked_prs %}
@@ -227,9 +224,10 @@ When the outcome is `red`:
    A failure you judge to be a pre-existing flake still gets diagnosed before you re-run; what it then earns is in [references/flaky-failures.md](references/flaky-failures.md).
 3. Commit and push the fix, then start the script again.
 
-When CI passes, run `/review` on the PR next.
+When CI passes on a PR that you opened as a draft, run `/review` on it next.
 On your own PR, `/review` takes the PR over and fixes what it agrees with.
-Mark the PR ready only after you have reviewed it and settled each departure, as `/fix` describes.
+Then settle its departures, as `/fix` describes, and mark the PR ready.
+The draft PR of a release stays a draft until its `release` skill says otherwise.
 Run `/merge` only when the user asks for it: never merge or enqueue a PR on your own initiative.
 
 ### CI never starts after a push

@@ -32,7 +32,6 @@ When the base does not exist yet, this PR is the first to need it and creates it
 git -C "{{ co }}" fetch origin
 git -C "{{ co }}" rev-parse --verify -q "origin/$BASE" >/dev/null ||
   git -C "{{ co }}" push origin "origin/HEAD:refs/heads/$BASE"
-git -C "{{ co }}" fetch origin
 ```
 
 Then `/work create` and `/work add` with the base, and:
@@ -46,7 +45,7 @@ Then `/work create` and `/work add` with the base, and:
 
 ## After the PR is ready
 
-The `/fix` skill takes every PR through its review and its departures and marks it ready.
+The `/fix` skill reviews every change and settles its departures before it opens the PR.
 A rewrite's PR then goes on, each step once the one before is done:
 
 1. **The user reviews it on GitHub.**

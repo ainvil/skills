@@ -5,8 +5,7 @@ The PR stays open across the whole CRAN round trip and merges in section 6.
 
 ## The env
 
-Pull `main` in the main checkout again, since `/work` branches from wherever it is parked.
-Then key the env to the tracking issue, so the branch carries its number the way `/fix` would:
+Key the env to the tracking issue, so the branch carries its number the way `/fix` would:
 
 ```sh
 N=<tracking issue number>; ID="${N}-release"
