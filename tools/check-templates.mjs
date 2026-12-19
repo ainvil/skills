@@ -16,7 +16,9 @@
 // above the hook's cap, more parts than hooks.json has entries, a leftover
 // tag or a profile problem. It also fails on a call to agent() in a skill's
 // script that does not name a tier of models.yml.
-//   node tools/check-templates.mjs [<skill-config dir>...]
+// With --out, it also writes every skill, with its templates rendered, to
+// <dir>/<variant>/<plugin>/<skill>/, which tools/validate-skills.sh reads.
+// Usage: node tools/check-templates.mjs [--out <dir>] [<skill-config dir>...]
 // e.g. node tools/check-templates.mjs ~/src/*/.claude/skill-config
 import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -34,7 +36,14 @@ const commandProbes = [
   "git commit -m message",
   "cd ~/projects/.tasks/1-x/worktrees/repo",
 ];
-const settings = process.argv.slice(2).map((d) => path.resolve(d));
+const args = process.argv.slice(2);
+const outAt = args.indexOf("--out");
+const outDir = outAt < 0 ? "" : args.splice(outAt, 2)[1];
+if (outAt >= 0 && (!outDir || (fs.existsSync(outDir) && fs.readdirSync(outDir).length))) {
+  console.error("--out needs a directory that is empty or does not exist yet");
+  process.exit(2);
+}
+const settings = args.map((d) => path.resolve(d));
 // The variants besides each project's settings: the defaults in each front
 // end (for pi, with the environment that its extension gives the renderer),
 // and one profile per language layer, with a user config that names a
@@ -53,10 +62,15 @@ const variants = [
   ...[...new Set(langs)].map((l) => ({ name: `lang-${l}`, entry: "cli", profile: `language: ${l}\n`, user: userConfig })),
   ...settings.map((dir, i) => ({ name: `project-${i + 1}-${dir.split(path.sep).filter((c) => !["", "skill-config", ".claude", "claude", "files"].includes(c)).pop()}`, entry: "cli", dir })),
 ];
-const skills = fs.readdirSync(path.join(root, "plugins")).flatMap((p) => {
+const allSkills = fs.readdirSync(path.join(root, "plugins")).flatMap((p) => {
   const sk = path.join(root, "plugins", p, "skills");
   return fs.existsSync(sk) ? fs.readdirSync(sk).map((s) => path.join(sk, s)) : [];
-}).filter((d) => fs.existsSync(path.join(d, "template.md.njk")));
+});
+const skills = allSkills.filter((d) => fs.existsSync(path.join(d, "template.md.njk")));
+// Where --out puts a skill of a variant.
+const outSkill = (variant, sk) => path.join(outDir, variant, path.basename(path.resolve(sk, "..", "..")), path.basename(sk));
+// The line of a SKILL.md that the rendered template replaces.
+const injection = /^!`"\$\{CLAUDE_SKILL_DIR\}\/\.\.\/\.\.\/scripts\/render-skill\.sh" "\$\{CLAUDE_SKILL_DIR\}"`$/m;
 
 const references = (sk) => {
   const d = path.join(sk, "references");
@@ -74,6 +88,8 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
   if (profile) { fs.mkdirSync(path.join(cwd, ".claude", "skill-config"), { recursive: true }); fs.writeFileSync(path.join(cwd, ".claude", "skill-config", "project.yml"), profile); }
   const env = { ...process.env, CLAUDE_SKILLS_CEILING_DIR: tmpRoot, CLAUDE_CODE_ENTRYPOINT: entry, CLAUDE_SKILLS_USER_CONFIG: user || path.join(tmp, "no-user.yml"),
     ...(pi ? { PI_CODING_AGENT: "true", WF_MODELS: JSON.stringify({ light: "openai/gpt-6.1-terra", standard: "openai/gpt-6.2-sol", strong: "openai/gpt-6.2-astra" }) } : { PI_CODING_AGENT: "" }) };
+  // The templates stay out of the copy: their rendered text goes in below.
+  if (outDir) for (const sk of allSkills) fs.cpSync(sk, outSkill(variant, sk), { recursive: true, filter: (f) => !f.endsWith(".njk") });
   for (const [sk, ref] of skills.flatMap((sk) => [[sk, ""], ...references(sk).map((r) => [sk, r])])) {
     const name = ref ? `${path.basename(sk)}/${path.basename(ref, ".md.njk")}` : path.basename(sk);
     const problems = [];
@@ -81,6 +97,13 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     // The install check runs each injection through render-skill.sh.
     const run = spawnSync("node", [path.join(sk, "..", "..", "scripts", "render.mjs"), sk, ...(ref ? [ref] : [])], { cwd, env, encoding: "utf8" });
     const out = run.error || run.status !== 0 ? `RENDER FAILED: ${run.error ? run.error.message : run.stderr}` : run.stdout;
+    if (outDir && ref) fs.writeFileSync(path.join(outSkill(variant, sk), ref.replace(/\.njk$/, "")), out);
+    if (outDir && !ref) {
+      const file = path.join(outSkill(variant, sk), "SKILL.md");
+      const text = fs.readFileSync(file, "utf8");
+      if (!injection.test(text)) problems.push("SKILL.md has no line that renders the template");
+      fs.writeFileSync(file, text.replace(injection, () => out));
+    }
     const size = (run.stderr || "").match(/^size: (\d+) of (\d+)$/m);
     if (!size && !out.startsWith("RENDER FAILED")) problems.push("the renderer reported no size");
     if (pi && name === "fix" && (!/^## Session title$/m.test(out)

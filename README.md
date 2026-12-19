@@ -175,7 +175,8 @@ plugins/wf/
 CI runs these on every PR and every push to main; run them locally before pushing:
 
 ```
-node tools/check-templates.mjs
+node tools/check-templates.mjs --out <empty dir>
+tools/validate-skills.sh <the same dir>
 tools/validate.sh
 tools/install-check.sh
 node --test tests/hooks/gh-prose-check.test.mjs
@@ -185,6 +186,9 @@ node tools/check-pi.mjs
 ```
 
 The script `tools/validate.sh` runs `claude plugin validate` on the marketplace and the plugin and fails on any warning but the missing version, which the plugins leave out on purpose.
+The script `tools/validate-skills.sh` runs [skill-validator](https://github.com/skillland-io/skill-validator) on the rendered skills that `--out` writes, and fails on an error or a warning, such as a description that claude.ai would reject.
+The script prints the validator's notes too, but they do not make it fail.
+Most notes are about Claude-only features, and the skills use those features on purpose.
 In the merge queue, the `prose` job in `.github/workflows/check.yml` also checks how the sentences that a PR adds start.
 The `judge` job has a model check the same lines against the writing habits.
 Its findings do not fail the PR, because they vary between runs on the same text.
