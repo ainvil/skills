@@ -177,62 +177,56 @@ A PR into a branch other than the default is never linked at all, since GitHub c
 {% block monitor_ci %}
 ## Monitor CI in the background
 
-**Never report a CI verdict you have not read back from the PR head.**
-The watchers lie in three ways, each of which has shipped a wrong "it's green" or a silent nothing:
-
-- **The watcher races the push.** `gh pr checks --watch` and `gh run watch` resolve against whatever run exists when they start.
-  Right after a push that is the previous head's run, usually already green, so the watcher returns success for code you did not push.
-  Always wait for a run whose `headSha` matches the PR head before watching anything.
-- **The watcher exits early.** On `merge_group` / `gh-readonly-queue` refs, `gh run watch`'s per-job call 404s and it exits 0 having watched nothing.
-- **The watcher never returns.** A backgrounded watch can be orphaned when its process is torn down.
-{% if frontend == "pi" %}
-  The `process` tool then reports the process as killed, which reads like an exit and is easy to wave through.
-{% else %}
-  The harness then delivers a `<task-notification>` with `status: stopped`, which reads like the `completed` ones and is easy to wave through.
-{% endif %}
-  Treat it as the trigger to re-read the outcome and arm a fresh watcher, ahead of the report, as the `ci-monitoring` rule describes.
-
-**Use the blocking call `gh` gives you; do not hand-roll a poll loop.**
+**Wait with the plugin's script, and never write a polling loop of your own.**
 
 ```sh
-gh pr checks "$PR" --watch --fail-fast          # add --required to gate
+REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+"{{ plugin_root }}/scripts/wait-checks.sh" "$REPO" "$PR" "$(git rev-parse HEAD)"
 ```
 
-It blocks until every check finishes and exits non-zero on a failure.
-With `--required` it watches only the contexts that gate the merge; on a merge-queue repo that is exactly the enqueue gate, so it is usually what you want.
+The script waits for the checks of the commit that you pushed, not of an earlier head.
+It prints one line with the outcome and exits with the outcome's code:
+
+| Code | Line | What to do |
+|---|---|---|
+| 0 | `green` | Go on as below. |
+| 1 | `red`, with each failed check and its link | Fix it as below. Another check may still be running. |
+| 3 | `no checks` | See "CI never starts after a push" below. |
+| 4 | `conflict` | The same. |
+| 5 | `wrong head` | Someone pushed, or your push did not arrive. Compare the branch with the PR. |
+| 6 | `API error` | Read the error, then start the script again. |
+
+With `--required`, only a check that the base branch requires can turn the outcome red.
+The script still waits for the other checks, because a required check may start only after they finish.
+
 {% if frontend == "pi" %}
-Start it with the `process` tool, with `notify.onKilled` set to `turn`, so that a killed watcher wakes the session as an exit does.
-The command exits on its own, so you hear of it exactly once.
-One wait, one watcher: never add `sleep; gh run view` polls beside it: amid their stream of empty results you skim past a killed one.
-Add a `notify.logMatches` pattern only when you want each check reported as it finishes.
+Start it with the `process` tool, with `notify.onKilled` set to `turn`, so that a killed script wakes the session as an exit does.
 {% else %}
-Run it with Bash `run_in_background`: it exits on its own, so you get exactly one completion notification.
-One wait, one watcher: never add `sleep; gh run view` polls beside it: amid their stream of empty notifications you skim past a `stopped` one.
-Reach for the `Monitor` tool only when you want each check streamed as its own event, or for a wait that `gh` has no verb for, such as the merge-queue outcome in `/merge`.
+Run it with Bash `run_in_background`, which notifies you once, when the script exits.
 {% endif %}
+Do not add polls beside it: among their empty results you would miss the notice that the script was killed.
 
-**Don't start it too early.** In the same instant as the push the checks rollup can still be empty, and `gh` reports "no checks reported" and returns at once.
-When a verdict comes back suspiciously fast, compare `gh pr view "$PR" --json headRefOid` with the run's `headSha` before believing it.
+**A run that did not print a line was killed, and says nothing about CI.**
+Its exit code may be 144, or the notice may say {{ "that the process was killed" if frontend == "pi" else "`status: stopped`" }}.
+Start the script again before you report, as the `ci-monitoring` rule describes.
+Your own `pkill -f "<pattern>"` may have killed it, since the pattern also matches the shell that runs `pkill`.
+Kill a process by the PID that you recorded when you started it.
 
-**`exit code 144` with an empty output file means a signal killed the watcher.** It is not a CI verdict; never report it as one.
-The usual culprit is your own `pkill -f "<pattern>"`: the pattern sits in that shell's own command line, so `pkill -f` matches itself and any sibling the same command launched.
-Kill by the PID you recorded when you started the process, never by a `-f` pattern typed on the same line.
-
-**When you next speak to the user, re-read the state yourself** rather than waiting to be told: `gh pr checks "$PR"` plus the `headRefOid` comparison settles it.
+**When you next speak to the user, re-read the state yourself** rather than waiting to be told: `gh pr checks "$PR"` shows it, once `gh pr view "$PR" --json headRefOid` shows the commit that you pushed.
 
 Go on working with the user while CI runs.
-When the watcher returns failing:
+When the outcome is `red`:
 
 1. Have a subagent read the failure{% if models.standard %}, on `{{ models.standard }}`, the model of the `standard` tier{% endif %}.
    Give it the run's id, and have it run `gh run view <id> --log-failed`.
    Have it return the cause, the file and line that the log points at, and the lines of the log that show the cause, quoted.
    The log stays out of this session's context; read it yourself only when the quoted lines do not let you reproduce the failure.
-2. Diagnose and fix, including failures that look unrelated to this PR (flaky tests, drift on the base branch).
+2. Find the cause, with `/debug` if the log does not show it, and fix it there, including failures that look unrelated to this PR (flaky tests, drift on the base branch).
    Never dismiss a failure or silently re-run.
    Reproduce locally with the project's checks as `/commit` runs them; for an R package in a `/work` task env that is the `check` skill, which runs from the task root.
    A reproduction from the wrong library can miss a real CI failure or invent a phantom one.
    A failure you judge to be a pre-existing flake still gets diagnosed before you re-run; what it then earns is in [references/flaky-failures.md](references/flaky-failures.md).
-3. Commit and push the fix, then arm the watcher again.
+3. Commit and push the fix, then start the script again.
 
 When CI passes, run `/review` on the PR next.
 On your own PR, `/review` takes the PR over and fixes what it agrees with.
@@ -241,16 +235,10 @@ Run `/merge` only when the user asks for it: never merge or enqueue a PR on your
 
 ### CI never starts after a push
 
-If `gh pr checks --watch` reports "no checks reported" and stays that way, the cause is almost always a merge conflict with the base branch: GitHub silently declines to start workflows on a branch in conflict.
+On `conflict`, GitHub does not start the workflows, because the branch conflicts with its base.
+Merge or rebase `$BASE` into the PR branch, push the result and wait for CI again.
 
-```sh
-gh pr view "$PR" --json mergeable,mergeStateStatus
-```
-
-`mergeable: CONFLICTING` / `mergeStateStatus: DIRTY` is the signature.
-Merge or rebase `$BASE` into the PR branch, push the result and watch CI again.
-
-On a PR into a branch other than the default, the other cause is the workflows' branch filter: `on: pull_request: branches: main` skips it.
+On `no checks` for a PR into a branch other than the default, the likely cause is the workflows' branch filter: `on: pull_request: branches: main` skips it.
 The PR that created that branch adds it to the filter; if none did, add it in this PR.
 {% endblock %}
 

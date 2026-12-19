@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import wf, { expandSkill, outcome } from "../../plugins/wf/pi/extension.js";
-import { newest, resolveTiers } from "../../plugins/wf/scripts/models.mjs";
+import { newest, resolveTiers, subagentModels } from "../../plugins/wf/scripts/models.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "wf-pi-test-"));
@@ -19,7 +19,10 @@ process.env.TMPDIR = scratch;
 process.env.CLAUDE_SKILLS_USER_CONFIG = path.join(scratch, "no-user.yml");
 delete process.env.CLAUDE_CODE_ENTRYPOINT;
 
-function fakePi({ models = [], provider = "openai" } = {}) {
+// The list available holds the models that the user can use, as
+// provider/id, and signedIn the providers that the user signed in to rather
+// than gave an API key for.
+function fakePi({ available = [], signedIn = [], provider = "openai" } = {}) {
   const handlers = {};
   const tools = {};
   const names = [];
@@ -35,7 +38,10 @@ function fakePi({ models = [], provider = "openai" } = {}) {
     hasUI: false,
     model: { provider, id: "gpt-6.2-sol" },
     sessionManager: { getSessionId: () => `test-${process.pid}-${++n}`, getSessionFile: () => "" },
-    modelRegistry: { getAvailable: () => models.map((id) => ({ provider, id })) },
+    modelRegistry: {
+      getAvailable: () => available.map((m) => ({ provider: m.split("/")[0], id: m.slice(m.indexOf("/") + 1) })),
+      isUsingOAuth: (m) => signedIn.includes(m.provider),
+    },
   };
   const sid = ctx.sessionManager.getSessionId();
   ctx.sessionManager.getSessionId = () => sid;
@@ -178,6 +184,51 @@ test("each tier takes the newest version of its family, without variants or snap
   assert.equal(newest("claude-haiku-*", ["claude-haiku-4-5", "claude-haiku-5-5", "claude-haiku-4-5-20251001"]), "claude-haiku-5-5");
   assert.deepEqual(await resolveTiers("google", ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-argon"]),
     { light: "google/gemini-4-hydrogen", standard: "google/gemini-4-neon", strong: "" });
+});
+
+const ANTHROPIC = ["anthropic/claude-haiku-5-5", "anthropic/claude-sonnet-5-5", "anthropic/claude-opus-5-5"];
+const CODEX = ["openai-codex/gpt-6.1-terra", "openai-codex/gpt-6.2-sol", "openai-codex/gpt-6.3-astra"];
+const GOOGLE = ["google/gemini-4-hydrogen", "google/gemini-4-neon", "google/gemini-4-carbon"];
+const available = (...lists) => lists.flat().map((m) => ({ provider: m.split("/")[0], id: m.slice(m.indexOf("/") + 1) }));
+const signedIn = (...ps) => (p) => ps.includes(p);
+
+test("the subagents run on another provider that the user signed in to", async () => {
+  const all = available(ANTHROPIC, CODEX, GOOGLE);
+  const codex = { light: "openai-codex/gpt-6.1-terra", standard: "openai-codex/gpt-6.2-sol", strong: "openai-codex/gpt-6.3-astra" };
+  const anthropic = { light: "anthropic/claude-haiku-5-5", standard: "anthropic/claude-sonnet-5-5", strong: "anthropic/claude-opus-5-5" };
+  assert.deepEqual(await subagentModels("anthropic", all, { signedIn: signedIn("anthropic", "openai-codex") }), codex);
+  assert.deepEqual(await subagentModels("openai-codex", all, { signedIn: signedIn("anthropic", "openai-codex") }), anthropic,
+    "the file's order puts anthropic first");
+  assert.deepEqual(await subagentModels("anthropic", all, { signedIn: signedIn("anthropic") }), anthropic,
+    "a provider with only an API key is no candidate");
+  assert.deepEqual(await subagentModels("anthropic", available(ANTHROPIC, CODEX.slice(0, 2), GOOGLE),
+    { signedIn: signedIn("anthropic", "openai-codex", "google") }),
+  { light: "google/gemini-4-hydrogen", standard: "google/gemini-4-neon", strong: "google/gemini-4-carbon" },
+  "a provider without a model for every tier is skipped");
+  assert.deepEqual(await subagentModels("anthropic", available(ANTHROPIC)), anthropic);
+});
+
+test("the user's list of providers replaces the file's order, and a pin wins", async () => {
+  const all = available(ANTHROPIC, CODEX, GOOGLE);
+  const user = (u) => ({ signedIn: signedIn("anthropic", "openai-codex"), user: u });
+  assert.equal((await subagentModels("anthropic", all, user({ subagents: { providers: ["google", "openai-codex"] } }))).standard,
+    "google/gemini-4-neon", "a listed provider qualifies with an API key");
+  assert.equal((await subagentModels("anthropic", all, user({ subagents: { providers: ["anthropic", "openai-codex"] } }))).standard,
+    "openai-codex/gpt-6.2-sol", "the session's provider is skipped");
+  assert.equal((await subagentModels("anthropic", all, user({ subagents: { providers: ["anthropic"] } }))).standard,
+    "anthropic/claude-sonnet-5-5", "a list of the session's provider alone keeps the subagents there");
+  assert.deepEqual(await subagentModels("anthropic", available(ANTHROPIC, CODEX.slice(1)), user({ models: { light: "anthropic/claude-haiku-5-5" } })),
+    { light: "anthropic/claude-haiku-5-5", standard: "openai-codex/gpt-6.2-sol", strong: "openai-codex/gpt-6.3-astra" },
+    "a pinned tier does not need a model in the provider");
+  assert.equal((await subagentModels("anthropic", all, user({ subagents: { providers: "google" }, models: "x" }))).standard,
+    "openai-codex/gpt-6.2-sol", "a value of the wrong type counts as unset, as the renderer treats it");
+});
+
+test("the extension hands the skills the models of the other provider", async () => {
+  const { emit } = fakePi({ provider: "anthropic", available: [...ANTHROPIC, ...CODEX, ...GOOGLE], signedIn: ["anthropic", "openai-codex"] });
+  await emit("model_select", {});
+  const r = await emit("input", { text: "/skill:writing check draft.md" });
+  assert.match(r.text, /openai-codex\/gpt-6\.2-sol/);
 });
 
 test("the audit renders pi's workflow tool, without Claude Code's monitoring", async () => {

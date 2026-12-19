@@ -26,13 +26,14 @@
 //                           runs and is replaced by its output
 //
 // Every command also gets two variables. PI_CODING_AGENT=true makes the
-// renderer pick the pi front end. WF_MODELS holds each model tier, resolved
-// for the session's provider (see ../models.yml).
+// renderer pick the pi front end. WF_MODELS holds the model of each tier
+// for the subagents, which run on another provider than the session's if
+// the user has one (see subagentModels in ../scripts/models.mjs).
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pluginRoot, resolveTiers } from "../scripts/models.mjs";
+import { loadUserConfig, pluginRoot, subagentModels } from "../scripts/models.mjs";
 
 const SKILLS_DIR = path.join(pluginRoot, "skills");
 
@@ -186,8 +187,9 @@ export default function wf(pi) {
   async function resolveModels(ctx) {
     const provider = ctx.model?.provider;
     if (!provider) { state.models = {}; return; }
-    const ids = ctx.modelRegistry.getAvailable().filter((m) => m.provider === provider).map((m) => m.id);
-    state.models = await resolveTiers(provider, ids);
+    const signedIn = (p) => Boolean(ctx.modelRegistry.isUsingOAuth?.({ provider: p }));
+    state.models = await subagentModels(provider, ctx.modelRegistry.getAvailable(),
+      { signedIn, user: await loadUserConfig() });
   }
 
   // Runs Claude Code's SessionStart hooks for source. Their output becomes
