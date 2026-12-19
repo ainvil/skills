@@ -1,11 +1,11 @@
 {
-  "name": "nbenn-skills",
+  "name": "ainvil",
   "private": true,
-  "description": "The wf plugin as a pi package: its extension runs the plugin's hooks and renders its skills; the Claude Code plugin lives in plugins/wf",
+  "description": "The ainvil plugin as a pi package: its extension runs the plugin's hooks and renders its skills; the Claude Code plugin lives in plugins/ainvil",
   "type": "module",
   "pi": {
-    "extensions": ["./plugins/wf/pi/extension.js"],
-    "skills": ["./plugins/wf/skills"]
+    "extensions": ["./plugins/ainvil/pi/extension.js"],
+    "skills": ["./plugins/ainvil/skills"]
   },
   "dependencies": {
     "nunjucks": "3.2.4",

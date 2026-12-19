@@ -42,7 +42,7 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
 1. **Values, from the project profile** `.claude/skill-config/project.yml`,
    which the template reads as `project.*`: strings, lists, enums and
    switches, such as the repos' owners, the formatting gate or whether
-   issues build on design pages. The schema, `plugins/wf/profile.schema.yml`,
+   issues build on design pages. The schema, `plugins/ainvil/profile.schema.yml`,
    defines every key with its type, default and description; defaults describe a
    single-repo project. A
    difference between projects becomes a key when it is a value; a new key
@@ -96,9 +96,9 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
   and its margin below the limit, and renders each skill's references the
   same way. It renders the rules as the hooks do, too, and
   fails on a part at the cap or a part without a hook entry.
-- **Evals:** `plugins/wf/evals/<skill>/<case>/` holds cases in the format
+- **Evals:** `plugins/ainvil/evals/<skill>/<case>/` holds cases in the format
   of `claude plugin eval`: a `prompt.md` and `graders/*.md`. Claude Code
-  runs them with `claude plugin eval .` from `plugins/wf`, and pi with
+  runs them with `claude plugin eval .` from `plugins/ainvil`, and pi with
   `node tools/pi-eval.mjs`, which reads the same files. A change to a
   skill that has cases is run before and after, and the PR says how the
   scores, time and tokens moved. Write a case so that both harnesses can
@@ -137,7 +137,7 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
 
 ## Layers: language, release target, front end
 
-A layer in `plugins/wf/layers/` holds what differs by the project's
+A layer in `plugins/ainvil/layers/` holds what differs by the project's
 language, its release target or the front end that the session runs in,
 and config picks the layer. A layer is neither a plugin of its own nor a
 project override. A plugin is a unit of installation, and every layer is
@@ -167,7 +167,7 @@ written here; what varies between installs is which layer applies.
 
 ## Pi
 
-Pi runs the same plugin through one extension, `plugins/wf/pi/extension.js`.
+Pi runs the same plugin through one extension, `plugins/ainvil/pi/extension.js`.
 The repo's root `package.json` declares it, with the skills, as a pi
 package. Nothing exists twice:
 
@@ -218,7 +218,7 @@ package. Nothing exists twice:
 ## Rules
 
 - A Claude Code plugin cannot ship `.claude/rules/` files, so the
-  `wf` plugin's rules load through its SessionStart hook
+  `ainvil` plugin's rules load through its SessionStart hook
   (`hooks/hooks.json`, matcher `startup|clear|compact`: not `resume`, where
   the earlier copy is still in the conversation). The hook runs
   `render.mjs --rules <n>`, which renders `rules/*.md.njk` with the profile
@@ -247,7 +247,7 @@ package. Nothing exists twice:
   rule matches none of them.
 - The same modes with `--project` take the project's own rules from
   `rules/` in its settings directory (`*.md` verbatim, `*.md.njk`
-  rendered), labelled "Project rule"; the `wf` plugin's hooks run
+  rendered), labelled "Project rule"; the `ainvil` plugin's hooks run
   them, with markers of their own. Claude Code reads `.claude/rules` only
   where a session starts, and the settings directory is found from below.
 - A rule belongs here when it must hold outside any skill (a skill counts

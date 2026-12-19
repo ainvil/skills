@@ -1,4 +1,4 @@
-// The wf plugin in pi. The Claude Code plugin is the source. This extension
+// The ainvil plugin in pi. The Claude Code plugin is the source. This extension
 // reads the plugin's hooks/hooks.json and runs the same commands on pi's
 // events, with the JSON that Claude Code would pass them. It also treats the
 // plugin's skills as Claude Code does. Neither the hooks' logic nor the
@@ -26,7 +26,7 @@
 //                           runs and is replaced by its output
 //
 // Every command also gets two variables. PI_CODING_AGENT=true makes the
-// renderer pick the pi front end. WF_MODELS holds the model of each tier
+// renderer pick the pi front end. AINVIL_MODELS holds the model of each tier
 // for the subagents, which run on another provider than the session's if
 // the user has one (see subagentModels in ../scripts/models.mjs).
 import { spawn } from "node:child_process";
@@ -63,7 +63,7 @@ function parseJson(s) {
 // stderr as the reason; JSON carries a decision, a reason and context for
 // the model; any other stdout is plain text.
 export function outcome(r) {
-  if (r.code === 2) return { context: [], deny: r.stderr.trim() || "A hook of the wf plugin blocked this call.", ask: null, text: "" };
+  if (r.code === 2) return { context: [], deny: r.stderr.trim() || "A hook of the ainvil plugin blocked this call.", ask: null, text: "" };
   const j = parseJson(r.stdout);
   if (!j) return { context: [], deny: null, ask: null, text: r.code === 0 ? r.stdout.trim() : "" };
   const h = j.hookSpecificOutput || {};
@@ -71,7 +71,7 @@ export function outcome(r) {
   const reason = h.permissionDecisionReason || j.reason || "";
   return {
     context: h.additionalContext ? [h.additionalContext] : [],
-    deny: decision === "deny" ? reason || "A hook of the wf plugin blocked this call." : null,
+    deny: decision === "deny" ? reason || "A hook of the ainvil plugin blocked this call." : null,
     ask: decision === "ask" ? reason : null,
     text: "",
   };
@@ -117,7 +117,7 @@ function ownSkill(file) {
   } catch { return ""; }
 }
 
-export default function wf(pi) {
+export default function ainvil(pi) {
   pi.registerTool({
     name: "set_session_title",
     label: "Set session title",
@@ -152,7 +152,7 @@ export default function wf(pi) {
         child = spawn("bash", ["-c", command], {
           cwd: ctx.cwd,
           env: { ...process.env, CLAUDE_PLUGIN_ROOT: pluginRoot, CLAUDE_PROJECT_DIR: ctx.cwd,
-            PI_CODING_AGENT: "true", WF_MODELS: JSON.stringify(state.models), ...env },
+            PI_CODING_AGENT: "true", AINVIL_MODELS: JSON.stringify(state.models), ...env },
         });
       } catch (e) { resolve({ code: -1, stdout: "", stderr: String(e) }); return; }
       const timer = setTimeout(() => { child.kill("SIGTERM"); finish(-1); }, timeout * 1000);
@@ -186,7 +186,7 @@ export default function wf(pi) {
   // the system-prompt section that before_agent_start sets on every run.
   async function sessionStart(source, ctx) {
     await resolveModels(ctx);
-    const dir = path.join(os.tmpdir(), "wf-pi-env");
+    const dir = path.join(os.tmpdir(), "ainvil-pi-env");
     fs.mkdirSync(dir, { recursive: true });
     const envFile = path.join(dir, `${ctx.sessionManager.getSessionId()}.sh`);
     fs.writeFileSync(envFile, "");
@@ -208,7 +208,7 @@ export default function wf(pi) {
   pi.on("model_select", (_event, ctx) => resolveModels(ctx));
 
   pi.on("before_agent_start", (event) => {
-    if (state.context) event.systemPromptOptions.sections["wf-plugin"] = state.context;
+    if (state.context) event.systemPromptOptions.sections["ainvil-plugin"] = state.context;
   });
 
   pi.on("input", async (event, ctx) => {
@@ -230,8 +230,8 @@ export default function wf(pi) {
       notes.push(...o.context);
       if (o.deny) return { block: true, reason: o.deny };
       if (o.ask !== null) {
-        const ok = ctx.hasUI && await ctx.ui.confirm("The wf plugin asks before this call", o.ask || `${name}: ${input.command || input.file_path}`);
-        if (!ok) return { block: true, reason: o.ask || "A hook of the wf plugin asks for the user's approval, which this call did not get." };
+        const ok = ctx.hasUI && await ctx.ui.confirm("The ainvil plugin asks before this call", o.ask || `${name}: ${input.command || input.file_path}`);
+        if (!ok) return { block: true, reason: o.ask || "A hook of the ainvil plugin asks for the user's approval, which this call did not get." };
       }
     }
     if (notes.length) state.notes.set(event.toolCallId, notes);

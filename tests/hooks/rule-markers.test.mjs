@@ -2,7 +2,7 @@
 // trigger (PreToolUse on Bash) and the path trigger (PostToolUse), run as
 // Claude Code runs them, with the hook's JSON on stdin. Run with
 // `node --test tests/hooks/rule-markers.test.mjs`; it needs the renderer's
-// packages (npm ci in plugins/wf).
+// packages (npm ci in plugins/ainvil).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -12,8 +12,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const render = path.join(root, "plugins", "wf", "scripts", "render.mjs");
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "wf-markers-test-"));
+const render = path.join(root, "plugins", "ainvil", "scripts", "render.mjs");
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "ainvil-markers-test-"));
 const env = { ...process.env, TMPDIR: scratch, CLAUDE_SKILLS_USER_CONFIG: path.join(scratch, "no-user.yml") };
 
 const hook = (args, event) => execFileSync("node", [render, ...args], { cwd: scratch, env, encoding: "utf8", input: JSON.stringify(event) }).trim();
