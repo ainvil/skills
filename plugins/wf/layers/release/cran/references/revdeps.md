@@ -18,7 +18,9 @@ revdepcheck::revdep_check("worktrees/<pkg>", num_workers = 4)
 ```
 
 Read `revdep/README.md` and `revdep/problems.md`; `revdep/cran.md` is written to be pasted into `cran-comments.md`.
-Commit those summaries with the prep, as the tidyverse flow does: the ignore entries keep the bulky parts out, and an untracked summary would stop `/merge` from removing the worktree.
+Commit those summaries with the prep, as the tidyverse flow does.
+The ignore entries keep the bulky parts out.
+An untracked summary would stop `/work clean` from removing the worktree.
 Skip `revdepcheck::cloud_check()`, which wants Posit infrastructure.
 
 A dependent with too large a tree to check locally is what CI jobs are for; adding them is a change of its own, not part of a release.
