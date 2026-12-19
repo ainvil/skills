@@ -54,9 +54,13 @@ The hard-wrap check does not run, since source files keep one sentence per
 line. If the case check finds something, the judge does not run. Otherwise
 the judge runs three times in parallel. A finding counts only if at least
 two runs report it, because the judge's verdicts on the same text vary from
-run to run. If one run alone decided the check, it could pass locally and
-fail in the merge queue. With findings it prints them and exits 1; without,
-it prints "clean" and exits 0; if it cannot run, it says why and exits 2."""
+run to run. With findings it prints them and exits 1; without, it prints
+"clean" and exits 0; if it cannot run, it says why and exits 2.
+
+Run as `gh-prose-check.py --diff-mechanical <repo> <base>`, it runs only the
+case check on the change, and never the judge. Two runs on the same change
+then give the same verdict, so the merge queue can fail a PR on it.
+The output and the exit codes are those of --diff."""
 
 import difflib
 import glob
@@ -290,7 +294,9 @@ def letters(text):
     return re.sub(r"[^0-9a-z]", "", text.lower())
 
 
-def check_diff(repo, base, message_file=None):
+def check_diff(repo, base, message_file=None, mechanical_only=False):
+    """Checks the lines that a change adds, and its commit message if one is
+    given. With mechanical_only, the judge does not run."""
     try:
         added = added_lines(repo, base)
     except (subprocess.CalledProcessError, FileNotFoundError) as e:
@@ -334,8 +340,12 @@ def check_diff(repo, base, message_file=None):
         # its verdict would not matter.
         for f in findings:
             print("- " + f)
-        print("The writing habits were not judged. Fix these first, then run the check again.")
+        if not mechanical_only:
+            print("The writing habits were not judged. Fix these first, then run the check again.")
         return 1
+    if mechanical_only:
+        print("clean")
+        return 0
     sections = {"file path=\"" + p + "\"": "\n".join(t for _, t in l) for p, l in added.items()}
     if message.strip():
         sections["commit-message"] = message
@@ -602,10 +612,13 @@ def main():
         put_on_path()
     elif len(sys.argv) > 1 and sys.argv[1] == "--diff" and len(sys.argv) in (4, 5):
         sys.exit(check_diff(*sys.argv[2:]))
+    elif len(sys.argv) > 1 and sys.argv[1] == "--diff-mechanical" and len(sys.argv) == 4:
+        sys.exit(check_diff(*sys.argv[2:], mechanical_only=True))
     elif len(sys.argv) > 2 and sys.argv[1] == "--draft":
         sys.exit(check_draft(sys.argv[2:]))
     else:
-        print("usage: gh-prose-check.py --diff <repo> <base> [<message file>] | --draft <gh args> | --gh <gh args> | --path")
+        print("usage: gh-prose-check.py --diff <repo> <base> [<message file>] | "
+              "--diff-mechanical <repo> <base> | --draft <gh args> | --gh <gh args> | --path")
         sys.exit(2)
 
 

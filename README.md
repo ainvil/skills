@@ -171,7 +171,9 @@ node tools/check-pi.mjs
 ```
 
 The script `tools/validate.sh` runs `claude plugin validate` on the marketplace and the plugin and fails on any warning but the missing version, which the plugins leave out on purpose.
-In the merge queue, each PR also gets a prose check of the lines it adds and of its commit messages (the `prose` job in `.github/workflows/check.yml`).
+In the merge queue, the `prose` job in `.github/workflows/check.yml` also checks how the sentences that a PR adds start.
+The `judge` job has a model check the same lines against the writing habits.
+Its findings do not fail the PR, because they vary between runs on the same text.
 
 ## Evals
 

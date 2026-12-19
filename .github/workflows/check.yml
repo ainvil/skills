@@ -43,9 +43,27 @@ jobs:
 
   prose:
     name: Prose check of the change
+    # Only in the merge queue. On a PR the job is skipped. A required check
+    # counts a skipped job as passed, so the PR can be queued. The job does not
+    # run a model, so it gives the same verdict on every run.
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check how the added sentences start
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: python3 plugins/wf/scripts/gh-prose-check.py --diff-mechanical . "$BASE_SHA"
+
+  judge:
+    # The judge's verdicts on the same text vary between runs, so this job must
+    # not be a required check, and a finding does not fail it.
+    name: Judge's findings on the change (advisory)
     # Only in the merge queue: a PR's code gets a Claude token only once
-    # someone who may merge has queued it. On a PR the job is skipped, which a
-    # required check counts as passed, so the PR can be queued.
+    # someone who may merge has queued it.
     if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     permissions:
@@ -62,6 +80,9 @@ jobs:
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code@2.1.337
       - name: Judge the added lines
+        continue-on-error: true
+        # With this shell, a failure in a pipe fails the step.
+        shell: bash
         env:
           RULE: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
           ORG: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
@@ -89,4 +110,5 @@ jobs:
           # checks a commit message when it is written.
           # The short-lived token reaches only this one process.
           ANTHROPIC_AUTH_TOKEN="$ACCESS" \
-            python3 plugins/wf/scripts/gh-prose-check.py --diff . "$BASE_SHA"
+            python3 plugins/wf/scripts/gh-prose-check.py --diff . "$BASE_SHA" |
+            tee -a "$GITHUB_STEP_SUMMARY"
