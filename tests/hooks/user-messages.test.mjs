@@ -86,8 +86,14 @@ test("keeps the start and the end of a long message", () => {
   assert.match(text, /^START[^]*characters left out[^]*END$/);
 });
 
-test("skips an incomplete last line, and fails if it finds no message", () => {
-  assert.equal(run(transcript(user("hi"), '{"type":"us')).messages.length, 1);
+test("names a line that it cannot parse, and prints the messages after it", () => {
+  const file = transcript(user("half an emoji \ud83d"), '{"type":"us', user("later"));
+  const r = run(file);
+  assert.deepEqual(r.messages.map((m) => m[1]), ["half an emoji ?", "later"]);
+  assert.equal(r.err.trim(), `${file}:2: skipped, not valid JSON`);
+});
+
+test("fails if it finds no message", () => {
   const none = run(transcript(result("output")));
   assert.equal(none.code, 1);
   assert.match(none.err, /No message of the user/);

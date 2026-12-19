@@ -73,6 +73,8 @@ def shorten(text):
 def main(paths):
     if not paths:
         sys.exit(__doc__)
+    # A transcript can hold half of an emoji, which UTF-8 cannot encode.
+    sys.stdout.reconfigure(errors="replace")
     count = 0
     for path in paths:
         with open(path, encoding="utf-8", errors="replace") as lines:
@@ -80,7 +82,9 @@ def main(paths):
                 try:
                     record = json.loads(line)
                 except json.JSONDecodeError:
-                    continue  # The last line of a session that still runs can be incomplete.
+                    # The last line of a session that still runs can be incomplete. Any other such line is damaged.
+                    print(f"{path}:{number}: skipped, not valid JSON", file=sys.stderr)
+                    continue
                 text = REMINDER.sub("", user_text(record)).strip()
                 if text:
                     count += 1
