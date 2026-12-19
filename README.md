@@ -214,6 +214,12 @@ Run the cases of a skill before and after changing it, and compare the two resul
 The runs cost real tokens, so CI does not run them.
 Both harnesses need the renderer's packages (`npm ci` in `plugins/wf`).
 
+A skill renders its text with a shell command, and `claude plugin eval` denies that command unless the run grants Bash with `--allow-tools Bash`.
+Without the grant, a skill still fires, but Claude does not see the skill's text.
+Only the cases that test whether a skill loads then give a valid score.
+With the grant, Claude Code refuses to run unless it can start [its sandbox](https://code.claude.com/docs/en/sandboxing).
+The pi runner needs neither.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
