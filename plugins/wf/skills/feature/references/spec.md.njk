@@ -1,46 +1,22 @@
 {% set specs = project.specs.repo or "<owner>/<repo>" %}
 {% set category = project.specs.category %}
 {% set scratch = (project.task_envs | home) + "/<id>/scratch" %}
-{% block intro %}
-A spec is one document: the body of a discussion in the `{{ category }}` category of `{{ specs }}`'s Discussions.
-{% if not project.specs.repo %}
-Here `<owner>/<repo>` is the working directory's repo, as `gh repo view --json nameWithOwner --jq .nameWithOwner` prints it.
-{% endif %}
+# Specs
+
+A spec is the body of one discussion in the `{{ category }}` category of `{{ specs }}`'s Discussions.
 Nothing is written anywhere else.
-A small change in one repo needs no spec: `/fix` it.
-A change too big for one document, which needs designs of its own across repos, is a rewrite: `/rewrite` plans it as a tree of pages, and turns each part into a spec once the part is settled.
-
-Ask every question in plain text and let the user answer in-line.
-{% endblock %}
-
-{% block starting %}
-## Starting
-
-The argument is a spec's number or URL, or a topic.
-
-- **A number or URL:** resume that spec (see [Revising](#revising)).
-- **A topic:** look for an existing spec first, and resume it if one matches.
-  Search the open issues of the repos it touches as well: an issue that already asks for the change may make the spec unneeded.
-
-  ```sh
-  gh discussion list -R {{ specs }} --category {{ category }} \
-    --state all --search "<keywords>" --json number,title,closed \
-    --jq '.discussions[]'
-  ```
-
-- **Nothing:** ask what the spec is about.
 
 GitHub may give a spec's URL in the form `github.com/orgs/<owner>/discussions/<n>`, which `gh` cannot open.
 Take the number from the end and pass the repo: `gh discussion view <n> -R {{ specs }}`.
-{% endblock %}
 
-{% block document %}
 ## The document
 
 ```markdown
 ## Problem
 
-What is wrong or missing, and what must hold once it is solved, concretely enough to check.
+What is wrong or missing.
+
+What must hold once it is solved, as a numbered list of conditions.
 
 ## Proposal
 
@@ -52,8 +28,8 @@ The approaches weighed, one line each, and why this one won.
 
 ## Work
 
-- Add a `visible` flag to the server contract in `core`
-- Pause rendering of off-screen panels in `ui`
+- Add a `visible` flag to the server contract in `core`; prepares for the next item
+- Pause rendering of off-screen panels in `ui`; meets condition 1, checked in the panel tests; waits on the first item
 
 <details><summary>Notes for implementers</summary>
 
@@ -65,18 +41,17 @@ Facts an implementer would otherwise have to rediscover.
 - **The headings are fixed,** so every spec reads the same way.
   What goes under them is free-form: the lines in the template are prompts, not text to keep.
 - **Problem** says who is affected, what happens today (checked in the code, not assumed), what should happen, and why now.
-  It ends with what must hold once the problem is solved, each item a statement that a test or a measurement could prove false.
-  "Faster" is not one; "the first paint of the largest example takes no longer than today" is.
-- **Approaches** is one line per approach that was weighed, as agreed in the flow below.
+  It ends with the conditions agreed in step 1 of the skill, numbered so that a Work item can cite one.
+- **Approaches** is one line per approach that was weighed, as agreed in step 1.
   A spec with only one plausible approach leaves the section out.
-- **Work** has one item per future issue: the change, led by a verb, naming its repo.
+- **Work** has one item per issue of the split in step 3: the change, led by a verb, naming its repo.
+  The item names the condition that it meets and where a test checks it, or the item that it prepares for.
+  It also names each item that it waits on, and stands below those items in the list.
   Once its issue exists, the item ends with the ref, as in `(<owner>/<repo>#412)`.
 - **The notes block** is optional and collapsed, so people skip it and agents read it: code pointers, edge cases, constraints, data shapes, and what must not change.
   It is never a draft of the code.
 - **The title** is a short name for the change, such as "Lazy evaluation for off-screen panels".
-{% endblock %}
 
-{% block writing %}
 ## Writing for two readers
 
 People review a spec and want it short.
@@ -101,29 +76,21 @@ Serve both with density: more facts per sentence, not more sentences.
 Before showing a draft, run `python3 {{ plugin_root }}/scripts/case-audit.py` on it.
 Then reread each sentence and ask what a reader would lose without it.
 If nothing, cut it.
-{% endblock %}
 
-{% block flow %}
-## Flow
+## Drafting and posting
 
-1. **Problem first.** Talk the problem through before any solution.
-   Do not draft or debate the proposal until the user agrees that the problem is stated right; a forward reference ("that's for the proposal") is fine.
-2. **Ask in rounds.** Each round asks every question whose prerequisites are settled, each with the answer you recommend, worded so that "yes" accepts it.
-   Look facts up in the code and the issues yourself; ask the user only what needs their judgement.
-3. **Approaches before the proposal.** Once the problem is agreed, lay out two or three real approaches in a message of their own, each with its trade-offs, and recommend one.
-   Draft the Proposal only once the user has picked.
-4. **Draft** the whole document to `spec.md` in the env's scratch directory, `{{ scratch }}/`, where the user can open it while you iterate.
+1. **Draft** the whole document to `spec.md` in the env's scratch directory, `{{ scratch }}/`, where the user can open it while you iterate.
    A session without an env creates one first, named after the spec (`/work create <slug>`).
    Iterate on the file, not in the chat.
    If the draft grows past what one document can hold, stop and say so: it may be a rewrite for `/rewrite`.
-5. **Have the draft read by an implementer** before you call it ready.
+2. **Have the draft read by an implementer** before you call it ready.
    Give a fresh subagent only the draft's path, and ask it to read the draft as the agent that will implement its Work items and to list every question it would have to ask.
    Sort its questions into three groups:
    1. Those the draft already answers: make the answer easier to find, or leave the text alone.
    2. Those you can settle from the code: settle them in the draft, and tell the user they are your call.
    3. Those only the user can settle: ask them, in one round.
-6. **Post only when the user calls it ready,** all of it at once.
-   Re-run the search from [Starting](#starting) first, in case someone posted the same spec meanwhile.
+3. **Post only when the user calls it ready,** all of it at once.
+   Re-run the search from the skill's section "Starting" first, in case someone posted the same spec meanwhile.
 
    ```sh
    gh discussion create -R {{ specs }} --category {{ category }} \
@@ -131,33 +98,9 @@ If nothing, cut it.
    ```
 
    Give the user the URL.
-7. **Open the issues** once the user says the spec is settled (next section).
-{% endblock %}
 
-{% block issues %}
-## Opening the issues
+Then go on to step 5 of the skill, which files the issues.
 
-Once the user says the spec is settled, often right after posting, turn each Work item into an issue in the repo it names.
-An item that already ends in an issue ref has one; skip it.
-
-- **Title:** the item, reworded to stand alone if needed.
-- **Body:** what changes in this repo and why, drawn from the spec, plus whatever in the notes block concerns this repo, written by the rules above.
-  Name what must not change, if the spec says so.
-  If the spec defines a term that the glossary lacks, the first issue that uses the term repeats the definition and says that its PR adds the entry.
-  End with the line `Spec: <discussion URL>`, so that whoever picks the issue up can read the reasoning behind it.
-
-Show the user all drafts together, rendered, and create them on one go-ahead.
-Right before creating, re-run the duplicate check of the `issue-duplicates` rule on each repo, and if an existing issue already covers an item, link that one instead.
-
-```sh
-gh issue create -R <owner>/<repo> --title "<title>" --body-file {{ scratch }}/<repo>.md
-```
-
-Then end each item with its issue's ref and update the body as in [Revising](#revising).
-Finish by listing the issues, each with the `/fix <n>` to run from its repo.
-{% endblock %}
-
-{% block revising %}
 ## Revising
 
 ```sh
@@ -180,9 +123,7 @@ gh discussion view <n> -R {{ specs }} --comments -L 100
 
 - **When you revise what an open issue asks for,** update that issue too.
 - **Replies on the thread** go up only when the user asks for one.
-{% endblock %}
 
-{% block closing %}
 ## Closing
 
 Closing is the user's call, made in conversation.
@@ -199,24 +140,9 @@ gh api graphql -f id="$ID" -f query='mutation($id: ID!) {
 Pass `OUTDATED` instead of `RESOLVED` for a dropped spec.
 The `reopenDiscussion` mutation, with the same id, undoes either.
 Neither has a `gh discussion` command of its own.
-{% endblock %}
 
-{% block from_rewrite %}
 ## Specs from a rewrite
 
 A spec whose body links a part of a rewrite was made from that part by `/rewrite`.
 It holds the part's Work list and links the pages for the design, so a change to the design goes to the pages, through `/rewrite`, and the spec changes only when the Work list does.
 Its issues carry the rewrite's label and footer, and it closes together with the part: load the `rewrite` skill before opening its issues or closing it.
-{% endblock %}
-
-{% block session_title %}
-{% if titles %}
-## Session title
-
-{% set stage = "Spec <slug>: drafting" %}
-{% include setup_file("stage.njk") %}
-
-Then `draft ready` while the draft waits on the user.
-Once the spec is posted, name it by its number: `Spec <repo>#<n>: drafting`.
-{% endif %}
-{% endblock %}
