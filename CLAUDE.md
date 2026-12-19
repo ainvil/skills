@@ -206,9 +206,12 @@ package. Nothing exists twice:
   the list is empty, it is the first provider that the user signed in to.
   A skill never names a model ID.
 - **Checks:** `node --test tests/pi/extension.test.mjs` drives the
-  extension through a stand-in for pi's API; `node tools/check-pi.mjs
-  <pi-ai dir>` checks the root package and the tier patterns against pi's
-  registry. CI runs both.
+  extension through a stand-in for pi's API; `node --test
+  tests/pi/session.test.mjs` installs the package and its companion pi
+  packages into a throwaway HOME and drives a real pi session with a
+  scripted model; `node tools/check-pi.mjs <pi-ai dir>` checks the root
+  package and the tier patterns against pi's registry. CI runs all three,
+  with pi and the companion packages pinned in `check.yml`.
 
 ## Rules
 

@@ -150,7 +150,7 @@ The `contribute` skill takes an accepted habit to this repo as a PR.
 CONTRIBUTING.md                   how a change is edited, checked and reviewed before its PR
 package.json                      the pi package: the extension and the skills below
 tests/hooks/                      the prose check's tests, against stand-ins for its judge and for gh
-tests/pi/                         the extension's tests, against a stand-in for pi
+tests/pi/                         the extension's tests, against a stand-in and in a real pi session
 tools/pi-eval.mjs                 runs the eval cases below in pi
 plugins/wf/
   .claude-plugin/plugin.json      name, description
@@ -162,6 +162,7 @@ plugins/wf/
   hooks/hooks.json                the hooks (rules, guards, compaction, the PATH for gh's stand-in)
   shims/gh                        the prose check's stand-in for gh, first on PATH
   pi/extension.js                 the plugin in pi: runs hooks.json and the skills' injections
+  pi/tools.mjs                    Claude Code's name and input for each of pi's built-in tools
   models.yml                      the model tiers and each provider's family
   scripts/                        the renderer, the guards and helpers the rules name
   evals/<skill>/<case>/           eval cases: a prompt and its graders, run in Claude Code and in pi
@@ -179,6 +180,7 @@ tools/validate.sh
 tools/install-check.sh
 node --test tests/hooks/gh-prose-check.test.mjs
 node --test tests/pi/extension.test.mjs
+node --test tests/pi/session.test.mjs
 node tools/check-pi.mjs
 ```
 
