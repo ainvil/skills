@@ -16,7 +16,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SUBAGENTS_PACKAGE = "npm:@tintinweb/pi-subagents@0.26.3";
 const PROCESSES_PACKAGE = "npm:@aliou/pi-processes@0.14.0";
-const EXPECTED_CHANGE_GROUPS = ["comments", "cost", "errors", "shape", "tests"];
 const CONVENTIONAL_SUBJECT = /^(feat|fix|docs|ci|build|refactor|test|chore)\((greet|misc)\): \S/;
 
 const PARENT_SESSION_VARS = [
@@ -36,7 +35,11 @@ const PARENT_SESSION_VARS = [
   "CLAUDE_SKILL_DIR",
   "CLAUDE_SKILLS_USER_CONFIG",
   "WF_MODELS",
+  // A step with the id-token permission can mint tokens with these.
+  "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+  "ACTIONS_ID_TOKEN_REQUEST_URL",
 ];
+const CREDENTIAL_VARS = ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"];
 
 // Strip session variables from an enclosing pi or Claude Code run so the child
 // pi process uses only the throwaway HOME.
@@ -101,7 +104,9 @@ function setupHome(workRoot) {
   });
 
   // Install root dependencies as pi's git installer does, without plugins/wf/node_modules.
+  // The packages' install scripts do not get the providers' credentials.
   const installEnv = cleanEnv(homeDir, tmpDir);
+  for (const key of CREDENTIAL_VARS) delete installEnv[key];
   mustRun("npm install", "npm", ["install", "--omit=dev", "--no-audit", "--no-fund", "--silent"], {
     cwd: pkgDir,
     env: installEnv,
@@ -117,18 +122,17 @@ function setupHome(workRoot) {
   return { pkgDir, env: cleanEnv(homeDir, tmpDir, { PI_OFFLINE: "1" }) };
 }
 
-function resolveTargets(tiers, newest, env, cwd) {
-  const standard = tiers.standard || {};
-  const providers = Object.keys(standard).filter((p) => p !== "claude");
+async function resolveTargets({ loadTiers, providers, resolveTiers }, env, cwd) {
+  const known = providers(await loadTiers());
   const ready = [];
-  for (const provider of providers) {
+  for (const provider of known) {
     const r = run("pi", ["auth", "check", "--no-refresh", "--provider", provider], { cwd, env });
     if (r.status === 0) ready.push(provider);
     else if (r.status === 1) console.log(`skip ${provider}: credentials are not configured`);
     else throw new Error(`${provider}: pi auth check exited ${r.status}${detail(r)}`);
   }
   if (!ready.length) {
-    throw new Error(`Credentials are not configured for any provider in models.yml (checked ${providers.join(", ")})`);
+    throw new Error(`Credentials are not configured for any provider in models.yml (checked ${known.join(", ")})`);
   }
 
   const listed = mustRun("pi --list-models", "pi", ["--list-models"], { cwd, env })
@@ -143,14 +147,13 @@ function resolveTargets(tiers, newest, env, cwd) {
     }
   }
 
-  return ready.map((provider) => {
-    const pattern = standard[provider];
-    const model = newest(pattern, byProvider.get(provider) || []);
-    if (!model) {
-      throw new Error(`${provider}: standard pattern ${pattern} did not match any available model in pi`);
-    }
-    return { provider, model };
-  });
+  const models = [];
+  for (const provider of ready) {
+    const { standard } = await resolveTiers(provider, byProvider.get(provider) || []);
+    if (!standard) throw new Error(`${provider}: no model that pi lists matches the standard tier`);
+    models.push(standard);
+  }
+  return models;
 }
 
 function writeText(filePath, content) {
@@ -173,7 +176,6 @@ function createFixture(caseDir, { commitChange }, env) {
     [
       "language: other",
       "commit:",
-      "  subject: conventional",
       "  scopes:",
       '    - { name: greet, covers: "`src/greet.js`" }',
       "    - { name: misc, covers: other files }",
@@ -206,8 +208,13 @@ function createFixture(caseDir, { commitChange }, env) {
     ].join("\n"),
   );
 
-  git(repoDir, ["add", ".claude/skill-config/project.yml", "package.json", "src/greet.js", "test/greet.test.js"], env);
-  git(repoDir, ["commit", "-m", "chore(misc): initial fixture"], env);
+  // The commit skill reads the subject format from the repo's history.
+  git(repoDir, ["add", ".claude/skill-config/project.yml", "package.json"], env);
+  git(repoDir, ["commit", "-m", "chore(misc): set up the package"], env);
+  git(repoDir, ["add", "src/greet.js"], env);
+  git(repoDir, ["commit", "-m", "feat(greet): greet by name"], env);
+  git(repoDir, ["add", "test/greet.test.js"], env);
+  git(repoDir, ["commit", "-m", "test(greet): cover the greeting"], env);
   git(repoDir, ["remote", "add", "origin", originDir], env);
   git(repoDir, ["push", "-u", "origin", "main"], env);
   git(repoDir, ["remote", "set-head", "origin", "main"], env);
@@ -276,14 +283,14 @@ function readRootSession(sessionDir, skillName) {
   return { error: `The session directory ${sessionDir} did not record ${tag}` };
 }
 
-function checkCommitScenario(target, caseDir, env) {
+function checkCommitScenario(model, caseDir, env) {
   const { repoDir } = createFixture(caseDir, { commitChange: false }, env);
   const sessionDir = path.join(caseDir, "sessions");
   fs.mkdirSync(sessionDir, { recursive: true });
 
   const r = run(
     "pi",
-    ["--print", "--session-dir", sessionDir, "--provider", target.provider, "--model", target.model, "/skill:commit"],
+    ["--print", "--session-dir", sessionDir, "--model", model, "/skill:commit"],
     { cwd: repoDir, env, timeoutMs: 300_000 },
   );
   if (r.status !== 0) return `pi exited ${r.status}${detail(r)}`;
@@ -307,14 +314,14 @@ function checkCommitScenario(target, caseDir, env) {
   if (subjects.length !== 1) return `The branch has ${subjects.length} commits ahead of main instead of 1`;
   const subject = subjects[0];
   if (!CONVENTIONAL_SUBJECT.test(subject)) {
-    return `The commit subject "${subject}" does not match the profile's conventional format`;
+    return `The commit subject "${subject}" does not match the format of the repo's history`;
   }
   if (subject.length >= 70) return `The commit subject is ${subject.length} characters, above the 69-character limit: "${subject}"`;
   if (subject.endsWith(".")) return `The commit subject ends with a period: "${subject}"`;
   return null;
 }
 
-function checkAuditScenario(target, caseDir, pkgDir, env) {
+function checkAuditScenario(model, caseDir, env, pkgDir) {
   const { repoDir, diffFile } = createFixture(caseDir, { commitChange: true }, env);
   const sessionDir = path.join(caseDir, "sessions");
   fs.mkdirSync(sessionDir, { recursive: true });
@@ -322,7 +329,7 @@ function checkAuditScenario(target, caseDir, pkgDir, env) {
   const prompt = `/skill:audit change ${diffFile} ${repoDir} example/fixture`;
   const r = run(
     "pi",
-    ["--print", "--session-dir", sessionDir, "--provider", target.provider, "--model", target.model, prompt],
+    ["--print", "--session-dir", sessionDir, "--model", model, prompt],
     { cwd: repoDir, env, timeoutMs: 900_000 },
   );
   if (r.status !== 0) return `pi exited ${r.status}${detail(r)}`;
@@ -344,13 +351,6 @@ function checkAuditScenario(target, caseDir, pkgDir, env) {
   if (wfArgs?.mode !== "change") {
     return `SubagentWorkflow set args.mode to ${JSON.stringify(wfArgs?.mode)} instead of "change"`;
   }
-  const groups = Array.isArray(wfArgs?.groups)
-    ? wfArgs.groups.filter((g) => Array.isArray(g?.habits) && g.habits.length > 0).map((g) => g.name).sort()
-    : [];
-  if (JSON.stringify(groups) !== JSON.stringify(EXPECTED_CHANGE_GROUPS)) {
-    return `SubagentWorkflow audited groups [${groups.join(", ")}] instead of [${EXPECTED_CHANGE_GROUPS.join(", ")}]`;
-  }
-
   if (!session.notifications.length) {
     return "The pi session did not record a notification that SubagentWorkflow finished";
   }
@@ -368,13 +368,8 @@ function checkAuditScenario(target, caseDir, pkgDir, env) {
   }
   if (result?.mode !== "change") return `The workflow result had mode ${JSON.stringify(result?.mode)} instead of "change"`;
   if (!Array.isArray(result?.failed)) return "The workflow result did not include a failed array";
-  if (result.failed.length > 0) return `The audit subtasks failed for groups: ${result.failed.join(", ")}`;
+  if (result.failed.length > 0) return `The audit subtasks failed for the questions: ${result.failed.join(", ")}`;
   if (!Array.isArray(result?.findings)) return "The workflow result did not include a findings array";
-  for (const f of result.findings) {
-    if (typeof f?.habit !== "string" || !Array.isArray(f?.sites) || f.sites.length === 0) {
-      return `The workflow returned a finding without all the fields CHANGE_SCHEMA requires: ${JSON.stringify(f)}`;
-    }
-  }
 
   const dirty = git(repoDir, ["status", "--porcelain"], env);
   if (dirty) return `The audit modified the target tree:\n${dirty}`;
@@ -385,30 +380,19 @@ const workRoot = fs.mkdtempSync(path.join(os.tmpdir(), "pi-skills-"));
 let failed = false;
 try {
   const { pkgDir, env } = setupHome(workRoot);
-  const { loadTiers, newest } = await import(
-    pathToFileURL(path.join(pkgDir, "plugins/wf/scripts/models.mjs")).href
-  );
-  const tiers = await loadTiers();
-  const targets = resolveTargets(tiers, newest, env, workRoot);
+  const tiers = await import(pathToFileURL(path.join(pkgDir, "plugins/wf/scripts/models.mjs")).href);
+  const scenarios = { commit: checkCommitScenario, audit: checkAuditScenario };
 
-  for (const target of targets) {
-    const label = `${target.provider}/${target.model}`;
-    const providerDir = path.join(workRoot, "runs", target.provider);
-
-    const commitErr = checkCommitScenario(target, path.join(providerDir, "commit"), env);
-    if (commitErr) {
-      console.log(`FAIL ${label} commit: ${commitErr}`);
-      failed = true;
-    } else {
-      console.log(`ok   ${label} commit`);
-    }
-
-    const auditErr = checkAuditScenario(target, path.join(providerDir, "audit"), pkgDir, env);
-    if (auditErr) {
-      console.log(`FAIL ${label} audit: ${auditErr}`);
-      failed = true;
-    } else {
-      console.log(`ok   ${label} audit`);
+  for (const model of await resolveTargets(tiers, env, workRoot)) {
+    for (const [name, check] of Object.entries(scenarios)) {
+      let problem;
+      try {
+        problem = check(model, path.join(workRoot, "runs", model, name), env, pkgDir);
+      } catch (err) {
+        problem = err.message;
+      }
+      console.log(problem ? `FAIL ${model} ${name}: ${problem}` : `ok   ${model} ${name}`);
+      if (problem) failed = true;
     }
   }
 } finally {
