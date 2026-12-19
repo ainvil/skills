@@ -21,8 +21,8 @@ const fail = (text) => { console.error(text); process.exit(1); };
 if (poll.error) fail(poll.error);
 if (process.argv[3] === "view") { console.log(poll.head + " " + (poll.mergeable || "MERGEABLE") + " main"); process.exit(0); }
 if (process.argv[2] === "api") {
-  if (poll.apiError) fail(poll.apiError);
   const ruleset = process.argv.some((a) => a.endsWith("/rules/branches/main"));
+  if (poll.apiError && ruleset === (poll.apiFails === "ruleset")) fail(poll.apiError);
   const names = (ruleset ? poll.ruleset : poll.classic) || [];
   if (names.length) console.log(names.join("\\n"));
   process.exit(0);
@@ -111,8 +111,10 @@ test("with --required, a required check that starts late is waited for", () => {
 });
 
 test("with --required, unreadable requirements are an API error, not green", () => {
-  const r = wait([{ ...on(check("test", "pass")), apiError: "HTTP 403" }], "--required");
-  assert.deepEqual([r.code, r.out], [6, "API error: HTTP 403"]);
+  for (const apiFails of ["ruleset", "classic"]) {
+    const r = wait([{ ...on(check("test", "pass")), ruleset: ["all"], apiError: "HTTP 403", apiFails }], "--required");
+    assert.deepEqual([r.code, r.out], [6, "API error: HTTP 403"]);
+  }
 });
 
 test("no checks, a conflict and an API error have outcomes of their own", () => {

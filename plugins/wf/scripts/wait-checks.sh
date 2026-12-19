@@ -47,11 +47,15 @@ checks() {
 # Prints the name of each check that the branch $1 requires, one per line, or
 # gh's error. A ruleset and classic branch protection can each require checks.
 required_names() {
-  gh api --paginate "repos/$REPO/rules/branches/$1" --jq '.[]
+  local ruleset classic
+  ruleset=$(gh api --paginate "repos/$REPO/rules/branches/$1" --jq '.[]
     | select(.type == "required_status_checks")
-    | .parameters.required_status_checks[] | [.context] | @tsv' 2>&1 &&
-    gh api "repos/$REPO/branches/$1" \
-      --jq '.protection.required_status_checks.contexts[]? | [.] | @tsv' 2>&1
+    | .parameters.required_status_checks[] | [.context] | @tsv' 2>&1) ||
+    { echo "$ruleset"; return 1; }
+  classic=$(gh api "repos/$REPO/branches/$1" \
+    --jq '.protection.required_status_checks.contexts[]? | [.] | @tsv' 2>&1) ||
+    { echo "$classic"; return 1; }
+  sed '/^$/d' <<< "$ruleset"$'\n'"$classic"
 }
 
 # Sets OUTCOME and CODE if this poll shows one. Fails if a call failed.
