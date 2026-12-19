@@ -54,14 +54,37 @@ If that text already says what the session should have done, and the session did
 | a defect in the project's code, its tools or a tool upstream | `/report` |
 | a change to the user's own setup, such as their own instructions, editor or machine | the user, with the text to add and where it goes |
 
-Do not decide here what `/contribute` decides: whether a change is worth making, and whether it belongs in the plugins or in the project.
+Leave it to `/contribute` to decide whether a change belongs in the plugins or in the project.
 Each lesson that goes there becomes one change and one PR, since lessons that do not share a cause do not share a PR.
 
-## 4. Report
+## 4. Pick the lessons that need an action
 
-If the session shows no lesson, say so in one line, or say nothing when `/work clean` ran this skill.
+Look for each lesson in the issues and PRs of the repo where its change would land, open and closed.
+Save them to files in scratch, and search the bodies and comments for the words of the failure, since a title often words it differently:
+
+```sh
+gh issue list --repo <repo> --state all --limit 500 --json number,title,state,stateReason,body,comments > <scratch>/issues.json
+gh pr list --repo <repo> --state all --limit 500 --json number,title,state,body,comments > <scratch>/prs.json
+```
+
+Then decide what you recommend for each lesson:
+
+- **An open issue or PR covers it, or a merged PR already fixed it:** drop the lesson.
+- **An open issue covers part of it, or plans a change that would meet the same failure:** recommend a comment on that issue that says what it lacks.
+- **An issue closed as not planned holds it:** drop the lesson, unless the failure is new.
+- **Nothing covers it:** recommend the skill that the table names, if the fix is worth its cost.
+  Drop the lesson if you would not make the change yourself.
+
+## 5. Report
+
+Report only the lessons for which you recommend an action.
+Do not mention the ones that you dropped.
+If no lesson is left, say so in one line, or say nothing when `/work clean` ran this skill.
 
 Otherwise list the lessons, the most costly first.
-Give each its failure, its cause and where it goes, a sentence each.
-Then ask which lessons to take forward.
-Take only those that the user picks, each through the skill that the table names; that skill carries on from there.
+Give each its failure, its cause and the action that you recommend, a sentence each.
+Name the issues and PRs that bear on it, with their state, or say that none does.
+Then ask which of the actions to take.
+Take only the actions that the user picks.
+Take each through the skill that the table names, or through `/report` for a comment.
+That skill carries on from there.
