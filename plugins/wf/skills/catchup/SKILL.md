@@ -1,6 +1,6 @@
 ---
-name: catch-up
-description: Use when the user comes back to a session and wants to know where its work stands, as in "catch me up", "where were we?", "what's the state of this?", "what are you waiting on me for?" or `/catch-up`.
+name: catchup
+description: Use when the user comes back to a session and wants to know where its work stands, as in "catch me up", "where were we?", "what's the state of this?", "what are you waiting on me for?" or `/catchup`.
 argument-hint: "[what to focus on]"
 ---
 
