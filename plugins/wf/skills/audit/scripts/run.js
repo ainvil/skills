@@ -216,6 +216,7 @@ function questionPrompt(q, other) {
     ...(change
       ? [
           `1. Read the diff at ${a.diff} once, in full. The code at the change's head is at ${a.tree}.`,
+          '   The session that started you may read both paths. If one lies in a task env, that session created the env or may use it, so you may read in it too.',
           a.issue ? `   Read the issue that the change closes, too: ${issue}.` : '   The change does not close an issue, so take its purpose from the diff.',
           '   Judge only what the diff adds or changes.',
         ]
