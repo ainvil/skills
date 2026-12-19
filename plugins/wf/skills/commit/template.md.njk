@@ -22,18 +22,6 @@ If the project does not name a language, it runs the repo's own gate.
 Never add a linter or formatter config as a side effect of an unrelated change.
 {% endblock %}
 
-{% block reuse %}
-## Reuse before adding
-
-Review the diff for **newly added** functions, helpers and files, and ask of each: is it genuinely new functionality, or does something here already do it, or almost?
-
-- Grep for the verbs already used in that area (setters, `validate_*`, `apply_*`, …).
-- A function that mirrors an existing one (`combine_update_links` next to `combine_update_blocks`) is the sign: route through the shared code, or extract one helper that both call, even when that takes a small tweak such as a new argument.
-- Reuse honestly: match the existing path's edge cases, and never reuse by bending a field or flag that means something else.
-
-A symbol that survives this is new; keep it.
-{% endblock %}
-
 {% block changelog %}
 ## Changelog
 
