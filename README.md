@@ -109,7 +109,7 @@ A rule with `paths:` in its frontmatter loads only when a tool first reads or ed
 A rule with `commands:`, a list of regular expressions, loads when a Bash command first matches one of them.
 The plugin refuses that call once and gives the rule as the reason.
 The model then reads the rule before the command runs.
-The rules on filing issues, watching CI, public text, line breaks and task envs load this way, on commands such as `gh issue create`, `gh pr checks --watch` and `git commit`, or on a path under `.tasks/`.
+The rules on filing issues, watching CI, public text, line breaks and task envs load this way, on commands such as `gh issue create`, `wait-checks.sh` and `git commit`, or on a path under `.tasks/`.
 A rule may have both `paths:` and `commands:`.
 The rule then loads on whichever matches first.
 The language layers' rules work this way: for R, code style, documentation and tests, and roxygen, for `.R`, `.Rd`, `NAMESPACE` and `DESCRIPTION` files.

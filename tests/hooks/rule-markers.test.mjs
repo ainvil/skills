@@ -55,6 +55,12 @@ test("a rule with both triggers loads on the path when that comes first", () => 
   assert.ok(!loaded({ session_id: session, tool_input: { command: "gh pr comment 1 --body x" } }).includes("line-breaks"));
 });
 
+test("the scripts that wait for CI load the rule on watching it", () => {
+  for (const script of ["scripts/wait-checks.sh", "skills/merge/scripts/watch-queue.sh"]) {
+    assert.ok(loaded({ session_id: script.replace(/\W/g, "-"), tool_input: { command: `"/plugin/${script}" o/r 1 x` } }).includes("ci-monitoring"), script);
+  }
+});
+
 test("a command that matches no rule runs", () => {
   assert.deepEqual(loaded({ session_id: "plain", tool_input: { command: "ls -la" } }), []);
 });
