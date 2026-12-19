@@ -8,7 +8,7 @@ argument-hint: "[what fails]"
 
 Find the cause of this failure: $ARGUMENTS
 
-Do not change code to fix the failure until step 3 is done.
+Until step 3 is done, change code only to test an explanation.
 A change that makes the failure go away without explaining it can hide the cause.
 
 ## 1. Reproduce the failure
@@ -61,7 +61,7 @@ If the user asked only why something fails, report the cause and stop here.
   Otherwise report the cause to the user, and offer to file it with `/report`.
 - **If the cause is not the one that the issue names,** go back to step 2 of `/fix`, and treat it as a departure or a concern.
 
-Then remove everything that you added to find the cause, and run the command from step 1 again.
+Then remove the debugging output and the trial changes, and run the command from step 1 again.
 
 ## Report
 
