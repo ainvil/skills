@@ -22,6 +22,7 @@ import datetime
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -226,6 +227,14 @@ def add(args, lang):
     print(f"Added '{repo}' to work environment '{env_id}' on branch '{branch}'"
           + (f", from '{start}', which its PR targets" if base else f", from '{start}'"))
     print(f"Worktree: {wt}")
+    # A branch that origin has already, such as that of a PR under review, keeps its name.
+    on_origin = not git(repo_dir, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}")[0]
+    if not re.match(r"[0-9]+-", branch) and not on_origin:
+        print(f"Note: the branch name '{branch}' does not start with an issue number, as in '<n>-<descriptor>'. "
+              "If the branch is for a PR that closes an issue, find or file the issue now. "
+              "Then remove the worktree and the branch, and add the repo again under the new name:\n"
+              f"  git -C {shlex.quote(repo_dir)} worktree remove {shlex.quote(wt)}\n"
+              f"  git -C {shlex.quote(repo_dir)} branch -D {shlex.quote(branch)}")
 
 
 def list_envs(args, lang):

@@ -32,7 +32,7 @@ Merging belongs to `/merge`, which runs only when the user asks for it.
 {% block create_the_pr %}
 ## Create the PR
 
-Branches are named `<n>-<descriptor>` by `/work add`, so take the issue number `n` from the branch name to wire the closing keyword.
+A branch that fixes an issue is named `<n>-<descriptor>`, so take the issue number `n` from the branch name to wire the closing keyword.
 If the branch does not match `^[0-9]+-`, ask the user which issue this PR closes before going on, in plain text.
 
 ```sh

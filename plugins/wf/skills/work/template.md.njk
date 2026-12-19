@@ -82,6 +82,8 @@ The script fetches `origin`, then creates the branch from `origin/<base>`, in a 
 Without a `<base>`, it takes the repo's default branch.
 The main checkout stays where it is.
 The branch does not track its base, so a push goes to a branch of its own name.
+Name the branch of a fix `<n>-<descriptor>`, after its issue, since `/pr` reads the issue number from the name.
+If no issue exists yet, file it first.
 For a `<base>` that you name, such as an integration branch, the script records the base in git's config, as `branch.<branch>.gh-merge-base`.
 The PR that `gh pr create` opens then targets that base.
 
