@@ -427,7 +427,7 @@ def clean(args, lang):
             print(f"  {c}")
         print()
     print("---")
-    print("Removal commands (run after confirming with the user):")
+    print("Removal commands:")
     print()
     for repo in m["packages"]:
         print(f"  git -C {os.path.join(WORKSPACE, repo)} worktree remove {os.path.join(d, 'worktrees', repo)}")
