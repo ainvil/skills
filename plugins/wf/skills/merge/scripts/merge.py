@@ -80,7 +80,7 @@ def rest(path):
 def closing_issues(body):
     """The issues that the body's closing trailers name. GitHub's own list
     lacks an issue whenever it failed to link the trailer."""
-    refs = re.findall(r"(?i)\b(?:close|fix|resolve)[a-z]* #(\d+)", body or "")
+    refs = re.findall(r"(?i)\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \t]+#(\d+)", body or "")
     return list(dict.fromkeys(refs))
 
 
@@ -222,7 +222,7 @@ def print_discussion(pr, reviews):
     for n, said_there in on_issues:
         print(f"issue: #{n}, which the PR closes, has {len(said_there)} comments")
     if not on_issues:
-        print("issues: the PR's body does not name any issue that it closes")
+        print("issues: the PR's body does not name any issue of this repo that it closes")
     for c in comments:
         entry("comment", c["created_at"], c["user"], c["body"])
     for r in said:

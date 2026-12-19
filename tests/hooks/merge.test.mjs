@@ -164,6 +164,20 @@ test("check prints the whole discussion, without what is resolved or says nothin
   assert.ok(!r.out.includes("settled") && !r.out.includes("COMMENTED"));
 });
 
+test("merge and work clean take GitHub's closing keywords for trailers, and no other word", () => {
+  const s = setup();
+  const bodies = {
+    "Fixes #7": ["7"], "closes: #7": ["7"], "RESOLVED  #7": ["7"], "Fix #7\nclose #8\nfixes #7": ["7", "8"],
+    "a fixture #3": [], "Fixing #3": [], "the resolver #4": [], "prefix #5": [], "Part of #9": [], "fix\n#6": [],
+  };
+  for (const skill of ["merge", "work"]) {
+    const code = `import sys, json; sys.path.insert(0, sys.argv[1]); import ${skill}; print(json.dumps([${skill}.closing_issues(b) for b in json.loads(sys.argv[2])]))`;
+    const r = python(s, {}, code, path.join(skills, skill, "scripts", `${skill}.py`), [JSON.stringify(Object.keys(bodies))], s.main);
+    assert.equal(r.code, 0, r.err);
+    assert.deepEqual(JSON.parse(r.out), Object.values(bodies), skill);
+  }
+});
+
 test("check prints the comments of each issue that the PR's body closes", () => {
   const s = setup();
   const comment = (body) => ({ user: { login: "you" }, created_at: "t", body });
@@ -181,7 +195,7 @@ test("check prints the comments of each issue that the PR's body closes", () => 
     const none = check(body);
     assert.equal(none.code, 0, none.err);
     assert.match(none.out, /^ISSUES=$/m);
-    assert.match(none.out, /^issues: the PR's body does not name any issue that it closes$/m);
+    assert.match(none.out, /^issues: the PR's body does not name any issue of this repo that it closes$/m);
   }
 });
 
