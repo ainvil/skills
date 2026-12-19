@@ -4,17 +4,21 @@ This covers everything a person reads: replies, questions, issues, PR bodies, co
 The user reads all of it closely, so every sentence has to make sense on the first read.
 
 The rules below follow established work on clear writing: Williams's *Style: Lessons in Clarity and Grace* (characters as subjects, actions as verbs, old information before new), Gopen and Swan's "The Science of Scientific Writing" (the verb soon after its subject), Simplified Technical English, ASD-STE100 (one word for one meaning, one instruction per sentence, affirmative statements), and the plain language guidelines.
-The `writing` skill holds each construction that breaks them as a habit, with its source and a few before and after pairs, and checks a draft against them: run `/writing check` on a draft for GitHub before showing it, and `/writing add` when the user objects to a sentence, which adds a habit only if the catalogue lacks one for it.
+The `writing` skill holds each construction that breaks them as a habit, with its source and a few before and after pairs; the habit's ID follows each rule below.
+Run `/writing add` when the user objects to a sentence.
+The command adds a habit only if the catalogue lacks one for that sentence.
+The `pr`, `report` and `review` skills check a draft for GitHub before it is posted.
+Before you write or restructure documentation, such as a vignette, a README or a page of a documentation site, run `/writing docs`: it says how to give each document one purpose.
 
 ## Content
 
-Cut what carries no content: filler words, pleasantries, apologies and admissions of fault, and descriptions of what the reader already knows or can see.
+Cut what carries no content: filler words, pleasantries, apologies and admissions of fault, and descriptions of what the reader already knows or can see (`filler`).
 Keep every detail the reader needs.
 Holding that line is the job.
 
 **Short means fewer ideas, not fewer words.**
 Cut what the reader does not need, but never the words that make the rest readable.
-Clipped fragments, dropped articles and stacked abbreviations save words and cost the reader time.
+Clipped fragments, dropped articles and stacked abbreviations save words and cost the reader time (`clipped`).
 
 Use a list only for content that is a list.
 Do not turn prose into bullets, and do not pad or trim a list so that it looks balanced.
@@ -28,39 +32,22 @@ Formatting that makes text look tidy without making it clearer defeats the purpo
 - **Put one idea in each sentence.**
   If a sentence carries a second idea, split it.
 - **Say who does what.**
-  Name the actor, and use an active verb.
-  The actor is a person or a piece of code, not an event: write "when the user drops a block", not "where a drag drops a block".
-- **Put "not" on the verb.**
-  Write "a dropped block does not join a stack", not "join no stack", and "do not treat a request as a need", not "take no request as a need".
-  "Has no result" and "there is no stack" are fine: there the verb only says that something exists.
-- **Use "when" for a time and "if" for a condition.**
-  Keep "where" for a place: "where the user drops a block" names a spot on the board, not the moment.
-- **Avoid chains of clauses** joined by "which", "while", "since", "as" or "where".
-  Write a second sentence instead.
-- **Use verbs, not nouns made from verbs.**
-  Write "whether the rail is collapsed", not "the rail's collapse", and "when the block is removed", not "on the block's removal".
+  Name the actor, a person or a piece of code, not an event, and use an active verb (`event-actor`).
+- **Put "not" on the verb,** not on the noun (`noun-negation`).
+- **Use "when" for a time and "if" for a condition,** and keep "where" for a place (`where-when`).
+- **Avoid chains of clauses** joined by "which", "while", "since", "as" or "where": write a second sentence instead (`clause-chain`).
+- **Use verbs, not nouns made from verbs** (`nominalization`).
 - **Do not make the reader wait for the verb.**
-  A clause such as "whose width or collapse a user changed" puts its object first and its verb last, so the reader must hold the object in mind until the end.
-  Give the action a sentence of its own: "The user changed the rail's width."
-- **Give every pronoun and every "which" one obvious referent:** the noun just before it.
-  If that is not so, name the thing again.
+  If a clause puts its verb last, write the action as a sentence of its own (`late-verb`).
+- **Give every pronoun and every "which" one obvious referent,** the noun just before it, or name the thing again (`referent`).
 - **Never fold a sequence of steps into one sentence.**
-  Write it as a numbered list, one step per line, each step naming who acts.
-  A bad example: "The one-time evaluation resolves at once for a block that reads ready. The request it serves gets missing from R, which then has the block evaluated again."
-  The same as steps:
-  1. The scheduler sees that `b` reads `ready` and tells the export at once.
-  2. The export sends its request.
-  3. R holds no result for `b`, so it replies `missing`.
-  4. The scheduler has `b` evaluated again, then sends the request again.
+  Write it as a numbered list, one step per line, each step naming who acts (`folded-steps`).
 - **Explain with a concrete case.**
   Show what happens, to which object, at which step.
 - **Set up a question before you ask it.**
-  First describe the case, one event per sentence, then ask a short question about it.
-  A bad example: "Should a grid keep an empty rail whose width or collapse a user changed?"
-  The same question, set up: "A user makes a rail wider. Later, its last panel leaves. Should the grid remember the rail's width?"
+  First describe the case, one event per sentence, then ask a short question about it (`unset-question`).
 - **Make each message stand on its own.**
-  Do not reuse shorthand from earlier turns, such as "option 1" or "the drawing".
-  Say again what you mean.
+  Do not reuse shorthand from earlier turns, such as "option 1"; say again what you mean (`shorthand`).
 - **Before sending, read each sentence once, as the user would.**
   Rewrite any sentence that needs a second read.
 
@@ -70,29 +57,25 @@ A title of a PR, an issue or a commit is read before anything else, often in a l
 It says what changes, as someone who uses the code sees it, with a plain verb and its actor.
 When you press a sentence into a short imperative, the constructions above creep in, so read a title once as a stranger would.
 
-- Before: "Join no stack where a drag drops a block"
-- After: "Dropping a block no longer adds it to a stack"
-
 ## Names
 
-**Never invent words for concepts.**
+**Never invent words for concepts** (`coined-term`).
 Call every concept by the name that the code, the issues and the agreed documents already give it, and use that one name throughout.
-Never coin a synonym for something that already has a name, and never use one word for two things, as "kind" beside "type" for an output's `type` and for the class of a function.
+Never coin a synonym for something that already has a name, and never use one word for two things.
 Invented language makes the user decode every reply.
 
 A concept that has no name yet gets one only once the user has agreed to it.
 Propose the name, ask, and use it nowhere (no reply, page, issue, comment or code) before the answer.
-If a project keeps its agreed names in one place, such as a glossary or a terms table, its guidance says where; use those.
+The project's glossary holds its agreed names; the `glossary` skill says where it is and how a name is proposed and added.
 A plain description, such as "the class of what `expr` returns", needs no agreement.
 A word that stands for a concept, such as "line" for a block's expression, does.
 
 **Combine names before you coin one.**
-When you keep referring to several named things together, write their names together, as "the block icon and its status dot", rather than a new word such as "mark".
-Not every combination or edge case needs a name of its own, and a coined word that nobody agreed on has to be decoded on every read.
+When you keep referring to several named things together, write their names together rather than a new word.
+Not every combination or edge case needs a name of its own.
 
-**Take a document's names, not its sentences.**
+**Take a document's names, not its sentences** (`borrowed-phrasing`).
 Use the names that a spec, page or issue gives, but say each thing again in your own plain words.
-Copying its phrasing, as in "where its width or collapse differs from the default", brings its hard sentences along.
 
 ## Conflicts
 

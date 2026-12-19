@@ -1,5 +1,6 @@
 {% block intro %}
 Use this for a focused write-up aimed at someone else's repo or another team: an upstream bug, a cross-repo finding, a regression report.
+Use this also for what you discover while working in the user's repos: a follow-up, work outside the task, or a change that another repo needs.
 To fix an issue end-to-end use `/fix`; to open a PR on the current branch use `/pr`.
 {% endblock %}
 
@@ -18,31 +19,41 @@ To fix an issue end-to-end use `/fix`; to open a PR on the current branch use `/
    It sits outside every repo, so no `git status` is touched, the user can open the draft in their editor while you iterate, and `/work clean <id>` removes it with everything else the session made.
    Use the env the session has open, even when the report is unrelated to its task; a session with no env open creates one first (`/work create <slug>`).
    Posting with `--body-file` avoids shell-escaping Markdown.
-5. **Check the title and body with the `writing` skill** (`/writing check` on the draft file), if it is installed, and apply its rewrites.
+5. **Check the title and body with the prose check,** with the arguments that step 7 gives `gh`:
+
+   ```sh
+   python3 "{{ skill_dir }}/../../scripts/gh-prose-check.py" --draft issue create --repo <owner/repo> --title "…" --body-file <file>
+   ```
+
+   It runs the check that the stand-in for `gh` runs on the post, but does not post.
+   Rewrite each finding as the habit's entry in the `writing` skill says, then run the check again until it prints `clean`.
+   The check does not judge `coined-term` and `borrowed-phrasing`, because it does not see the conversation.
+   Run `/writing check <file> coined-term borrowed-phrasing` for those two.
+   If the check cannot run (exit 2), run `/writing check` on the draft file instead.
    Then **review before posting, gated on who owns the target repo.**
    - **A repo someone else maintains:** show the title and body inline, iterate, and post only on the user's explicit go-ahead; a report to another team is outward-facing and hard to take back.
      Show the body rendered, as it will read on GitHub, set off by horizontal rules and never inside a fenced code block, and link the draft file.
      {% include setup_file("link.njk") %}
      Do not serve the draft over a web server.
-   - **One of the user's own repos:** an instruction to file, open or post the issue is the go-ahead; draft it and post, with no separate confirmation round.
+   - **One of the user's own repos:** draft the issue, then go on to steps 6 and 7 without waiting for the user.
+     Follow this rule whether the user asked for the issue or you decided on your own that the finding was worth filing.
+     Do not ask whether to file.
+     Filing is cheap, and the user can close an issue that does not hold up.
      The user's own repos are those owned by the `gh` account (`gh api user --jq .login`).
 {% if project.repos.own | length %}
-     The {% for o in project.repos.own %}`{{ o }}`{{ " and " if loop.revindex == 2 else (", " if not loop.last) }}{% endfor %} repos count as the user's own too: an instruction to file an issue there is the go-ahead.
+     The {% for o in project.repos.own %}`{{ o }}`{{ " and " if loop.revindex == 2 else (", " if not loop.last) }}{% endfor %} repos count as the user's own too.
 {% endif %}
 {% for c in project.repos.read_only %}
      `{{ c.upstream }}`, cloned here to read, is someone else's, and its drafts wait for the user's review.
 {% endfor %}
    - An instruction to only draft stays draft-only either way.
-6. **Re-run the duplicate search in the minutes before you post**, as the `issue-duplicates` rule describes: a keyword search and a recency listing, reading the titles yourself.
-
-   ```sh
-   gh search issues --repo <owner>/<repo> "<keywords>" --json number,title,url
-   gh issue list --repo <owner>/<repo> --state all --limit 15 --json number,title,createdAt,author
-   ```
-
-   The better the report, the longer the gap since step 3, and the likelier someone filed it meanwhile.
+6. **Re-run the duplicate search in the minutes before you post**, as the `issue-duplicates` rule describes.
 7. **Post:** `gh issue create --repo <owner/repo> --title "…" --body-file <file>`, with the labels and links below, then report the URL.
-   If the issue builds on another, as one that adopts what another issue asks for, add `--blocked-by <issue URL>`, so that GitHub shows it waiting.
+   If you filed the issue in the middle of other work, report it in your next message, as one line with the URL.
+   Then go on with that work.
+   If the issue builds on another issue, add `--blocked-by <issue URL>`, so that GitHub shows it waiting and `/fix` waits for it.
+   This covers an issue that adopts what another issue asks for.
+   It also covers an issue that comes after another in a planned feature.
 {% if project.integration_branches %}
    An issue of a rewrite carries the rewrite's label, named after its integration branch.
    `/fix` reads that label to pick the branch it builds the issue on, and an issue without it gets built on the default branch, as eight issues filed from one rewrite's PR would have been.
@@ -51,6 +62,21 @@ To fix an issue end-to-end use `/fix`; to open a PR on the current branch use `/
 {% else %}
    The issue carries no labels by default.
 {% endif %}
+   If you decided on your own to file the issue in one of the user's own repos, add `--label filed-by-agent` to the command.
+   Do not add the label to an issue that the user asked for.
+   The user can then find the issues that nobody asked for and close the ones that do not hold up.
+   Anyone who triages issues can do the same.
+   Create the label in the repo first if it is missing:
+
+   ```sh
+   gh label create filed-by-agent --repo <owner>/<repo> --description "Filed by an agent on its own" 2>/dev/null || true
+   ```
+
+   In one of the user's own repos, end the body with a line that names the issue or PR you were working on at the time.
+   For example: `This came up while working on <owner>/<repo>#<n>.`
+   Leave that line out when you were not working on an issue or PR.
+   Leave the line out too when you were working in a private repo and the issue goes into a public repo.
+   The `public-text` rule says why.
 
 **If you filed a duplicate anyway:** the later issue is the duplicate, whichever is more thorough.
 Close yours, never theirs, and say plainly that you failed to re-check.
@@ -107,41 +133,12 @@ Verify against a copy you own (a task library, a temporary library), never by ch
 **Scope the fix to the root cause.** Propose the smallest change that addresses the actual problem (retry the one flaky call with a small bounded backoff), not a redesign.
 
 **Mind what goes public.** Before linking or quoting a repo from a public tracker, check its visibility, as the `public-text` rule describes.
-{% endblock %}
 
-{% block prose_mechanics %}
-## Prose mechanics
+**Cite permalinks pinned to a commit SHA,** not a moving branch.
+Check that `#123` cross-references resolve in the target repo before relying on them.
 
-The `github-prose` rule covers sentence and title openings; in short, and in addition:
-
-- One line per paragraph; never hard-wrap.
-  GitHub reflows prose, so injected newlines render broken, in the rendered view and in quoted replies.
-  Only structure (lists, tables, code) wraps by structure.
-- Never begin a sentence or a title with a word that forces lower case, such as an identifier, or with inline code at all.
-  Recast so that a capitalized word leads ("The version is resolved in `foo()` …").
-- Titles: no `[bracketed]` tag up front; put the component mid-title ("No retry resolving the R version in `setup-r`").
-- Backtick inline code everywhere it appears, in the body and the title (`pin_write()`, not pin_write()).
-- Do not backslash-escape Markdown; write the body to a file and post with `--body-file`.
-- For an image, produce the file locally and ask the user to upload it.
-  Do not host it on an orphan branch and embed a `raw.githubusercontent.com` URL: the embed dies with the branch.
-- Cite permalinks pinned to a commit SHA, not a moving branch.
-  Check that `#123` cross-references resolve in the target repo before relying on them.
-{% endblock %}
-
-{% block before_posting %}
-## Before posting
-
-- The case audit that the `github-prose` rule names ran clean on the draft: no title, sentence or list item opens on inline code or a lowercase identifier, and the title has no leading `[`.
-- No greeting and no gratitude filler.
-- No unmeasured frequency word survives a final read.
-- Every factual claim traces to something linked or quoted.
-- One scoped suggestion, offered rather than demanded.
-- You can name the concrete change that would prevent it, and it lands in the repo you are filing against.
-- If nothing on our side could prevent it, you have a reason to file anyway beyond "it might recur".
-- The duplicate search was re-run just now, including the recency listing.
-- The body is in a file, the repo is right, and you know which account it will post under.
-- The issue carries the labels step 7 names, and `--blocked-by` names each issue it builds on.
-- For someone else's repo, the user has seen this exact draft and said go; for the user's own repos, an instruction to file it is enough.
+**For an image, produce the file locally and ask the user to upload it.**
+Do not host it on an orphan branch and embed a `raw.githubusercontent.com` URL: the embed dies with the branch.
 {% endblock %}
 
 {% block session_title %}
@@ -152,5 +149,6 @@ The `github-prose` rule covers sentence and title openings; in short, and in add
 {% include setup_file("stage.njk") %}
 
 Then `draft ready` once the body is written, which waits on the user's review before anything is filed.
+In one of the user's own repos you post at once, so skip that stage.
 {% endif %}
 {% endblock %}

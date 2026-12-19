@@ -15,7 +15,7 @@ Every subcommand runs one script, `python3 {{ skill_dir }}/scripts/work.py{{ lan
 
 | Input pattern | Arguments |
 |---|---|
-| `create <id> [--spec <url-or-path>]` | `create <id> [<spec>]` |
+| `create <id>` | `create <id>` |
 | `add <id> <repo> <branch> [<base>]` | `add <id> <repo> <branch> [<base>]` |
 | `list` | `list` |
 | `info <id>` | `info <id>` |
@@ -32,7 +32,7 @@ It holds each repo's main checkout at `<workspace>/<repo>/`, and each env at `.t
 
 ```
 .tasks/<id>/
-  manifest.json     # id, status, spec (optional), repos with branch and base
+  manifest.json     # id, status, repos with branch and base
   scratch/          # every file the session creates outside a worktree
   worktrees/
     <repo>/         # git worktree; only repos this work touches
@@ -40,8 +40,6 @@ It holds each repo's main checkout at `<workspace>/<repo>/`, and each env at `.t
 
 - **Source isolation**: `worktrees/<repo>/` are git worktrees of the main checkout at `<workspace>/<repo>/`.
   Edits happen there, never in the main checkout.
-- **Optional spec**: `--spec` records the spec a task implements, a URL as given or a local path made absolute.
-  Small focused work needs none.
 {% include "lang/" + project.language + "/work/layout.njk" ignore missing %}
 {% endblock %}
 
@@ -64,20 +62,13 @@ When you delegate work that produces files, give the agent the scratch path to w
 {% endblock %}
 
 {% block whose_env %}
-## Whose env it is
+## One env per session
 
-An env belongs to the session that created it.
-Its worktrees, scratch and whatever the language layer added are that session's, and a `/work clean` there removes the env with whatever another session left in it.
-
-- Never `work add` to an env you did not create, and never `cd`, edit, install or run `git` in one.
-- **Adopting an existing env needs explicit operator approval**: a yes to adopting that env, by name, from the person in this conversation.
-  Any use counts as adopting it, `work continue` and reading a file in it included, even when its id is the one your task calls for.
-  A skill or rule that says to resume the env does not count as that yes. Neither does a check that finds nothing unpushed, or a refusal from `work create`, which says only that the env exists.
-  Ask, naming the env, and do not touch anything in it until they answer; on a no, open an env of your own under an id they agree to.
-  If you cannot tell whether this session created an env, treat it as another session's.
-- A session has **at most one env open at a time**.
-  It may create a new one once `/work clean` has removed the last, but never a second alongside it: parallel envs mean the session is branching out, which is hard to keep track of.
-  Work that would need another env, because it belongs to a different issue, is filed as an issue for another session to take up in its own env.
+An env belongs to the session that created it, as the `task-env-isolation` rule says.
+A session has **at most one env open at a time**.
+It may create a new env once `/work clean` has removed the last one, but never a second env alongside it.
+Parallel envs mean the session is branching out, and that is hard to keep track of.
+Work that would need another env, because it belongs to a different issue, is filed as an issue for another session to take up in its own env.
 {% endblock %}
 
 {% block adding_a_package %}
@@ -128,11 +119,11 @@ Use this when an env exists but the session that created it did not finish; a fr
 It prints the manifest and what the language layer provisioned, plus, per repo, live git state (uncommitted changes, unpushed commits, open PR) and a **next-step hint** (implement / `/commit` / `/pr` / `/merge` / `work finish`), and the worktree to `cd` into.
 It is strictly read-only and never changes the manifest, so run it as often as you like.
 
-An env this session did not create needs the operator's yes first (see "Whose env it is"); do not run anything in it, `continue` included, until they give it.
+An env this session did not create needs the operator's yes first, as the `task-env-isolation` rule says; do not run anything in it, `continue` included, until they give it.
 
 `continue` is also the idempotency target for the lifecycle skills: when `fix` is re-invoked for work already provisioned, it routes here, once the user approves adopting the env, instead of calling `work create` again (which would error on the existing env).
 
-After the briefing, `cd` into the reported worktree, re-read the linked spec or issue for intent, and resume at the indicated step.
+After the briefing, `cd` into the reported worktree, re-read the issue for intent, and resume at the indicated step.
 Acting on the hint by committing or opening a PR is the caller's job, via `/commit` and `/pr`.
 A merge is always the user's call, through `/merge`.
 {% endblock %}
@@ -144,18 +135,21 @@ A merge is always the user's call, through `/merge`.
 python3 {{ skill_dir }}/scripts/work.py{{ lang }} finish <id>
 ```
 
-The script prints each worktree's status (committed? pushed? open PR?).
+The script decides by the state of each repo's PR, so it works after `/merge` has removed a worktree and its branch.
 It does **not** open, merge or close anything.
-When all of the env's PRs have merged, it sets the manifest status to `completed`; otherwise it prints what is outstanding.
-Opening PRs and closing issues is the caller's job (typically `fix`); merging is the user's.
+
+- **All of the env's PRs have merged:** it sets the manifest status to `completed`, and names `work clean` as the next step.
+- **A PR is open, or a repo has none yet:** it names those repos, with their uncommitted changes and unpushed commits.
+  Keep the env.
+- **A PR's state cannot be read**, as when `gh` fails: it exits non-zero with the error.
+  Tell the user, and keep the env.
 {% endblock %}
 
 {% block clean %}
 ## Clean
 
-Invoking `work clean <id>` is the user's authorisation to remove the env.
+Invoking `work clean <id>` is the user's authorisation to remove the env, and so is a skill's step that runs it, such as the last step of `/merge`.
 Do not ask again: execute the removal in the same turn.
-The same holds for a yes to the question `/merge` closes with once an env's last PR has landed.
 
 ```bash
 python3 {{ skill_dir }}/scripts/work.py{{ lang }} clean <id>
@@ -195,10 +189,8 @@ Then:
    The `rm -rf` is scoped to **exactly one path**, `<workspace>/.tasks/<id>`.
    Never touch any other directory under `.tasks/`: sibling envs may belong to other in-flight work.
    If the computed path does not start with `<workspace>/.tasks/<id>/` (or equal it without the trailing slash), STOP.
-3. **If the `audit` skill is installed, look back over the session for a habit of yours that it lacks**, as its section "Adding a habit" describes: one the user corrected in your code because it runs counter to how they want code written, that no habit in the catalogue covers, and that a concept in the literature grounds.
-   Most sessions surface none, and then the report says nothing about it.
-   If one does, close the report with the entry drafted and the question whether to add it, which is the user's call.
-   If another session did the work, go on the PR's review threads and the departures in its body.
+3. **If the `retro` skill is installed, look back over the session with `/retro`.**
+   Most sessions surface no lesson, and then the report says nothing about it.
 {% endblock %}
 
 {% block edge_cases %}

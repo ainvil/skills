@@ -2,7 +2,6 @@
 name: release
 description: Use when the user asks to release a package or to move a release along, as in "release this package", "release foo as a minor", "submit it to CRAN", "CRAN accepted it", "CRAN rejected it" or `/release`.
 argument-hint: "[package] [major|minor|patch]"
-disable-model-invocation: true
 allowed-tools: Bash("${CLAUDE_SKILL_DIR}/../../scripts/render-skill.sh" *)
 ---
 

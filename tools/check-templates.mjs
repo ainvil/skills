@@ -3,22 +3,37 @@
 // defaults, with a profile for each language layer, in each front end that
 // has a setup layer, and with each project's settings, and fails on what would go wrong
 // in a session: an override that is not applied, an unknown block, a leftover
-// template tag, a rendered skill above the size limit, a renderer that does
-// not run. It renders each plugin's rules (plugins/*/rules/) the same way, as
+// template tag, a rendered skill at or above the size limit, a renderer that
+// does not run. It prints each skill's size in characters, its SKILL.md and
+// its rendered text together as the renderer counts them, and the margin
+// below the limit, so that a change that grows a skill shows it. It renders
+// each skill's references/*.njk the same way, as the skill's steps do. It renders each plugin's rules (plugins/*/rules/) the same way, as
 // its hooks do (SessionStart for the rules without paths, PostToolUse for
-// those with paths, on a file each glob matches), and each project's own
+// those with paths, on a file each glob matches, PreToolUse for those with
+// commands, on a probe command each), and each project's own
 // rules (rules/ in its settings) as the wf plugin's hooks do with
 // --project, and fails on a part at or
 // above the hook's cap, more parts than hooks.json has entries, a leftover
-// tag or a profile problem.
+// tag or a profile problem. It also fails on a call to agent() in a skill's
+// script that does not name a tier of models.yml.
 //   node tools/check-templates.mjs [<skill-config dir>...]
 // e.g. node tools/check-templates.mjs ~/src/*/.claude/skill-config
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+// Bash commands that each rule with `commands:` should match, as a session
+// runs them; a new command rule needs a probe here.
+const commandProbes = [
+  "gh issue create --title t --body-file b.md",
+  "gh pr checks 1 --watch --fail-fast",
+  "/plugin/scripts/wait-checks.sh o/r 1 0123",
+  "git commit -m message",
+  "cd ~/projects/.tasks/1-x/worktrees/repo",
+];
 const settings = process.argv.slice(2).map((d) => path.resolve(d));
 // The variants besides each project's settings: the defaults in each front
 // end (for pi, with the environment that its extension gives the renderer),
@@ -43,6 +58,11 @@ const skills = fs.readdirSync(path.join(root, "plugins")).flatMap((p) => {
   return fs.existsSync(sk) ? fs.readdirSync(sk).map((s) => path.join(sk, s)) : [];
 }).filter((d) => fs.existsSync(path.join(d, "template.md.njk")));
 
+const references = (sk) => {
+  const d = path.join(sk, "references");
+  return fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith(".njk")).map((f) => `references/${f}`) : [];
+};
+
 const rulePlugins = fs.readdirSync(path.join(root, "plugins")).filter((p) => fs.existsSync(path.join(root, "plugins", p, "rules")));
 
 let failed = 0;
@@ -54,14 +74,20 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
   if (profile) { fs.mkdirSync(path.join(cwd, ".claude", "skill-config"), { recursive: true }); fs.writeFileSync(path.join(cwd, ".claude", "skill-config", "project.yml"), profile); }
   const env = { ...process.env, CLAUDE_CODE_ENTRYPOINT: entry, CLAUDE_SKILLS_USER_CONFIG: user || path.join(tmp, "no-user.yml"),
     ...(pi ? { PI_CODING_AGENT: "true", WF_MODELS: JSON.stringify({ light: "openai/gpt-6.1-terra", standard: "openai/gpt-6.2-sol", strong: "openai/gpt-6.2-astra" }) } : { PI_CODING_AGENT: "" }) };
-  for (const sk of skills) {
-    const name = path.basename(sk);
-    const script = path.join(sk, "..", "..", "scripts", "render-skill.sh");
-    let out;
-    try { out = execFileSync(script, [sk], { cwd, env, encoding: "utf8" }); }
-    catch (e) { out = `RENDER FAILED: ${e.message}`; }
+  for (const [sk, ref] of skills.flatMap((sk) => [[sk, ""], ...references(sk).map((r) => [sk, r])])) {
+    const name = ref ? `${path.basename(sk)}/${path.basename(ref, ".md.njk")}` : path.basename(sk);
     const problems = [];
-    if (/RENDER FAILED|could not run|unrendered|renderer failed|template failed/.test(out)) problems.push("renderer did not run");
+    // The check runs the renderer itself, which writes the size to stderr.
+    // The install check runs each injection through render-skill.sh.
+    const run = spawnSync("node", [path.join(sk, "..", "..", "scripts", "render.mjs"), sk, ...(ref ? [ref] : [])], { cwd, env, encoding: "utf8" });
+    const out = run.error || run.status !== 0 ? `RENDER FAILED: ${run.error ? run.error.message : run.stderr}` : run.stdout;
+    const size = (run.stderr || "").match(/^size: (\d+) of (\d+)$/m);
+    if (!size && !out.startsWith("RENDER FAILED")) problems.push("the renderer reported no size");
+    if (pi && name === "fix" && (!/^## Session title$/m.test(out)
+      || !out.includes("starting with `Fix <repo>#<issue>: [1/8] exploring`") || !out.includes("the tool `set_session_title`"))) {
+      problems.push("missing pi title tool or initial stage");
+    }
+    if (/RENDER FAILED|could not run|unrendered|renderer failed|template failed|failed to render|has no reference/.test(out)) problems.push("renderer did not run");
     if (/were not applied/.test(out)) problems.push(out.split("\n")[0].slice(0, 200));
     if (/^> \*\*ERROR/m.test(out)) problems.push("above the size limit");
     const profileNote = out.match(/^> The project profile, .*has problems.*\n((?:> - .*\n)+)/);
@@ -69,9 +95,9 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     if (/\{%|%\}|\{\{|\}\}/.test(out.split("\n").slice(1).join("\n"))) problems.push("leftover template tags");
     const hasOverride = dir && fs.existsSync(path.join(dir, `${name}.njk`));
     if (hasOverride && !out.replace(/^> The project profile[\s\S]*?\n\n/, "").startsWith("(rendered with ")) problems.push("override exists but was not used");
-    const kb = (Buffer.byteLength(out) / 1024).toFixed(1);
+    const [chars, limit] = size ? [Number(size[1]), Number(size[2])] : [out.length, NaN];
     const label = `${path.basename(cwd)}/${name}`.padEnd(28);
-    console.log(`${problems.length ? "FAIL" : "ok  "} ${label} ${kb.padStart(5)} KB${hasOverride ? "  (override)" : ""}${problems.length ? "  " + problems.join("; ") : ""}`);
+    console.log(`${problems.length ? "FAIL" : "ok  "} ${label} ${String(chars).padStart(6)} chars, ${String(limit - chars).padStart(6)} below ${limit}${!ref && hasOverride ? "  (override)" : ""}${problems.length ? "  " + problems.join("; ") : ""}`);
     if (problems.length) failed++;
   }
   // Each plugin's rules, and the project's (rules/ in its settings), which
@@ -86,6 +112,9 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     const problems = [];
     if (/ERROR/.test(summary)) problems.push(summary.trim().slice(0, 200));
     if (/profile problems/.test(summary)) problems.push(summary.split("\n").pop());
+    // The session-titles rule renders only when the session can set its title.
+    const titles = entry === "claude-desktop" || Boolean(pi) || Boolean(user);
+    if (plugin === "wf" && !project && /\bsession-titles\b/.test(summary) !== titles) problems.push(`session-titles rule ${titles ? "missing" : "present without a way to set the title"}`);
     const parts = summary.split("\n").filter((l) => /^part \d+:/.test(l));
     const pathParts = summary.split("\n").filter((l) => /^path part \d+:/.test(l));
     const hooks = JSON.parse(fs.readFileSync(path.join(root, "plugins", plugin, "hooks", "hooks.json"), "utf8")).hooks;
@@ -110,9 +139,12 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     // in a session of its own so that the once-per-session markers start empty.
     // The plugin's rules include its language layers'.
     const langRules = project ? [] : (() => { const d = path.join(root, "plugins", plugin, "layers", "lang"); return fs.existsSync(d) ? fs.readdirSync(d).map((l) => path.join(d, l, "rules")).filter((r) => fs.existsSync(r)) : []; })();
+    // The frontmatter is read with the renderer's own yaml package.
+    const yaml = createRequire(path.join(root, "plugins", plugin, "package.json"))("yaml");
     const probes = new Set([rulesDir, ...langRules].flatMap((rd) => fs.readdirSync(rd).filter((f) => !f.startsWith(".")).map((f) => path.join(rd, f))).flatMap((f) => {
       const fm = fs.readFileSync(f, "utf8").match(/^---\n([\s\S]*?)\n---/);
-      return fm ? [...fm[1].matchAll(/^\s*-\s*["']?([^"'\n]+)/gm)].map((g) => g[1].replace(/\*\*\//g, "").replace(/[*?]/g, "x")) : [];
+      const globs = fm ? (yaml.parse(fm[1]) || {}).paths || [] : [];
+      return globs.map((g) => g.replace(/\*\*\//g, "").replace(/[*?]/g, "x"));
     }));
     const seen = new Set();
     for (const file of probes) {
@@ -133,10 +165,62 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     const scoped = pathParts.flatMap((l) => l.replace(/^.*chars: /, "").split(" "));
     const unseen = scoped.filter((r) => !seen.has(r));
     if (unseen.length) problems.push(`path rules never injected for a file their globs match: ${unseen.join(" ")}`);
+    // Command rules: each probe command as the PreToolUse hook gets it, in a
+    // session of its own. Every rule with commands must be injected by one.
+    const commandRules = summary.split("\n").filter((l) => /^command rule:/.test(l)).map((l) => l.replace(/^.*chars: /, ""));
+    if (commandRules.length && !commands(["PreToolUse"]).some((c) => /--command-rules\b/.test(c))) problems.push("command rules, but no PreToolUse --command-rules");
+    const commandSeen = new Set();
+    for (const command of commandProbes) {
+      const session = `check-templates-${process.pid}-${path.basename(cwd)}-cmd-${command.replace(/\W/g, "_")}`;
+      let out;
+      try { out = execFileSync("node", [render, "--command-rules", ...flags], { cwd, env, encoding: "utf8", input: JSON.stringify({ session_id: session, tool_input: { command } }) }); }
+      catch (e) { out = `ERROR: ${e.message}`; }
+      fs.rmSync(path.join(os.tmpdir(), "claude-path-rules", session), { recursive: true, force: true });
+      if (!out.trim()) continue;
+      let text = "";
+      try { text = JSON.parse(out).hookSpecificOutput.permissionDecisionReason; } catch { problems.push(`command rules for ${command} are not hook JSON`); continue; }
+      [...text.matchAll(/^(?:Project rule|Rule) `([^`]+)`/gm)].forEach((m) => commandSeen.add(m[1]));
+      if (text.length >= 10000) problems.push(`command rules for ${command} have ${text.length} characters, at or above the cap of 10000`);
+      if (!project && /\{%|%\}|\{\{|\}\}/.test(text)) problems.push(`command rules for ${command} have leftover template tags`);
+    }
+    const unseenCommand = commandRules.filter((r) => !commandSeen.has(r));
+    if (unseenCommand.length) problems.push(`command rules never injected for a probe command: ${unseenCommand.join(" ")}`);
     const label = `${path.basename(cwd)}/${name}:rules`.padEnd(28);
-    console.log(`${problems.length ? "FAIL" : "ok  "} ${label} ${(chars / 1024).toFixed(1).padStart(5)} KB  ${parts.length} parts, ${scoped.length} path rules${problems.length ? "  " + problems.join("; ") : ""}`);
+    console.log(`${problems.length ? "FAIL" : "ok  "} ${label} ${(chars / 1024).toFixed(1).padStart(5)} KB  ${parts.length} parts, ${scoped.length} path rules, ${commandRules.length} command rules${problems.length ? "  " + problems.join("; ") : ""}`);
     if (problems.length) failed++;
   }
 }
 fs.rmSync(tmp, { recursive: true, force: true });
+
+// Every subtask that a skill's workflow script starts names a tier of
+// models.yml, as `...tier('standard')`. A subtask that does not name a tier runs on the
+// session's model. The script's tier() reads the model from the args.
+// The check reads the text between agent( and its closing parenthesis, with
+// whole-line comments left out. It cannot see options that a call takes
+// from a variable, so a call spreads tier() in its own options.
+const tierRe = /\btier\('(light|standard|strong)'\)/;
+for (const p of fs.readdirSync(path.join(root, "plugins"))) {
+  const sk = path.join(root, "plugins", p, "skills");
+  if (!fs.existsSync(sk)) continue;
+  for (const s of fs.readdirSync(sk)) {
+    const dir = path.join(sk, s, "scripts");
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir).filter((f) => /\.(m?js)$/.test(f))) {
+      const file = path.join(dir, f);
+      const src = fs.readFileSync(file, "utf8").replace(/^[ \t]*\/\/.*$/gm, "");
+      const untiered = [];
+      for (const m of src.matchAll(/\bagent\(/g)) {
+        let depth = 0, i = m.index + m[0].length - 1;
+        for (; i < src.length; i++) {
+          if (src[i] === "(") depth++;
+          else if (src[i] === ")" && --depth === 0) break;
+        }
+        if (!tierRe.test(src.slice(m.index, i))) untiered.push(src.slice(0, m.index).split("\n").length);
+      }
+      const label = path.relative(root, file);
+      console.log(`${untiered.length ? "FAIL" : "ok  "} ${label}${untiered.length ? `  agent() does not name a tier, on line ${untiered.join(", ")}` : ""}`);
+      if (untiered.length) failed++;
+    }
+  }
+}
 process.exit(failed ? 1 : 0);

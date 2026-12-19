@@ -1,6 +1,13 @@
 #!/usr/bin/env node
 // Renders a skill from its template and the project's overrides, for the
 // skill's shell injection: `render.mjs <skill-dir>` prints the skill's text.
+// With a reference, as `render.mjs <skill-dir> references/run.md.njk`, it
+// prints that reference instead. A reference holds a procedure that only
+// some runs of the skill need, and the skill names it at the step that
+// needs it. A reference renders with the same context as its skill, but no
+// project override applies to it. Either way, the renderer counts the
+// characters that a session gets and writes the count and the limit to
+// stderr, as `size: <chars> of <limit>`, for the template check.
 //
 // The template is <skill-dir>/template.md.njk (Nunjucks, Jinja's syntax),
 // whose named blocks are the skill's extension points. The project's
@@ -31,7 +38,7 @@
 //   setup_file(rel) the front end's partial rel, as "setup/pi/audit/run.njk",
 //                  or setup/default's when the front end has none of its own
 //   titles         whether the session can set its title: in the desktop
-//                  app, or with the user's stage_command
+//                  app, under pi, or with the user's stage_command
 //   models         the model of each tier in ../models.yml, as
 //                  models.standard. Under Claude Code it is Claude Code's
 //                  alias (sonnet). Under pi it is the model that the
@@ -64,6 +71,14 @@
 // hook after /clear and compaction, clears the session's markers, so that a
 // rule the summary dropped comes back.
 //
+// A rule whose frontmatter has `commands:` (regular expressions) is
+// command-scoped instead. The SessionStart parts leave it out. A PreToolUse
+// hook on Bash runs `render.mjs --command-rules`. That script refuses an
+// agent's first call if one of the patterns matches the call's command. It
+// gives the rule as the reason. A rule may have both `paths:` and
+// `commands:`. It then loads once, on whichever trigger comes first. The markers are per agent of the session, and the
+// reset clears them too.
+//
 // With --project, each of these modes takes the project's own rules instead
 // of the plugin's: rules/ in the project's settings directory, as *.md
 // (verbatim) or *.md.njk (rendered with the profile). Claude Code reads a
@@ -79,21 +94,26 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Claude Code hands over a skill's injected output in full only up to about
-// 30 KB; above that, the model gets a file path and a preview of about 32
-// lines. A rendered skill above this limit therefore errors loudly: it is
-// written to a file, and its first lines say so and where to read it.
-const LIMIT = 25 * 1024;
+// A skill, its SKILL.md and its rendered text together, stays under 20,000
+// characters. Every run carries the whole skill in context, so a procedure
+// that only some runs need goes to a reference. Older versions of Claude
+// Code also cut a skill at 20,000 characters when they attached it again
+// after a compaction. Claude Code also hands over injected output in full
+// only up to about 30 KB. A rendered skill or reference at or above this
+// limit therefore errors loudly: it is written to a file, and its first
+// lines say so and where to read it.
+const LIMIT = 20000;
 
 const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv[2];
-const rulesPart = ["--rules", "--path-rules", "--path-rules-reset"].includes(mode) ? Number(process.argv[3] || 1) : null;
+const rulesPart = ["--rules", "--path-rules", "--path-rules-reset", "--command-rules"].includes(mode) ? Number(process.argv[3] || 1) : null;
 const projectRules = rulesPart !== null && process.argv.includes("--project");
 // --value <key> prints one profile value, as `contribute.clone`, with its
 // default applied and a leading ~ expanded, for a skill's own scripts.
 const valueKey = mode === "--value" ? process.argv[3] || "" : null;
 const skillDir = rulesPart === null && valueKey === null ? fs.realpathSync(process.argv[2] || ".") : path.join(pluginRoot, "rules");
 const skill = rulesPart === null ? path.basename(skillDir) : "rules";
+const reference = rulesPart === null && valueKey === null ? process.argv[3] || "" : "";
 const layersDir = path.join(pluginRoot, "layers");
 const templatePath = path.join(skillDir, "template.md.njk");
 
@@ -196,7 +216,7 @@ async function loadSetup() {
   context.frontend = named && named !== "auto" ? named : detectFrontend();
   context.setup_dir = fs.existsSync(path.join(layersDir, "setup", context.frontend)) ? `setup/${context.frontend}` : "setup/default";
   context.setup_file = (rel) => fs.existsSync(path.join(layersDir, context.setup_dir, rel)) ? `${context.setup_dir}/${rel}` : `setup/default/${rel}`;
-  context.titles = context.frontend === "desktop" || Boolean(context.user.stage_command);
+  context.titles = ["desktop", "pi"].includes(context.frontend) || Boolean(context.user.stage_command);
   context.models = await loadModels();
 }
 
@@ -236,6 +256,14 @@ async function main() {
   const renderDefaults = () => env([skillDir]).render("template.md.njk", context);
   const where = settingsDir ? `settings in ${settingsDir}` : "no .claude/skill-config";
 
+  if (reference) {
+    if (path.isAbsolute(reference) || reference.split(/[\\/]/).includes("..") || !fs.existsSync(path.join(skillDir, reference))) {
+      return `> The skill "${skill}" has no reference ${reference}. Tell the user.`;
+    }
+    try { return `(${skill}'s ${reference}, rendered with ${settingsDir ? `the profile in ${settingsDir}` : "the defaults"})\n\n${env([skillDir]).render(reference, context)}`; }
+    catch (e) { return `> The reference ${reference} failed to render (${e.message}). Tell the user.`; }
+  }
+
   if (!override) {
     try { return `(rendered with the defaults: ${where}, no ${skill}.njk)\n\n${renderDefaults()}`; }
     catch (e) { return raw(`The template failed to render (${e.message}).`); }
@@ -259,21 +287,31 @@ function noted(text) {
     profileProblems.map((p) => `> - ${p}`).join("\n") + `\n\n${text}`;
 }
 
+// The SKILL.md that holds the injection, without its frontmatter and the
+// injection line: the rest of what a session gets when the skill loads.
+function skillMdText() {
+  if (reference) return "";
+  try {
+    return fs.readFileSync(path.join(skillDir, "SKILL.md"), "utf8")
+      .replace(/^---\n[\s\S]*?\n---\n/, "").replace(/^!`.*`$/gm, "");
+  } catch { return ""; }
+}
 function sized(text) {
-  const bytes = Buffer.byteLength(text, "utf8");
-  if (bytes <= LIMIT) return text;
+  const chars = text.length + skillMdText().length;
+  process.stderr.write(`size: ${chars} of ${LIMIT}\n`);
+  if (chars < LIMIT) return text;
+  const what = reference ? `the reference ${reference} of the skill "${skill}"` : `the skill "${skill}"`;
   let file = "(could not be written)";
   try {
     const dir = path.join(os.tmpdir(), "skill-render");
     fs.mkdirSync(dir, { recursive: true });
-    file = path.join(dir, `${skill}.md`);
+    file = path.join(dir, reference ? `${skill}-${path.basename(reference, ".njk")}` : `${skill}.md`);
     fs.writeFileSync(file, text);
   } catch {}
-  const kb = (bytes / 1024).toFixed(1);
-  return `> **ERROR: the skill "${skill}" rendered to ${kb} KB, above the limit of ${LIMIT / 1024} KB.**\n` +
-    `> Above about 30 KB, Claude Code hands over only the first lines of a skill, so what follows may be cut off.\n` +
+  return `> **ERROR: ${what} rendered to ${chars} characters, at or above the limit of ${LIMIT}.**\n` +
+    `> Above about 30 KB, Claude Code hands over only the first lines of injected output, so what follows may be cut off.\n` +
     `> Tell the user this in your reply: the skill or its project's settings need to shrink.\n` +
-    `> Before following the skill, read its full text from ${file}.\n\n${text}`;
+    `> Before following it, read its full text from ${file}.\n\n${text}`;
 }
 
 // The rules, for the SessionStart hook. Parts stay under PART characters,
@@ -312,11 +350,17 @@ async function loadRules() {
     .map(({ dir, file }) => ({ dir, file, name: file.slice(0, -ext(file).length) })).filter((r) => !off.has(r.name)).map(({ dir, file, name }) => {
       const src = fs.readFileSync(path.join(dir, file), "utf8");
       const fm = src.match(/^---\n([\s\S]*?)\n---\n/);
-      const paths = fm ? (yaml.parse(fm[1]) || {}).paths || [] : [];
+      const meta = fm ? yaml.parse(fm[1]) || {} : {};
+      const paths = meta.paths || [];
+      const commands = meta.commands || [];
+      if (!Array.isArray(commands) || commands.some((c) => typeof c !== "string")) throw new Error(`rule ${name}: commands is not a list of patterns`);
+      for (const c of commands) { try { new RegExp(c); } catch (e) { throw new Error(`rule ${name}: pattern ${c} does not compile (${e.message})`); } }
       const body = fm ? src.slice(fm[0].length) : src;
-      const text = file.endsWith(".njk") ? env.renderString(body, context) : body;
-      return { name, paths, text: `${projectRules ? "Project rule" : "Rule"} \`${name}\`:\n\n${text.trim()}` };
-    });
+      const text = (file.endsWith(".njk") ? env.renderString(body, context) : body).trim();
+      return { name, paths, commands, text: text && `${projectRules ? "Project rule" : "Rule"} \`${name}\`:\n\n${text}` };
+    })
+    // The renderer leaves out a rule that renders to nothing, such as a rule for a front end that cannot use it.
+    .filter((r) => r.text);
 }
 function pack(rules, label, after = "") {
   const parts = [];
@@ -330,13 +374,23 @@ function pack(rules, label, after = "") {
 }
 async function rulesParts() {
   const rules = await loadRules();
-  return pack(rules.filter((r) => !r.paths.length), `${owner} rules${projectRules ? ` (${rulesDir})` : ""}`, " They hold for the whole session.");
+  return pack(rules.filter((r) => !r.paths.length && !r.commands.length), `${owner} rules${projectRules ? ` (${rulesDir})` : ""}`, " They hold for the whole session.");
 }
-async function stdinJson() {
-  let s = ""; for await (const c of process.stdin) s += c;
-  try { return JSON.parse(s); } catch { return {}; }
+let stdinEvent = null;
+// The hook's JSON, read once: an error handler needs it after the mode has.
+function stdinJson() {
+  stdinEvent ||= (async () => {
+    let s = ""; for await (const c of process.stdin) s += c;
+    try { return JSON.parse(s); } catch { return {}; }
+  })();
+  return stdinEvent;
 }
 const markerDir = (session) => path.join(os.tmpdir(), "claude-path-rules", String(session).replace(/[^\w-]/g, ""));
+// A rule's marker in the session. A subagent's tool calls carry the parent's
+// session_id and an agent_id of their own, and the subagent's context is not
+// the parent's, so each agent gets markers of its own.
+const marker = (event, name) => path.join(markerDir(event.session_id),
+  `${markerPrefix}-${name}` + (event.agent_id ? "@" + String(event.agent_id).replace(/[^\w-]/g, "") : ""));
 async function pathRulesPart(n) {
   const event = await stdinJson();
   const ti = event.tool_input || {};
@@ -345,14 +399,34 @@ async function pathRulesPart(n) {
   const rules = (await loadRules()).filter((r) => r.paths.some((g) => globRe(g).test(file)));
   const part = pack(rules, "x")[n - 1];
   if (!part) return null;
-  const dir = markerDir(event.session_id);
-  const fresh = part.rules.filter((r) => !fs.existsSync(path.join(dir, `${markerPrefix}-${r.name}`)));
+  const fresh = part.rules.filter((r) => !fs.existsSync(marker(event, r.name)));
   if (!fresh.length) return null;
-  fs.mkdirSync(dir, { recursive: true });
-  for (const r of fresh) fs.writeFileSync(path.join(dir, `${markerPrefix}-${r.name}`), "");
+  fs.mkdirSync(markerDir(event.session_id), { recursive: true });
+  for (const r of fresh) fs.writeFileSync(marker(event, r.name), "");
   return `${owner} rules for files like ${path.basename(file)}. They hold for the rest of the session.\n\n` +
     fresh.map((r) => r.text).join("\n\n---\n\n");
 }
+// The rules whose `commands:` match a Bash command, for the PreToolUse hook:
+// an agent's first matching call is refused with the rules as the reason,
+// since a refusal reaches the model before the command runs. The markers are
+// the path-scoped rules', so a rule loads once whichever trigger fires first.
+// Rules that do not fit in the first part stay unmarked and refuse the next
+// call.
+async function commandRulesDeny() {
+  const event = await stdinJson();
+  const command = (event.tool_input || {}).command || "";
+  if (!command || !event.session_id) return null;
+  const fresh = (await loadRules()).filter((r) => r.commands.some((c) => new RegExp(c).test(command)))
+    .filter((r) => !fs.existsSync(marker(event, r.name)));
+  if (!fresh.length) return null;
+  const head = `${owner} rules for this command. They hold for the rest of the session. ` +
+    "The command did not run: read the rules, then run it again if they allow it.";
+  const sent = pack(fresh, "x")[0].rules;
+  fs.mkdirSync(markerDir(event.session_id), { recursive: true });
+  for (const r of sent) fs.writeFileSync(marker(event, r.name), "");
+  return `${head}\n\n` + sent.map((r) => r.text).join("\n\n---\n\n");
+}
+const denyJson = (text) => JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: text } });
 const hookJson = (text, event = "SessionStart") => JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: text } });
 
 // Write, then let Node exit by itself: process.exit() right after a write
@@ -367,6 +441,16 @@ if (mode === "--path-rules-reset") {
     try { names = fs.readdirSync(dir); } catch { return; }
     for (const f of names) if (f.startsWith(`${markerPrefix}-`)) fs.rmSync(path.join(dir, f), { force: true });
   }).catch(() => {}).finally(() => { process.exitCode = 0; });
+} else if (mode === "--command-rules") {
+  // A rule that does not load leaves its command unguarded, so say so, once
+  // per agent, as the SessionStart part 1 does for the rules.
+  commandRulesDeny().then((text) => { if (text) emit(denyJson(text)); else process.exitCode = 0; })
+    .catch((e) => stdinEvent.then((event) => {
+      if (!event.session_id || fs.existsSync(marker(event, "render-error"))) { process.exitCode = 0; return; }
+      fs.mkdirSync(markerDir(event.session_id), { recursive: true });
+      fs.writeFileSync(marker(event, "render-error"), "");
+      emit(denyJson(`> ${owner} rules for commands did not render (${e.message}); tell the user. The command did not run; run it again.`));
+    }).catch(() => { process.exitCode = 0; }));
 } else if (mode === "--path-rules") {
   pathRulesPart(rulesPart).then((text) => { if (text) emit(hookJson(text, "PostToolUse")); else process.exitCode = 0; })
     .catch(() => { process.exitCode = 0; });
@@ -387,7 +471,8 @@ if (mode === "--path-rules-reset") {
       return loadRules().then((all) => {
         const scoped = all.filter((r) => r.paths.length);
         const lines = parts.map((p, i) => `part ${i + 1}: ${p.text.length} chars: ${p.names.join(" ")}`)
-          .concat(pack(scoped, "x").map((p, i) => `path part ${i + 1}: ${p.text.length} chars: ${p.names.join(" ")}`));
+          .concat(pack(scoped, "x").map((p, i) => `path part ${i + 1}: ${p.text.length} chars: ${p.names.join(" ")}`))
+          .concat(all.filter((r) => r.commands.length).map((r) => `command rule: ${r.text.length} chars: ${r.name}`));
         emit(lines.join("\n") + (profileProblems.length ? "\nprofile problems: " + [...new Set(profileProblems)].join("; ") : ""));
       });
     }

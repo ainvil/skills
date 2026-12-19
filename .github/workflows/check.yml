@@ -32,6 +32,12 @@ jobs:
         run: tools/validate.sh
       - name: Install the plugins and run their skills and hooks
         run: tools/install-check.sh
+      - name: Run the prose check's tests
+        run: node --test tests/hooks/gh-prose-check.test.mjs
+      - name: Run the tests of the rule hooks' markers
+        run: node --test tests/hooks/rule-markers.test.mjs
+      - name: Run the tests of the script that waits for CI
+        run: node --test tests/hooks/wait-checks.test.mjs
       - name: Run the pi extension's tests
         run: node --test tests/pi/extension.test.mjs
       - name: Run the pi extension in a real pi session
@@ -47,9 +53,27 @@ jobs:
 
   prose:
     name: Prose check of the change
+    # Only in the merge queue. On a PR the job is skipped. A required check
+    # counts a skipped job as passed, so the PR can be queued. The job does not
+    # run a model, so it gives the same verdict on every run.
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check how the added sentences start
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: python3 plugins/wf/scripts/gh-prose-check.py --diff-mechanical . "$BASE_SHA"
+
+  judge:
+    # The judge's verdicts on the same text vary between runs, so this job must
+    # not be a required check, and a finding does not fail it.
+    name: Judge's findings on the change (advisory)
     # Only in the merge queue: a PR's code gets a Claude token only once
-    # someone who may merge has queued it. On a PR the job is skipped, which a
-    # required check counts as passed, so the PR can be queued.
+    # someone who may merge has queued it.
     if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     permissions:
@@ -65,7 +89,10 @@ jobs:
           node-version: 22
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code@2.1.337
-      - name: Judge the added lines and the commit messages
+      - name: Judge the added lines
+        continue-on-error: true
+        # With this shell, a failure in a pipe fails the step.
+        shell: bash
         env:
           RULE: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
           ORG: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
@@ -89,7 +116,9 @@ jobs:
             curl -sS https://api.anthropic.com/v1/oauth/token -H "content-type: application/json" --data @- |
             jq -er '.access_token // error(tojson)')
           echo "::add-mask::$ACCESS"
-          git log --no-merges --format='%B%n' "$BASE_SHA..HEAD" > "$RUNNER_TEMP/messages.txt"
+          # The check judges only the lines that reach main. The author
+          # checks the commit message before the commit, as CONTRIBUTING.md says.
           # The short-lived token reaches only this one process.
           ANTHROPIC_AUTH_TOKEN="$ACCESS" \
-            python3 plugins/wf/scripts/gh-prose-check.py --diff . "$BASE_SHA" "$RUNNER_TEMP/messages.txt"
+            python3 plugins/wf/scripts/gh-prose-check.py --diff . "$BASE_SHA" |
+            tee -a "$GITHUB_STEP_SUMMARY"

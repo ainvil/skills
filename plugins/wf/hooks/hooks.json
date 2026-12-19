@@ -1,5 +1,5 @@
 {
-  "description": "Loads the plugin's rules and the project's (rules/ in its .claude/skill-config) into every session, and again after /clear and compaction, not on resume; loads path-scoped rules, the language layers' and the project's, when a tool first touches a matching file; refuses Bash commands the rules forbid and hand edits of files roxygen generates, checks text bound for GitHub against the writing habits, and tells compaction what to keep.",
+  "description": "Loads the plugin's rules and the project's (rules/ in its .claude/skill-config) into every session, and again after /clear and compaction, not on resume; loads path-scoped rules, the language layers' and the project's, when a tool first touches a matching file; refuses the first Bash call whose command a rule's commands match, with the rule as the reason; refuses Bash commands the rules forbid and hand edits of files roxygen generates, puts a stand-in for gh first on PATH that checks text bound for GitHub against the writing habits, and tells compaction what to keep.",
   "hooks": {
     "SessionStart": [
       {
@@ -43,6 +43,15 @@
         ]
       },
       {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/gh-prose-check.py\" --path 2>/dev/null; true",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "clear|compact",
         "hooks": [
           {
@@ -69,9 +78,13 @@
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/gh-prose-check.py\"",
-            "timeout": 180,
-            "statusMessage": "Checking the text for GitHub against the writing habits"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/render.mjs\" --command-rules 2>/dev/null; true",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/render.mjs\" --command-rules --project 2>/dev/null; true",
+            "timeout": 15
           }
         ]
       },

@@ -1,3 +1,8 @@
+---
+commands:
+  - '\bgh\s+issue\s+create\b'
+---
+
 # Filing an issue: re-check for duplicates immediately before posting
 
 Search the target tracker again in the minutes before `gh issue create`, not once at the start of the investigation. A search that is hours old is the same as no search, and the gap is exactly when someone else files.
@@ -11,6 +16,15 @@ gh issue list --repo <owner>/<repo> --state all --limit 15 --json number,title,c
 
 Keyword search on GitHub is weak and will miss a live issue that describes the same bug in other words, so the recency listing is the half that catches a fresh collision — read the titles rather than trusting an empty search result. Check as well whether a colleague has a downstream issue open on the same finding, since anything sourced from a shared team issue may be escalated upstream by whoever else is reading it.
 
+**If you find an issue, open or closed, that reports the same finding, do not file a new issue.**
+Comment on that issue only if your finding adds evidence, such as another place where the finding turned up.
+Leave a closed issue closed.
+Tell the user which issue covers the finding.
+
 **If you filed a duplicate anyway:** the later issue is the duplicate, whichever one is more thorough. Close yours, never theirs, and say plainly that you failed to re-check. Read their report properly before assuming yours supersedes it, then move only what is genuinely additive onto their thread and repoint any downstream link that now points at the dead one.
 
-This applies on every route — through a skill, or a bare `gh issue create`. The `/report` skill carries the same check as step 6 with the surrounding filing discipline; this rule is what covers the case when no skill is in play.
+This applies on every route — through a skill, or a bare `gh issue create`. The `/report` skill holds the surrounding filing discipline and points here for this check.
+
+When an issue is worth filing in one of the user's own repos, file it, and tell the user afterwards, with the link.
+The `/report` skill says which repos count and how to file.
+The user does not review the issue before you file it, so only you can catch a duplicate.

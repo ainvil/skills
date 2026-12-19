@@ -85,15 +85,17 @@ The one tool that reads the suffix is pkgdown under `development: mode: auto` (p
 
 ## Merge, when asked
 
-Once CI is green on the bump, report that the tag exists and the bump is in, and stop: the merge is the user's, who runs `/merge`.
-Acceptance is the precondition, never the request; when they ask in words, tell them to run `/merge`.
-That `/merge` is one of this release's steps, so it ends without its closing question about `/work clean`: the env is cleaned below.
+Once CI is green on the bump, report that the tag exists and the bump is in.
+Only the user decides whether to merge, so end the report with one question, "Merge #<PR>?", and stop.
+Once CRAN accepts the package, the PR may merge, but only the user can ask for the merge.
+If the user answers yes, or asks in words to merge, run `/merge <PR>`.
+That `/merge` is one of this release's steps, so it ends without cleaning the env: the env is cleaned below.
 
 The issue closes on the merge through the `Fixes #<n>` trailer, so the boxes after it are ticked in a closed issue, which is correct. Add the CRAN URL and the released version as a comment rather than reopening it.
 
 ## Clean the env
 
-`/merge` empties the env without removing it (worktree and branch go; manifest and task library stay). Once the merge has landed, run `/work clean "$ID"` without asking: it is the last step of the sequence, authorised by `/release` and the acceptance. Let its own check stop you if the worktree still holds uncommitted or unpushed work.
+The `/merge` skill empties the env without removing it (worktree and branch go; manifest and task library stay). Once the merge has landed, run `/work clean "$ID"`: it is the last step of the sequence, authorised by `/release` and the acceptance. Let its own check stop you if the worktree still holds uncommitted or unpushed work.
 Naming the command as a next step, or asking about it, does not finish the job; running it does.
 
 ## The landing page, a few days later

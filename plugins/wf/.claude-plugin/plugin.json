@@ -1,6 +1,6 @@
 {
   "name": "wf",
-  "description": "Git and GitHub workflow, with R support, a CRAN release and the writing and code habits: fix, work, commit, check, pr, review, merge, release, report, audit, writing, contribute",
+  "description": "Git and GitHub workflow, with R support, a CRAN release and the writing and code habits: fix, debug, work, commit, check, pr, review, merge, release, report, feature, triage, audit, writing, contribute",
   "author": {
     "name": "Nicolas Bennett"
   },

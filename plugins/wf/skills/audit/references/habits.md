@@ -3,7 +3,9 @@
 The general catalogue, which the audit skill ships: one row per habit, in the order that `/audit list` prints.
 Each habit's entry is `habits/<id>.md` next to this file.
 A project adds habits of its own in its settings for the skill, and what it counts as not one of these.
-Rows run from the shape of the code through its cost and the reporting of errors to tests and comments; the Group column says which, and the audit of an issue or a change gives each group one subtask.
+The rows start with the shape of the code, then cover its cost and how it reports errors, and end with tests and comments.
+The Group column names the group of each row.
+The audit of an issue or a change gives each of its two subtasks some of the groups.
 The Issue column says whether a habit bears on a request, and so whether an issue's audit includes it.
 The Applies column says what part of a code base a habit is judged in: `code`, the code that production runs; `tests`, the tests and their helpers; `comments`, the comments in either.
 Docs and other prose are no part of the audit: the `writing` skill checks them, and the prose of comments too.
@@ -20,6 +22,7 @@ Habits that a check now enforces instead are in `checks.md`.
 | `implicit` | Leaning on a default in place of saying what the code needs | Leaves out what code needs whenever a default supplies it today. | Hyrum's law; explicit over implicit | shape | yes | code |
 | `naming` | Naming against the code base's patterns and the glossary | Names a thing for the case at hand, departing from the glossary, the code base's patterns or what a call suggests. | Mysterious Name; ubiquitous language | shape | yes | code, tests |
 | `cost` | Leaving the cost of code to the sizes of its tests | Checks code at the sizes that a test makes, without asking how its cost grows with the input. | Accidentally quadratic | cost | no | code |
+| `bound` | Letting what accumulates grow without a bound | Keeps a collection in memory for as long as the app runs, adds an entry for every edit, call or event, and never removes old entries. | Steady State (Nygard); unintentional object retention (Bloch) | cost | yes | code |
 | `carry-on` | Carrying on without what failed | Catches a failure, reports it where nobody who uses the result looks, and carries on without what failed. | Error hiding, against fail fast | errors | yes | code |
 | `fault` | Reporting a fault as a refusal | Reports a caught fault of code as a refusal, a sentence for whoever asked, and drops the error with its stack. | Bugs versus recoverable errors | errors | yes | code |
 | `reason` | Refusing without saying why | Has a check answer only yes or no, so that the refusal does not say why. | Boolean blindness | errors | yes | code |
