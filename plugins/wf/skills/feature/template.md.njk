@@ -157,7 +157,10 @@ The `fix` skill reads the links between the issues: it stops on an issue whose b
 So `/fix` takes the issues in the order that GitHub shows.
 
 Report the filed issues in the order they can land, with their links.
-Name the issues that wait on nothing, because `/fix` can start on those now.
+For each issue that waits on another, name the issue that it waits on, and do not offer a session for it yet.
+Offer a new session for each issue that waits on nothing.
+
+{% include setup_file("new-session.njk") %}
 {% endblock %}
 
 {% block session_title %}

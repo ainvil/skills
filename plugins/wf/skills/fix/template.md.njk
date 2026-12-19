@@ -61,6 +61,10 @@ gh issue view "$N" --json number,title,state,body,url,labels,comments,blockedBy
 **An issue that waits on an open issue** cannot be built yet: its base lacks the change it needs.
 If `blockedBy` lists an issue whose state is `OPEN`, or if the body or a comment says that this issue waits on another open issue, follow "When another issue blocks the fix" below.
 
+**A session that has already opened a PR for another issue** does not fix this one, even if that PR has merged.
+Offer a new session for this issue, as "Offer a session for another issue" below says, and stop.
+Go on here only if the user explicitly asks to fix the issue in this session; `/fix <n>` alone does not ask for that.
+
 If no issue exists yet, because the user described the work without a number, create one with a short title and a body of one or two lines, then continue with its number.
 If the issue is closed, say so and confirm before continuing.
 
@@ -240,12 +244,17 @@ An order that merely looks tidy does not block the fix.
 
    If a part of the fix does not depend on the blocker, say that you can ship that part now.
 
-After a yes to a session:
-
-{% include setup_file("fix/blocker.njk") %}
+After a yes to a session, start it for the blocker as "Offer a session for another issue" below says.
+Give what this issue needs from the blocker as the reason.
 
 This session never fixes the blocker itself.
 The fix goes on once the blocker's PR has merged.
+{% endblock %}
+
+{% block new_session %}
+## Offer a session for another issue
+
+{% include setup_file("new-session.njk") %}
 {% endblock %}
 
 {% block review_change %}

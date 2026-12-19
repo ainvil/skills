@@ -66,7 +66,8 @@ When you delegate work that produces files, give the agent the scratch path to w
 
 An env belongs to the session that created it, as the `task-env-isolation` rule says.
 A session has **at most one env open at a time**.
-It may create a new env once `/work clean` has removed the last one, but never a second env alongside it.
+Once the session has opened a PR, it does not create an env for another issue, even after the PR has merged and `/work clean` has removed the env, unless the user explicitly asks to go on in this session.
+An env that only holds files, such as the draft of an issue, is still fine then.
 Parallel envs mean the session is branching out, and that is hard to keep track of.
 Work that would need another env, because it belongs to a different issue, is filed as an issue for another session to take up in its own env.
 {% endblock %}
@@ -93,7 +94,8 @@ If the fetch or `git worktree add` fails (no network, existing branch, …), the
 **One PR per session.**
 A session edits, commits and opens a PR in one repo only.
 Never start a second branch, worktree or PR, in this repo or another, unless the user explicitly asks for exactly that.
-Naming a second PR in a plan is not the user asking for one.
+This holds after the first PR has merged, too.
+Naming a second PR in a plan is not the user asking for one, and neither is `/fix <n>` for another issue.
 A follow-up, or a change that is needed in another repo, is an issue for another session, filed with `/report`.
 If this session's issue waits on that change, file it with `--blocking <this session's issue>`.
 When a fix builds on an unmerged change in another repo, made in another session's env, create this session's own env as usual and get that change into it as "Dependencies at an unmerged branch" says.

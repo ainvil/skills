@@ -1,9 +1,0 @@
-Start the session with the desktop app's tool `mcp__ccd_session__start_session` (load it with ToolSearch when it is deferred), with these arguments:
-
-- The `initiation` is `"user_asked"`, since the user said yes.
-- The `context` is `"fresh"`, and the `prompt` is `/fix <blocker>`.
-- The `background` says in two sentences, at least 80 characters, which issue waits on the blocker and what that issue needs from the blocker.
-- The `cwd` is the main checkout of the blocker's repo.
-- The `use_worktree` is `false`, since `/fix` sets up a work env of its own from the main checkout.
-
-Report the session that started, with its issue.
