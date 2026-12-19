@@ -138,12 +138,11 @@ python3 {{ skill_dir }}/scripts/work.py{{ lang }} finish <id>
 The script decides by the state of each repo's PR, so it works after `/merge` has removed a worktree and its branch.
 It does **not** open, merge or close anything.
 
-- **All of the env's PRs have merged:** it sets the manifest status to `completed` and prints the question to ask the user, "Remove the `<id>` work env with `/work clean`?".
-  Ask it word for word, as the last line of the report.
+- **All of the env's PRs have merged:** it sets the manifest status to `completed`, and names `work clean` as the next step.
 - **A PR is open, or a repo has none yet:** it names those repos, with their uncommitted changes and unpushed commits.
-  Keep the env, and do not ask about it.
+  Keep the env.
 - **A PR's state cannot be read**, as when `gh` fails: it exits non-zero with the error.
-  Tell the user, and do not ask about the env.
+  Tell the user, and keep the env.
 {% endblock %}
 
 {% block clean %}

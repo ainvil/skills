@@ -359,18 +359,16 @@ def finish(args, lang):
         print()
     print("---")
     if unknown:
-        die(f"Could not read the PR state of {', '.join(unknown)}; tell the user, and do not ask about the env.")
+        die(f"Could not read the PR state of {', '.join(unknown)}. Tell the user, and keep the env.")
     if not m["packages"]:
-        print("No repos added yet: the env holds no work to finish. Do not ask about it.")
+        print("No repos added yet: the env holds no work to finish.")
     elif in_flight:
-        print(f"Still in flight: {', '.join(in_flight)}. Keep the env, and do not ask about it.")
+        print(f"Still in flight: {', '.join(in_flight)}. Keep the env.")
     else:
         m["status"] = "completed"
         write_manifest(d, m)
         print("All PRs merged. Manifest status set to 'completed'.")
-        print("Ask the user, word for word, as the last line of the report:")
-        print()
-        print(f"Remove the `{env_id}` work env with `/work clean`?")
+        print(f"Run 'work clean {env_id}' to remove worktrees and the task dir.")
 
 
 def clean(args, lang):
