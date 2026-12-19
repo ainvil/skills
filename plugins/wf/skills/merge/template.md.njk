@@ -15,8 +15,8 @@ Run the check from a checkout of the PR's repo:
 "{{ skill_dir }}/scripts/merge.py" check <the number given>   # with none, it takes the current branch's PR
 ```
 
-It first prints the PR's facts as shell assignments, which the commands below use: `PR`, `REPO`, `DEFAULT`, `BASE`, `BRANCH`, `PKG_DIR` (the main checkout), `WT` (the worktree that holds the branch) and `ID` (the `/work` env of that worktree).
-Then it prints one line per check, passed or not, and the PR's discussion.
+It first prints the PR's facts as shell assignments, which the commands below use: `PR`, `REPO`, `DEFAULT`, `BASE`, `BRANCH`, `PKG_DIR` (the main checkout), `WT` (the worktree that holds the branch), `ID` (the `/work` env of that worktree) and `ISSUES` (the numbers of the issues that the PR's body names in its closing trailers).
+Then it prints one line per check, passed or not, and the discussion on the PR and on those issues.
 
 - **Exit code 1:** each line that starts with `STOP` names something to settle before the merge.
   If commits of the local branch are missing from the PR, push them or ask the user what they are.
@@ -52,7 +52,7 @@ The stack's merge lands every PR up to the one it is given, so a request naming 
 ## Read the PR before merging
 
 A request to merge covers the PR as it stands; it does not answer a comment that asks for more.
-The check prints every comment, every review and every unresolved thread, and you judge them.
+The check prints every comment, every review and every unresolved thread of the PR, and every comment on the issues that it closes, and you judge them.
 
 Stop and tell the user about each comment, review or thread that asks for a change the PR does not make, or asks a question no later comment answers.
 Name what it asks and when it was posted.
@@ -162,10 +162,10 @@ The state must be `MERGED`; if it is still `OPEN`, stop and surface it, without 
 Check the issues as soon as the merge is confirmed, before any cleanup, so that they are not left open if you stop further down.
 The merge closes an issue only if GitHub linked the PR's `Fixes #<n>` trailer, which it has silently failed to do before, and never on a merge into a branch other than the default.
 
+For each number in `ISSUES`, read the state:
+
 ```sh
-gh pr view "$PR" --json body --jq .body |
-  grep -oiE '\b(close|fix|resolve)[a-z]* #[0-9]+' | grep -oE '[0-9]+' |
-  xargs -I{} gh issue view {} --json number,state --jq '"#\(.number) \(.state)"'
+gh issue view <n> --json state --jq .state
 ```
 
 Close any that is still `OPEN` by hand, with `gh issue close <n> --reason completed --comment "Fixed by #$PR."`, and say in the report that you did.

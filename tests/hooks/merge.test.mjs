@@ -27,11 +27,13 @@ if (call.startsWith("repo view")) say({ nameWithOwner: "o/r", defaultBranchRef: 
 if (call.startsWith("pr view")) {
   const head = gh.heads[0];
   if (gh.heads.length > 1) fs.writeFileSync(process.env.GH, JSON.stringify({ ...gh, heads: gh.heads.slice(1) }));
-  say({ number: 1, state: "OPEN", isDraft: false, baseRefName: "main", headRefName: "topic", author: { login: "me" }, ...gh.pr, headRefOid: head });
+  say({ number: 1, state: "OPEN", isDraft: false, baseRefName: "main", headRefName: "topic", body: "", author: { login: "me" }, ...gh.pr, headRefOid: head });
 }
 if (call.startsWith("pr list")) say([{ number: 1, state: "OPEN", url: "u", body: "", ...gh.pr, headRefOid: gh.heads[0] }]);
 if (call === "api user") say({ login: "me" });
 if (call.includes("graphql")) say([{ data: { repository: { pullRequest: { reviewThreads: { nodes: gh.threads || [] } } } } }]);
+const issue = call.match("issues/([0-9]+)/comments")?.[1];
+if (issue && issue !== "1") say(gh.issues?.[issue] || [[]]);
 const pages = call.includes("pulls?") ? gh.open : call.includes("/reviews") ? gh.reviews : gh.comments;
 say(pages || [[]]);
 `, { mode: 0o755 });
@@ -162,6 +164,27 @@ test("check prints the whole discussion, without what is resolved or says nothin
   assert.ok(!r.out.includes("settled") && !r.out.includes("COMMENTED"));
 });
 
+test("check prints the comments of each issue that the PR's body closes", () => {
+  const s = setup();
+  const comment = (body) => ({ user: { login: "you" }, created_at: "t", body });
+  const issues = { 7: [[comment("one more step")], [comment("second page")]], 8: [[comment("also this")]], 9: [[comment("only mentioned")]] };
+  const check = (body) => merge(s, { pr: { body }, issues, comments: [[comment("on the PR")]] }, "check", "1");
+  const r = check("Part of #9.\n\nFixes #7\ncloses #8\nFixes #7\n");
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /^ISSUES='7 8'$/m);
+  assert.match(r.out, /^discussion: 1 comments, /m);
+  assert.deepEqual(r.out.match(/^issue: .*$/gm), ["issue: #7, which the PR closes, has 2 comments", "issue: #8, which the PR closes, has 1 comments"]);
+  assert.deepEqual(r.out.match(/^--- .*$/gm), ["--- comment, t, you:", "--- comment on issue #7, t, you:", "--- comment on issue #7, t, you:", "--- comment on issue #8, t, you:"]);
+  for (const text of ["one more step", "second page", "also this", "on the PR"]) assert.ok(r.out.includes(text), text);
+  assert.ok(!r.out.includes("only mentioned"));
+  for (const body of ["", null, "Part of #9."]) {
+    const none = check(body);
+    assert.equal(none.code, 0, none.err);
+    assert.match(none.out, /^ISSUES=$/m);
+    assert.match(none.out, /^issues: the PR's body does not name any issue that it closes$/m);
+  }
+});
+
 test("a read that fails is never reported as a pass", () => {
   const s = setup();
   for (const fail of ["repo view", "pr view", "pulls?", "/reviews", "/comments", "graphql", "api user"]) {
@@ -169,6 +192,7 @@ test("a read that fails is never reported as a pass", () => {
     assert.equal(r.code, 2, fail);
     assert.match(r.err, /^UNKNOWN: .*HTTP 502/m);
   }
+  assert.equal(merge(s, { pr: { body: "Fixes #7" }, fail: "issues/7/comments" }, "check", "1").code, 2);
   const r = merge(s, { comments: [[{ body: "no date" }]] }, "check", "1");
   assert.equal(r.code, 2);
   assert.match(r.err, /^UNKNOWN: /m);
