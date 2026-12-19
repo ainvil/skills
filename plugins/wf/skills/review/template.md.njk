@@ -1,7 +1,6 @@
 {% block intro %}
 Once a PR number is in hand, run the review in the order below.
 Do not post anything to GitHub until the user has approved each comment and the final payload.
-Your own PR's body is the exception: it is your text, as `/pr` writes it, and a take-over of your own PR updates it without asking.
 {% endblock %}
 
 {% block the_work_env %}
@@ -53,14 +52,15 @@ A review ends one of two ways:
 - **Take-over**: fix on the PR's own branch whatever has a clear fix, and tell the author on the PR what changed and why, as section 8 describes.
   Calls you can't make go to the user, and what the user can't decide goes to the author as an open question.
 
-**Your own PR is always a take-over**, one whose author is the account you review with: do not ask.
-There is no author to comment to, so what the take-over leaves goes in the PR body with its reason, or to the user as a question.
+If the PR's author is the account you review with, do not ask.
+Check out the branch as section 3 describes for a take-over, then follow [review-change.md]({{ skill_dir }}/../fix/references/review-change.md) in place of sections 4 to 8.
 
-For someone else's PR, as soon as section 1 has made the state of the PR clear, ask the user which mode to take, with your recommendation, and before checking anything out, since the two modes check out differently.
+For any other PR, once you have read its state in section 1, ask the user which mode to take, and give your recommendation.
+Ask before you check anything out, since the two modes check out differently.
 On the user's own repos the answer is usually a take-over; on someone else's repo it is a review.
 A take-over pushes to the PR's branch, so that branch has to live in the repo itself, not in a fork.
 
-A PR that changes what users see is shown to the user with this question, as section 3's UI bullet describes, since neither the mode nor any call on the UI can be weighed from a description.
+If the PR changes the UI, check it and show it to the user with this question, as [references/ui.md](references/ui.md) describes.
 The head unpacked as for a review is enough for that, whichever mode follows.
 {% endblock %}
 
@@ -80,7 +80,7 @@ gh api "repos/{OWNER}/{REPO}/tarball/$SHA" | tar -xz -C "$SCRATCH/pr{N}" --strip
 ```
 
 A take-over commits to the PR's branch instead, so it checks that branch out into a worktree of the env.
-If the session already has the branch in a worktree, as `/fix` leaves it, work there and skip the checkout below.
+If the session already has the branch in a worktree, work there and skip the checkout below.
 `/work add` always creates a branch, so let it create one under the PR branch's name, reset that to the PR head, and track the remote branch, which is what lets `/work clean` see unpushed commits:
 
 ```
@@ -103,16 +103,6 @@ Then:
   A failing test on the head branch is the single highest-signal finding you can report.
 {% include "lang/" + project.language + "/review/tests.njk" ignore missing %}
 - To show that a new test catches the bug it claims to, unpack the base commit the same way (into `$SCRATCH/base`), copy the PR's test file in, and run it there: it should fail.
-- For **UI or frontend changes**, run the base and the head, and exercise the changed feature in a browser.
-{% if project.ui_check %}
-  Run them as the project does for its own UI checks: {{ project.ui_check }}.
-{% else %}
-  Run them as the project's `serve` skill describes, if it has one; otherwise with the project's dev server.
-{% endif %}
-  Verify the golden path, then look for regressions in adjacent areas the diff doesn't directly touch.
-  Then show the user every change a user of the app would notice, before asking for any call on it: screenshots of base and head side by side if a static view shows the difference, and both served live, each with its URL, if the user has to use the feature to get a feel for it, as with a new page, a changed flow or a different way of working.
-  Say what neither shows, such as a flash on load, and measure that instead.
-  Review by description does not work for a UI: in one review a modal had become a page of the sidebar, and the user could not judge the findings about it until they saw it.
 - For server or library changes with example apps or vignettes, run them.
 
 In an env the session already had open, the env's dependencies belong to that env's task.
@@ -145,7 +135,6 @@ gh pr diff {N} --repo {OWNER}/{REPO} > "$SCRATCH/pr{N}.diff"
 Each finding comes back with its ID, its file and lines, its evidence and what to do instead.
 The subagents ran nothing, so check each one yourself.
 A finding you agree with is a finding of the review, and one you leave needs a reason, given with the findings.
-If a `scope` finding on your own PR shows more than the issue asks for, take that part out, or ask the user whether it stays.
 Audit a PR once: read the fixes and any later push yourself.
 The audit also lists the files it left out: docs, prose and metadata, which no code habit applies to.
 If the `writing` skill is installed, run `/writing check` on each of them that is prose, and on the comments the diff adds, gathered into one file in `$SCRATCH`; its findings are findings of the review too.
@@ -165,7 +154,7 @@ Style nits and naming preferences are fine to include but should not be the bulk
 Present the analysis to the user as a plain text response first.
 Point to code with links, so they can click through.
 {% include setup_file("link.njk") %}
-Put the screenshots of section 3 next to the findings they show, linked the same way, and give the preview URLs as autolinks, in angle brackets.
+Put the screenshots of a UI change next to the findings they show, linked the same way, and give the preview URLs as autolinks, in angle brackets.
 Do not draft API payloads at this stage: the user may want to discuss findings, drop some, add others, before anything goes to GitHub.
 
 In a repo someone else maintains, write each finding as an observation and its evidence: do not rank findings as blocking or non-blocking, and do not lean towards requesting changes.
@@ -174,17 +163,15 @@ The review there is advice, and the maintainer decides what gates their merge.
 In a repo the user maintains, a PR does not change the version: reject any change to the package's version (`Version` in DESCRIPTION, a dev version such as `0.1.3.9000` included).
 The user sets versions.
 Ask for the change to be dropped in a review, and drop it in a take-over.
-When the base already carries a dev version, ask the user which version to set, after checking which packages require it: one PR went to the next minor rather than the next patch because a dependent package required the dev version and its maintainer kept that floor.
+When the base already carries a dev version, ask the user which version to set, after checking which packages require it.
 A repo someone else maintains keeps its own versioning.
 
-In a take-over of someone else's PR, present the findings sorted into the fixes you would make and the calls you need from the user, and start fixing once the user has confirmed the split.
-In a take-over of your own, fix what you agree with right away, and bring the user only the calls.
+In a take-over, present the findings sorted into the fixes you would make and the calls you need from the user, and start fixing once the user has confirmed the split.
 A fix from the review takes out or corrects what the PR holds, and adds only what the PR's issue needs.
 Do not add a test, a helper or a check to answer a nit.
 If the fixes would make the diff grow beyond what the issue needs, stop and ask the user before you make them.
 
 Before calling code dead, in a finding or in a fix, find everything that still uses it and compare with and without it.
-In one PR an event no longer did what its comment said, but other widgets still relied on it.
 Something the API allows has to work whether or not anyone uses it yet: make it work, the better choice when the fix is cheap, or forbid it explicitly, but never drop it because nothing uses it today.
 {% endblock %}
 
@@ -231,7 +218,6 @@ Fold into the body:
 
 The body states what holds in plain words, as in "the table looks and behaves as before".
 It leaves out the testing behind such a statement: the browser, the viewport sizes, the data used, a pixel comparison.
-In one PR the user cut such details from a draft body as not helpful.
 
 Pick the verdict by whose repo it is.
 In a repo someone else maintains, it is `COMMENT` at worst and `APPROVE` at best, never `REQUEST_CHANGES`, and the body and comments keep that register: no "blocking" or "non-blocking", no "must", no merge-gating language.
@@ -244,8 +230,6 @@ In the user's own repos the full table applies, `REQUEST_CHANGES` included.
 | `COMMENT` | Honest "questions/observations, no verdict": comments are recorded but neither approve nor block |
 | `REQUEST_CHANGES` | Genuinely blocking issues, in the user's own repos only; requires a non-empty body |
 | `PENDING` (omit `event`) | Save as draft; the user submits later in the UI |
-
-You can't `APPROVE` or `REQUEST_CHANGES` your own PR: the API rejects those for the PR's author.
 
 Once the user has settled both the body and the verdict, show the **full final JSON payload** (event, body, comments array) and wait for an explicit go-ahead before submitting.
 {% endblock %}
@@ -270,20 +254,17 @@ Report the `html_url` back to the user.
 Choosing a take-over is the user's go-ahead to commit and push to the PR's branch.
 
 - **Fix what has a clear fix.** Commit with `/commit`, which runs the project's checks, push to the PR's branch with `git push`, and watch CI as `/pr` does.
-- **Show what a fix changes on screen.** A fix that changes what users see is shown the same way, the PR's head against the fixed branch, when you report the fixes.
+- **Show what a fix changes on screen.** A fix that changes the UI is shown the same way, as [references/ui.md](references/ui.md) describes, the PR's head against the fixed branch, when you report the fixes.
 - **Bring every call you can't make to the user.** Whatever you can't resolve, or aren't sure how best to resolve, goes to the user with the options as you see them.
   Implement what the user decides.
   What the user can't decide becomes an open question for the author.
 
-For someone else's PR:
+Then, on the PR:
 
 - **Ask the author.** Post the open questions as one comment on the PR once they are settled, so that the author can weigh in while the fixes go in.
 - **Tell the author what changed.** Once the fixes are pushed, post a comment saying what changed and why, so that the author can follow the branch without reading every commit.
 
 Post both with `gh pr comment {N} --body-file <file>`, the file in the scratch directory, and only after the user has approved the draft, shown rendered as for a review.
-
-For your own PR, post no comment.
-A finding you leave, and the reason, goes in the PR body, among its departures if it departs from the issue, as `/pr` describes; one you cannot weigh goes to the user as a question.
 {% endblock %}
 
 {% block clean_up %}

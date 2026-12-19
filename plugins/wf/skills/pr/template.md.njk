@@ -224,8 +224,7 @@ When the outcome is `red`:
    A failure you judge to be a pre-existing flake still gets diagnosed before you re-run; what it then earns is in [references/flaky-failures.md](references/flaky-failures.md).
 3. Commit and push the fix, then start the script again.
 
-When CI passes on a PR that you opened as a draft, run `/review` on it next.
-On your own PR, `/review` takes the PR over and fixes what it agrees with.
+When CI passes on a PR that you opened as a draft, review the change next, as [review-change.md]({{ skill_dir }}/../fix/references/review-change.md) describes.
 Then settle its departures, as `/fix` describes, and mark the PR ready.
 The draft PR of a release stays a draft until its `release` skill says otherwise.
 Run `/merge` only when the user asks for it: never merge or enqueue a PR on your own initiative.
