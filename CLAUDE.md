@@ -2,6 +2,9 @@
 
 Shared skills, consumed by several projects. See README.md for the layout.
 
+**Before the first edit, read [CONTRIBUTING.md](CONTRIBUTING.md) in full.**
+It says how to edit, check and review a change, and what runs before the commit.
+
 - Skills are written for Claude Code, in Anthropic's plugin format, and
   run in pi too. Claude-only features (`` !`cmd` `` injection,
   `$ARGUMENTS`, `${CLAUDE_SKILL_DIR}`, `argument-hint`,
@@ -118,9 +121,9 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
     on the same text vary between runs, so never make this job a required
     check.
 
-  Neither job checks commit messages. The `contribute` skill checks a message
-  when the author writes it. The `judge` job signs in to Claude by workload
-  identity federation. A PR's code, including a fork's, gets a token only
+  Neither job checks commit messages. The author checks the message before
+  the commit, as `CONTRIBUTING.md` says. The `judge` job signs in to Claude
+  by workload identity federation. A PR's code, including a fork's, gets a token only
   after someone who may merge has queued the PR. Read a PR before you queue
   it. On a PR both jobs are skipped, and a required check counts a skipped job
   as passed. The repo
@@ -269,7 +272,7 @@ package. Nothing exists twice:
   a finding counts only if two runs report it, since its verdicts on the
   same text vary between runs. With `--diff-mechanical <repo> <base>` only
   the case check runs. Every change to this repo passes the `--diff` check
-  before the commit, as the `contribute` skill's review step says.
+  before the commit, as `CONTRIBUTING.md` says.
   With `--draft <gh args>` it runs the stand-in's check on the text that
   `gh` would post, without running `gh`. The `pr`, `report` and `review`
   skills check a draft this way before they post it.
