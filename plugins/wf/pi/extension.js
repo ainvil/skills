@@ -33,7 +33,9 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { compact } from "@earendil-works/pi-coding-agent";
 import { loadUserConfig, pluginRoot, subagentModels } from "../scripts/models.mjs";
+import { TOOLS } from "./tools.mjs";
 
 const SKILLS_DIR = path.join(pluginRoot, "skills");
 
@@ -41,18 +43,6 @@ function loadHooks() {
   try { return JSON.parse(fs.readFileSync(path.join(pluginRoot, "hooks", "hooks.json"), "utf8")).hooks || {}; }
   catch { return {}; }
 }
-
-const abs = (cwd, p) => (p ? path.resolve(cwd, String(p).replace(/^@/, "")) : "");
-
-// Claude Code's name and input for each of pi's built-in tools that a hook
-// can match. The eval runner, tools/pi-eval.mjs, reads tool calls with it too.
-export const TOOLS = {
-  bash: (i) => ({ name: "Bash", input: { command: i.command } }),
-  read: (i, cwd) => ({ name: "Read", input: { file_path: abs(cwd, i.path), offset: i.offset, limit: i.limit } }),
-  edit: (i, cwd) => ({ name: "Edit", input: { file_path: abs(cwd, i.path),
-    edits: (i.edits || []).map((e) => ({ old_string: e.oldText, new_string: e.newText })) } }),
-  write: (i, cwd) => ({ name: "Write", input: { file_path: abs(cwd, i.path), content: i.content } }),
-};
 
 // A matcher is a regular expression on the tool's name, or on the source or
 // trigger of a session event; an empty one or * matches all.
@@ -270,7 +260,9 @@ export default function wf(pi) {
   // An extension cannot add instructions to pi's summary; it can only
   // replace the summary. So when a PreCompact hook prints instructions,
   // build the summary with pi's own compact() and those instructions. If
-  // that fails, pi builds its summary as usual.
+  // that fails, pi builds its summary as usual. The import of compact() at
+  // the top must stay static: pi does not resolve its own package for a
+  // dynamic import here.
   pi.on("session_before_compact", async (event, ctx) => {
     const trigger = event.reason === "manual" ? "manual" : "auto";
     const texts = [];
@@ -280,11 +272,9 @@ export default function wf(pi) {
     }
     if (!texts.length || !ctx.model) return;
     try {
-      const { compact } = await import("@earendil-works/pi-coding-agent");
-      const auth = await ctx.modelRegistry.getApiKeyAndHeaders(ctx.model);
-      if (!auth.ok) return;
       const instructions = [event.customInstructions, ...texts].filter(Boolean).join("\n\n");
-      return { compaction: await compact(event.preparation, ctx.model, auth.apiKey, auth.headers, instructions, event.signal, ctx.thinkingLevel) };
+      const stream = (m, c, o) => ctx.modelRegistry.streamSimple(m, c, o);
+      return { compaction: await compact(event.preparation, ctx.model, undefined, undefined, instructions, event.signal, ctx.thinkingLevel, stream) };
     } catch {
       return;
     }
