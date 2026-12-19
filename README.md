@@ -142,6 +142,7 @@ The `contribute` skill takes an accepted habit to this repo as a PR.
 
 ```
 .claude-plugin/marketplace.json   catalogue of the plugin below
+CONTRIBUTING.md                   how a change is edited, checked and reviewed before its PR
 package.json                      the pi package: the extension and the skills below
 tests/hooks/                      the prose check's tests, against stand-ins for its judge and for gh
 tests/pi/                         the extension's tests, against a stand-in for pi
