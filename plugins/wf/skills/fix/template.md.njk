@@ -64,6 +64,11 @@ If `blockedBy` lists an issue whose state is `OPEN`, or if the body or a comment
 If no issue exists yet, because the user described the work without a number, create one with a short title and a body of one or two lines, then continue with its number.
 If the issue is closed, say so and confirm before continuing.
 
+**An issue that says it is a spike** ends with a result, not a PR.
+Create an env with `/work create`, and build or measure in its scratch directory what the issue asks.
+Post the result as a comment on the issue, and stop there.
+Another session takes up the result when it works on the page that the issue links.
+
 {% if project.integration_branches %}
 **The base branch** is the default branch for most issues.
 Some issues belong to a rewrite: those with a rewrite's label, or a footer that opens with "Branch from `<base>`".
@@ -107,7 +112,8 @@ and `/work list` for a local env whose branch starts with `${N}-`; the env's id 
 If the repo's `CLAUDE.md` is not in your context yet, read it in full, with each file that it tells you to read before a change.
 A session that started in a folder above the repo does not load the repo's `CLAUDE.md`.
 
-Read the body and comments, and question the issue before you plan the fix.
+Read the body, the comments and the pages that they link, and question the issue before you plan the fix.
+An issue often links the precedent or the evidence for its request, so do not call a part of the request unneeded before you have read what it links.
 Before you form your own plan, have two subagents audit the issue:
 
 ```
@@ -295,7 +301,7 @@ For a rewrite's PR, the rewrite's guide, read in step 1, says what follows.
 Merging is not one of this skill's steps: the user decides on it.
 End the report with one question, "Merge #<PR>?", as the last line, and stop.
 A yes to that question is the user asking to merge this PR: run `/merge <PR>`.
-The `/merge` skill lands the PR, cleans up the worktree, updates the main checkout, and cleans the env with `/work clean` once its last PR has landed.
+The `/merge` skill lands the PR, updates the main checkout, and cleans the env with `/work clean` once its last PR has landed.
 {% endblock %}
 
 {% block on_the_branch %}

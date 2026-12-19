@@ -6,6 +6,8 @@ Go over the departures again whenever the user asks.
 1. Compare the change as it now stands with its issue, and with the design pages or the spec the issue builds on, if there are any.
    List each departure for the PR's body, as `/pr` describes.
    If the PR is open already, add to the body's list what is missing, and drop what no longer departs.
+   Read the issue's comments again too, with `gh issue view <n> --comments`, since some may have arrived after the work began.
+   If one asks for something that the change does not do, make that change, or take it to the user as a departure that needs their judgement.
 2. Take a departure to the user only if it needs their judgement: the change could reasonably go another way, and the choice depends on what the user wants.
    The departures below need no judgement.
    Keep such a departure in the list, and name it in the report without a question:

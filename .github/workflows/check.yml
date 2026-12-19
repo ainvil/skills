@@ -22,6 +22,8 @@ jobs:
           node-version: 22
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code@2.1.337
+      - name: Install pi
+        run: npm install -g @earendil-works/pi-coding-agent@1.8.0
       - name: Install the renderer's packages
         run: for p in plugins/*/; do (cd "$p" && npm ci --silent); done
       - name: Render every templated skill and the rules
@@ -36,8 +38,16 @@ jobs:
         run: node --test tests/hooks/rule-markers.test.mjs
       - name: Run the tests of the script that waits for CI
         run: node --test tests/hooks/wait-checks.test.mjs
+      - name: Run the tests of the scripts that check and clean up after a merge
+        run: node --test tests/hooks/merge.test.mjs
+      - name: Run the tests of the script that prints the user's messages
+        run: node --test tests/hooks/user-messages.test.mjs
       - name: Run the pi extension's tests
         run: node --test tests/pi/extension.test.mjs
+      - name: Run the pi extension in a real pi session
+        env:
+          PI_PACKAGES: npm:@tintinweb/pi-subagents@0.26.3 npm:@aliou/pi-processes@0.14.0
+        run: node --test tests/pi/session.test.mjs
       - name: Check the pi package and the model tiers against pi's registry
         run: |
           mkdir -p "$RUNNER_TEMP/pi-ai"

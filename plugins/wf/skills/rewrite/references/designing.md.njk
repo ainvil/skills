@@ -1,0 +1,73 @@
+{% import "vars.njk" as v with context %}
+# Designing a rewrite
+
+**Conditions before design.** Every page says what must hold once it is done, as numbered conditions, and its proposal is argued against them.
+Each condition is a statement that a test or a measurement could prove false.
+"Faster" is not a condition; "first paint on the largest example takes no longer than today" is one.
+When a condition is checked, the result is verified, not verified, or inconclusive, and inconclusive is not a pass.
+
+**Account for everything the current system does.** A rewrite drops what nobody listed.
+The root's Parts table has a row for every repo of the current system, those the rewrite leaves alone included, and each part lists what its repo or area does today and where each piece goes: carried over, replaced, or dropped for a stated reason.
+
+**Name the use behind what a component holds.** For each thing that a component holds, sends or does on a page, the page names the use that needs it.
+It drops what no use needs, because the current system or another page doing something is not a use.
+
+**Contracts before consumers.** What other parts build on comes first: protocols, data models, extension APIs.
+A part names what it builds on, the Parts table runs in the order parts can start, and a Work list runs so that each item needs only the items above it or work settled elsewhere.
+
+**Decide on evidence, riskiest first.** The case for the rewrite and its bar for done are measurements, with the machine and the data they were taken on.
+A choice that rests on an untested claim is an open question, and a spike answers it before the page settles (see [Running a spike](#running-a-spike)).
+A mechanism proven elsewhere beats a new one; link it.
+
+**Pin behaviour before structure moves.** A part that restructures code has, as its first Work item, tests that pin what the code does today, so that a change in behaviour shows as a failing test.
+Type checks and lint do not pin behaviour.
+
+**Weigh code by who maintains it.** {% include "lang/" + project.language + "/rewrite/maintainers.njk" ignore missing %}
+Code that the user maintains is a basis to build on.
+Code that other collaborators maintain shows what the framework must let a package do, but rarely how the core should do it: an extension is often written to ship fast rather than as infrastructure, and a mechanism that does for one extension would not do for the core.
+Cite such code as evidence of a need, never as the pattern a page follows, and check a mechanism there before a page relies on it.
+
+**No new features, no closed doors.** What neither parity nor the new design needs goes to the root's Out of scope, named once, and never becomes a page.
+Futures the design must not rule out are named too, and kept open if that costs nothing now.
+
+**One home per decision.** A decision is argued in full on the lowest page that owns it, and elsewhere linked with a one-line summary.
+The root is an index of decisions, not their store.
+Issues are the exception, since each has to stand alone for whoever picks it up.
+A changed decision is chased through every page and open issue that restates it, the pages in the same commit.
+
+**Sort open questions by what settles them.** A question whose answer changes what an issue asks is settled before that issue is opened, and a page with one is not settled.
+If only building or measuring can answer such a question, it gets a spike.
+If only building or measuring can answer a question, but the answer does not change what an issue asks, put the question into that issue under "To settle here".
+A question that cannot yet be stated precisely goes to the root's "Not yet specified"; it gets a page of its own once it can be stated, even if it cannot yet be answered.
+
+**Settle bottom up.** A page settles only once every page under it has settled.
+A design page can still change its part, and a part can still change the root.
+The root settles last, and no part waits for it: a part moves on to implementing once it and its design pages are settled.
+
+## Running a spike
+
+A spike is an issue that answers one open question of a page by building or measuring something.
+It runs before the page settles, so that a failed spike changes a draft and not a design that issues already build on.
+
+1. **Write the question on the page,** under Open questions, with the result that decides it: which result picks which answer.
+   Write this before the spike runs.
+2. **Open the issue** on the user's go-ahead, in the repo whose code it tests, and link it from the question.
+   If that repo lacks the rewrite's label, create the label first:
+
+   ```sh
+   gh label create <label> -R <owner>/<repo> --color <color> \
+     --description "<rewrite name>: <root page URL>"
+   gh issue create -R <owner>/<repo> --title "Spike: <question>" --body-file <draft> --label <label>
+   ```
+
+   The body states the question and the result that decides it, and ends with:
+
+   ```markdown
+   This is a spike: post the result as a comment here, and do not open a PR.
+   Page: <the page's full URL>
+   ```
+
+   The issue leaves out the root's issue footer, since a spike does not land anything on a branch.
+3. **Fold the result into the page** once it is in: the decision goes into the Proposal with a link to the spike, and the question leaves Open questions.
+   Then close the issue.
+   An inconclusive result leaves the question open, and the page unsettled.

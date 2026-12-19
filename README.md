@@ -5,8 +5,8 @@ The plugin also runs in pi.
 
 | Skills | |
 |---|---|
-| Workflow | `fix`, `debug` (which traces a failure back to its cause), `work` (a task env of worktrees and scratch), `commit`, `check` (the package's tests, formatter, linter and spell check), `pr`, `review`, `merge`, `release`, `report`, `feature` (a feature idea planned with the user and filed as ordered issues), `triage` (which goes through a repo's open issues and offers a `/fix` session for each of the next ones), `catchup` (where a session's work stands, read from its live state, and what waits on the user) |
-| Design | `spec` (one design document, posted as a discussion, whose Work items become issues), `rewrite` (a change too big for one spec, planned as a tree of pages: a root, parts that each become a spec, and design pages), `glossary` (the project's agreed names for its concepts) |
+| Workflow | `fix`, `debug` (which traces a failure back to its cause), `work` (a task env of worktrees and scratch), `commit`, `check` (the package's tests, formatter, linter and spell check), `pr`, `review`, `merge`, `release`, `report`, `feature` (a feature idea planned with the user, written up as a spec if several issues rest on the same design, and filed as ordered issues), `triage` (which goes through a repo's open issues and offers a `/fix` session for each of the next ones), `catchup` (where a session's work stands, read from its live state, and what waits on the user) |
+| Design | `rewrite` (a change too big for one spec, planned as a tree of pages: a root, parts that each become a spec, and design pages), `glossary` (the project's agreed names for its concepts) |
 | Habits | `audit`, which audits a repo, an issue or a PR's change for habits that assistants bring to code; `writing`, which checks prose against habits that make it hard to read |
 | These skills | `retro`, which looks back over a session for what went wrong and hands each lesson to the skill that makes the change; `contribute`, which takes a change to these skills from any project to this repo as a PR |
 
@@ -150,7 +150,7 @@ The `contribute` skill takes an accepted habit to this repo as a PR.
 CONTRIBUTING.md                   how a change is edited, checked and reviewed before its PR
 package.json                      the pi package: the extension and the skills below
 tests/hooks/                      the prose check's tests, against stand-ins for its judge and for gh
-tests/pi/                         the extension's tests, against a stand-in for pi
+tests/pi/                         the extension's tests, against a stand-in and in a real pi session
 tools/pi-eval.mjs                 runs the eval cases below in pi
 plugins/wf/
   .claude-plugin/plugin.json      name, description
@@ -162,6 +162,7 @@ plugins/wf/
   hooks/hooks.json                the hooks (rules, guards, compaction, the PATH for gh's stand-in)
   shims/gh                        the prose check's stand-in for gh, first on PATH
   pi/extension.js                 the plugin in pi: runs hooks.json and the skills' injections
+  pi/tools.mjs                    Claude Code's name and input for each of pi's built-in tools
   models.yml                      the model tiers and each provider's family
   scripts/                        the renderer, the guards and helpers the rules name
   evals/<skill>/<case>/           eval cases: a prompt and its graders, run in Claude Code and in pi
@@ -179,6 +180,7 @@ tools/validate.sh
 tools/install-check.sh
 node --test tests/hooks/gh-prose-check.test.mjs
 node --test tests/pi/extension.test.mjs
+node --test tests/pi/session.test.mjs
 node tools/check-pi.mjs
 ```
 

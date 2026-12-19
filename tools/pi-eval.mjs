@@ -36,8 +36,8 @@
 // - The case's max_turns and timeout_seconds, which the runner enforces by
 //   stopping pi.
 //
-// The graders see pi's tool calls as Claude Code's. The plugin's extension
-// gives the names and inputs of read, bash, edit and write, as its hooks see
+// The graders see pi's tool calls as Claude Code's. The file pi/tools.mjs
+// gives the names and inputs of read, bash, edit and write, as the hooks see
 // them; grep, find and ls keep pi's inputs. Pi loads a skill by reading its
 // SKILL.md, so Skill grants read, and a read of skills/<name>/SKILL.md is a
 // call of Skill with that name, not of Read.
@@ -58,7 +58,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { TOOLS } from "../plugins/wf/pi/extension.js";
+import { TOOLS } from "../plugins/wf/pi/tools.mjs";
 import { resolveTiers } from "../plugins/wf/scripts/models.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");

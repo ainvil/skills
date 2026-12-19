@@ -22,18 +22,6 @@ If the project does not name a language, it runs the repo's own gate.
 Never add a linter or formatter config as a side effect of an unrelated change.
 {% endblock %}
 
-{% block reuse %}
-## Reuse before adding
-
-Review the diff for **newly added** functions, helpers and files, and ask of each: is it genuinely new functionality, or does something here already do it, or almost?
-
-- Grep for the verbs already used in that area (setters, `validate_*`, `apply_*`, …).
-- A function that mirrors an existing one (`combine_update_links` next to `combine_update_blocks`) is the sign: route through the shared code, or extract one helper that both call, even when that takes a small tweak such as a new argument.
-- Reuse honestly: match the existing path's edge cases, and never reuse by bending a field or flag that means something else.
-
-A symbol that survives this is new; keep it.
-{% endblock %}
-
 {% block changelog %}
 ## Changelog
 
@@ -46,6 +34,9 @@ When in doubt, leave it out.
 ## Write the commit
 
 1. Read `git status` and `git diff` (staged and unstaged) for the whole change.
+   Make one commit for each logical change, and keep a refactor apart from a change in behaviour.
+   The `/merge` skill keeps every commit in the history of the default branch, where `git revert` and `git bisect` work on single commits.
+   If the diff holds several logical changes, commit first what the others build on, and repeat steps 3 to 6 for each.
 2. Read the format of the repo's recent commit subjects and merged PR titles:
 
    ```sh
@@ -63,22 +54,25 @@ When in doubt, leave it out.
    `{{ s.name }}` ({{ s.covers }}){{ "," if not loop.last else "." }}
 {% endfor %}
 {% endif %}
-3. Draft the message.
+3. Draft the message into a file outside the worktree: the subject, an empty line and the body, with each paragraph on one line.
    - Subject: in that format, in the imperative mood, under 70 characters, with no trailing period.
    - Body, optional: one or two sentences on the *why*. None for a trivial change.
-4. Stage **files by name**, never `git add -A` or `git add .`.
-   Leave out anything that looks like a secret (`.env`, credentials, keys).
-   A file that `.gitignore` covers on purpose takes a deliberate `git add -f`, which you mention.
-5. Commit with a heredoc, so that newlines survive:
+4. Check the message with the prose check:
 
    ```sh
-   git commit -m "$(cat <<'EOF'
-   <subject>
-
-   <optional body>
-   EOF
-   )"
+   MSG=<message file>
+   python3 "{{ skill_dir }}/../../scripts/gh-prose-check.py" --draft pr create --title "$(head -n 1 "$MSG")" --body "$(tail -n +3 "$MSG")"
    ```
+
+   The command only checks the text, and does not open a PR.
+   Rewrite each finding as the habit's entry in the `writing` skill says, then run the check again until it prints `clean`.
+   If the check cannot run (exit 2), run `/writing check` on the message instead.
+   Wrap the body's lines only after the check, and only if the repo's commits do.
+5. Stage **files by name**, never `git add -A` or `git add .`.
+   Leave out anything that looks like a secret (`.env`, credentials, keys).
+   A file that `.gitignore` covers on purpose takes a deliberate `git add -f`, which you mention.
+   If one file holds two logical changes, write the hunks of one to a patch file and stage them with `git apply --cached <patch file>`.
+6. Commit with `git commit -F <message file>`.
 {% endblock %}
 
 {% block stop_here %}

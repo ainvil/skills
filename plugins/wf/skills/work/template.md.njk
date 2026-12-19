@@ -134,7 +134,7 @@ A merge is always the user's call, through `/merge`.
 python3 {{ skill_dir }}/scripts/work.py{{ lang }} finish <id>
 ```
 
-The script decides by the state of each repo's PR, so it works after `/merge` has removed a worktree and its branch.
+The script decides by the state of each repo's PR, so it works when a worktree or its branch is gone already.
 It does **not** open, merge or close anything.
 
 - **All of the env's PRs have merged:** it sets the manifest status to `completed`, and names `work clean` as the next step.
@@ -157,6 +157,7 @@ python3 {{ skill_dir }}/scripts/work.py{{ lang }} clean <id>
 The script reports each repo's PR and, per worktree, uncommitted changes and unpushed commits, and prints the removal commands.
 For a merged PR it also reads the state of each issue the PR's closing trailers name, because a merge closes them only if GitHub linked the trailers, which it has silently stopped doing before.
 Each issue still open gets a `gh issue close` ahead of the removal commands.
+The local branch of a merged PR gets a `git branch -D` if the PR holds all of its commits.
 Then:
 
 1. **If any worktree has uncommitted changes or unpushed commits**, STOP.
@@ -170,6 +171,9 @@ Then:
 
    # for each remaining worktree (skip those reported "missing"):
    git -C <workspace>/<repo> worktree remove <workspace>/.tasks/<id>/worktrees/<repo>
+
+   # for each branch whose PR has merged with all of its commits:
+   git -C <workspace>/<repo> branch -D <branch>
 
    # what the language layer adds, such as a link in /tmp:
    rm /tmp/tk-<suffix>
