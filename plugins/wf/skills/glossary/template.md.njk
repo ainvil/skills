@@ -12,10 +12,9 @@ The `writing` rule says to agree a new name before using it; this skill says whe
 ## Where it is
 
 The glossary is `{{ gpath }}` in `{{ grepo }}`{% if not (g and g.repo) %}, the working directory's repo{% endif %}.
-{% if g and g.read %}
-Print it with `{{ g.read }}`{% if g.url %}; people read it at {{ g.url }}{% endif %}.
-{% else %}
-Print it from the default branch with `gh api repos/{{ grepo }}/contents/{{ gpath }} -H "Accept: application/vnd.github.raw"`{% if g and g.url %}; people read it at {{ g.url }}{% endif %}.
+Print it with the command that the `writing` rule gives.
+{% if g and g.url %}
+People read it at {{ g.url }}.
 {% endif %}
 A project without the file has no agreed terms yet: the file is made when the first term is agreed.
 
@@ -65,6 +64,9 @@ When a concept does need a new name, propose it to the user with:
 1. What it means, in the form of an entry.
 2. Why no existing term will do, naming the closest ones.
 3. Any clash: a term of the glossary or a name in the code that it could be confused with.
+4. A case at the border between the term and its closest concept, and which of the two the case belongs to.
+   For example, one session asked the user whether a phase needs to be split further.
+   The answer showed that a spec is not a level between a phase and its issues.
 
 Do not use the term in a reply, page, issue, comment or code before the user agrees.
 A new sense for an old term is a new term.
@@ -75,10 +77,14 @@ Check what the user says about the code against the code before you build on it.
 {% block adding %}
 ## Adding and changing a term
 
-Write an agreed term into the glossary at once, not at the end of the work.
+Write an agreed term down at once, not at the end of the work.
 
-- **Where the change lands:** in the same change as the page or the code that first uses the term, when that change is in `{{ grepo }}`.
-  Otherwise, in a change of its own to the glossary's repo, made in the session's task env and opened as a PR with `/pr`.
+- **Where the entry lands:** in the first PR that uses the term, if that PR is in `{{ grepo }}`.
+  If that PR is in another repo, the entry gets a PR of its own in `{{ grepo }}`.
+- **A term agreed while planning** has no PR that uses it yet, so do not open one for the term.
+  Define it in the spec or the issue, in the form of an entry.
+  The first PR that uses the term adds the entry.
+  The issue for that PR says so, because the session that fixes the issue never saw the conversation.
 - **Making the file:** the first agreed term creates `{{ gpath }}`, with the heading and the two sections above.
 - **Renaming a term** is a decision like any other: agreed first, then chased through every page, open issue and identifier that uses the old name.
   The pages and the glossary change in one commit, and the entry keeps `(formerly "<old>")` once, so a reader of an old issue finds it.
