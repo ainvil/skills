@@ -66,6 +66,11 @@ If `blockedBy` lists an issue whose state is `OPEN`, or if the body or a comment
 If no issue exists yet, because the user described the work without a number, create one with a short title and a body of one or two lines, then continue with its number.
 If the issue is closed, say so and confirm before continuing.
 
+**An issue that says it is a spike** ends with a result, not a PR.
+Create an env with `/work create`, and build or measure in its scratch directory what the issue asks.
+Post the result as a comment on the issue, and stop there.
+Another session takes up the result when it works on the page that the issue links.
+
 {% if project.integration_branches %}
 **The base branch** is the default branch for most issues.
 Some issues belong to a rewrite: those with a rewrite's label, or a footer that opens with "Branch from `<base>`".
