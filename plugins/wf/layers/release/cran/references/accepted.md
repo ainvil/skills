@@ -19,7 +19,10 @@ Rscript -e 'usethis::with_project("worktrees/'"$PKG"'", usethis::use_github_rele
 
 One call creates the `v<version>` tag on the submitted SHA and publishes a release whose body is that version's `NEWS.md` section; it pushes the branch first if anything is unpushed, and then deletes `CRAN-SUBMISSION`.
 
-Merging first breaks it twice, both in `usethis:::get_release_data()`: with the file gone (`/merge` removes the worktree) it falls back to `gert::git_info()$commit`, the merge commit rather than the accepted one, and it calls `challenge_non_default_branch()`, a prompt that aborts under `Rscript`.
+Merging first breaks it twice, both in `usethis:::get_release_data()`.
+The cleanup after `/merge` removes the worktree, and the file with it.
+The function then falls back to `gert::git_info()$commit`, which is the merge commit rather than the accepted one.
+It also calls `challenge_non_default_branch()`, a prompt that aborts under `Rscript`.
 Tagging first also makes the merge unable to lose anything.
 
 **Verify both landed**, before the merge while the worktree still holds the release's `NEWS.md`; a repo may carry bare tags without releases, so do not trust the call:
@@ -95,7 +98,10 @@ The issue closes on the merge through the `Fixes #<n>` trailer, so the boxes aft
 
 ## Clean the env
 
-The `/merge` skill empties the env without removing it (worktree and branch go; manifest and task library stay). Once the merge has landed, run `/work clean "$ID"`: it is the last step of the sequence, authorised by `/release` and the acceptance. Let its own check stop you if the worktree still holds uncommitted or unpushed work.
+The `/merge` skill does not touch the env, so its worktree and branch are still there.
+Once the merge has landed, run `/work clean "$ID"`.
+It is the last step of the sequence, and both `/release` and the acceptance authorise it.
+Let its own check stop you if the worktree still holds uncommitted or unpushed work.
 Naming the command as a next step, or asking about it, does not finish the job; running it does.
 
 ## The landing page, a few days later

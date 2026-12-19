@@ -36,6 +36,8 @@ jobs:
         run: node --test tests/hooks/rule-markers.test.mjs
       - name: Run the tests of the script that waits for CI
         run: node --test tests/hooks/wait-checks.test.mjs
+      - name: Run the tests of the scripts that check and clean up after a merge
+        run: node --test tests/hooks/merge.test.mjs
       - name: Run the pi extension's tests
         run: node --test tests/pi/extension.test.mjs
       - name: Check the pi package and the model tiers against pi's registry

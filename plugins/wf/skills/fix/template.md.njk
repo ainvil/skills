@@ -299,7 +299,7 @@ For a rewrite's PR, the rewrite's guide, read in step 1, says what follows.
 Merging is not one of its steps: the user decides on it.
 End the report with one question, "Merge #<PR>?", as the last line, and stop.
 A yes to that question is the user asking to merge this PR: run `/merge <PR>`.
-The `/merge` skill lands the PR, cleans up the worktree, updates the main checkout, and cleans the env with `/work clean` once its last PR has landed.
+The `/merge` skill lands the PR, updates the main checkout, and cleans the env with `/work clean` once its last PR has landed.
 {% endblock %}
 
 {% block on_the_branch %}
