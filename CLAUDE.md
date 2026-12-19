@@ -108,7 +108,8 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
 - **CI** (`.github/workflows/check.yml`) runs these checks on every PR and
   push to main, with `tools/validate.sh` (`claude plugin validate`, failing
   on any warning but the missing version), `tools/validate-skills.sh`
-  (skill-validator on the skills that the template check renders), and `tools/install-check.sh`:
+  (skill-validator on the skills that the template check renders, failing
+  on an error or a warning), and `tools/install-check.sh`:
   it installs each plugin from the checkout into a throwaway HOME and runs
   every skill's `!` injection and every SessionStart hook on the installed
   copy, failing on one that errs or reports a problem.
