@@ -199,8 +199,12 @@ package. Nothing exists twice:
   strong) when it wants a smaller or a larger model than the session's. A
   template reads the tier as `models.<tier>`. Under Claude Code the tier
   is Claude Code's alias. Under pi, the extension resolves it to the
-  newest model of the family from the session's provider
-  (`scripts/models.mjs`). A skill never names a model ID.
+  newest model of the family (`scripts/models.mjs`). The subagents check
+  the session's work, so the tiers resolve in another provider than the
+  session's. That provider must have a model for every tier. It is the
+  first provider that the user config's `subagents.providers` lists. If
+  the list is empty, it is the first provider that the user signed in to.
+  A skill never names a model ID.
 - **Checks:** `node --test tests/pi/extension.test.mjs` drives the
   extension through a stand-in for pi's API; `node tools/check-pi.mjs
   <pi-ai dir>` checks the root package and the tier patterns against pi's

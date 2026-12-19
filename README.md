@@ -34,7 +34,13 @@ pi install npm:@aliou/pi-processes
 
 The two other packages give pi the subagents, the workflow runs and the background commands that the skills use.
 Skills load as `/skill:commit`.
-When a step wants a smaller or a larger model, it names a tier of [`models.yml`](plugins/wf/models.yml), and the extension takes the newest model of that family from the session's provider: Anthropic, OpenAI or Google.
+When a step wants a smaller or a larger model, it names a tier of [`models.yml`](plugins/wf/models.yml), and the extension takes the newest model of that family: Anthropic, OpenAI, an OpenAI subscription (`openai-codex`) or Google.
+The subagents check the session's work, so the extension picks the model from another provider than the session's.
+It takes the first provider of `models.yml` that you signed in to and that has a model for every tier.
+A provider that you use with an API key bills each call.
+It runs subagents only if you list it in `subagents.providers` of your user config.
+That list also sets the order.
+Without such a provider, the subagents run on the session's provider.
 
 ## Configuring them for a project
 
@@ -81,7 +87,7 @@ What differs by language, release target or front end lives in `plugins/wf/layer
 | `release/<target>/` | `release.target` in the profile | the target's body of each `release` phase, its checklist and references |
 | `setup/<frontend>/` | the front end, detected from `$CLAUDE_CODE_ENTRYPOINT`, or pi | how the session sets its title and links a file, and for pi the tools that stand in for Claude Code's; `setup/default/` serves a front end without its own |
 
-Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.schema.yml`](plugins/wf/user.schema.yml) for the available settings. Set `frontend` if automatic detection gets it wrong, and `models` to choose a model for a tier. Use `stage_command` to set the session title when you use neither the desktop app nor pi.
+Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.schema.yml`](plugins/wf/user.schema.yml) for the available settings. Set `frontend` if automatic detection gets it wrong, `models` to choose a model for a tier, and under pi `subagents.providers` to choose the providers that the subagents run on. Use `stage_command` to set the session title when you use neither the desktop app nor pi.
 
 ## Rules
 
