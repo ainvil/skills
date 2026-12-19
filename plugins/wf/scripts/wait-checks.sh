@@ -7,7 +7,9 @@
 #               If the branch requires none, every check counts.
 #
 # The script exits with a code for each outcome:
-#   0  green: every check has finished, and none that counts has failed
+#   0  green: every check that GitHub reports has finished, and none that
+#      counts has failed. GitHub does not report a required check that never
+#      started, so green does not mean that the PR can merge.
 #   1  red: a check that counts has failed or was cancelled
 #   2  the arguments are wrong
 #   3  no checks: GitHub reported no check for five minutes
@@ -73,7 +75,7 @@ poll() {
   elif [ "$mergeable" = CONFLICTING ]; then
     OUTCOME="conflict: the branch conflicts with its base, so GitHub does not start a pull_request workflow" CODE=4
   elif [ -n "$all" ]; then
-    OUTCOME="green: $(wc -l <<< "$all") checks finished on $SHA$note" CODE=0
+    OUTCOME="green: $(awk 'END { print NR }' <<< "$all") checks finished on $SHA$note" CODE=0
   else
     NONE=$((NONE + 1))
     if [ "$NONE" -ge 10 ]; then OUTCOME="no checks: GitHub reports none on $SHA" CODE=3; fi
@@ -95,7 +97,7 @@ while true; do
   else
     ERRORS=$((ERRORS + 1))
     if [ "$ERRORS" -ge 10 ]; then
-      echo "API error: $OUT"
+      echo "API error: ${OUT%%$'\n'*}"
       exit 6
     fi
   fi

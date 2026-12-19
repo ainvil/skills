@@ -87,7 +87,7 @@ test("no checks, a conflict and an API error have outcomes of their own", () => 
   assert.equal(wait([on(), on(), on(check("test", "pass"))]).code, 0);
   assert.equal(wait([{ ...on(), mergeable: "CONFLICTING" }]).code, 4);
   assert.equal(wait([{ ...on(check("bot", "pass")), mergeable: "CONFLICTING" }]).code, 4);
-  const error = wait([{ error: "HTTP 502" }]);
+  const error = wait([{ error: "HTTP 502\nTry again later" }]);
   assert.deepEqual([error.code, error.out], [6, "API error: HTTP 502"]);
   assert.equal(wait([{ error: "HTTP 502" }, { error: "HTTP 502" }, on(check("test", "pass"))]).code, 0);
 });
