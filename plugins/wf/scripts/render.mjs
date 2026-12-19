@@ -15,6 +15,10 @@
 // working directory. A project overrides blocks in <skill>.njk there, which
 // starts with {% extends "template.md.njk" %}; {{ super() }} keeps a block's
 // default and adds to it.
+// The search for the settings directory does not go above the directory that
+// $CLAUDE_SKILLS_CEILING_DIR names, as an absolute path without symlinks.
+// The checks set it, so that a workspace above their temp folder does not
+// change what they render.
 //
 // Claude Code does not substitute variables in injected output, so the
 // templates get them from here:
@@ -123,7 +127,7 @@ function findSettingsDir() {
     const d = path.join(dir, ".claude", "skill-config");
     if (fs.existsSync(d) && fs.statSync(d).isDirectory()) return d;
     const up = path.dirname(dir);
-    if (up === dir) return "";
+    if (up === dir || dir === process.env.CLAUDE_SKILLS_CEILING_DIR) return "";
     dir = up;
   }
 }
