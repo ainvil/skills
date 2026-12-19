@@ -162,7 +162,16 @@ Go on to step 3 only once `gh pr view "$PR" --json state` reads `MERGED`.
 Only a PR into a branch without a merge queue takes this path; it is never a way around a queue that refuses a PR.
 
 The PR's checks must be green first.
-If they are pending, wait with `gh pr checks "$PR" --watch --required --fail-fast` {{ "started with the `process` tool" if frontend == "pi" else "via Bash `run_in_background`" }}; if they failed, stop, then diagnose and fix on the branch.
+Wait for them with the plugin's script, {{ "started with the `process` tool and `notify.onKilled` set to `turn`" if frontend == "pi" else "run with Bash `run_in_background`" }}:
+
+```sh
+"{{ plugin_root }}/scripts/wait-checks.sh" "$REPO" "$PR" "$(gh pr view "$PR" --json headRefOid --jq .headRefOid)" --required
+```
+
+Go on only if it prints `green`.
+On any other line, stop.
+On `red`, diagnose and fix on the branch.
+The `pr` skill describes the other outcomes.
 
 **Never `--admin` past a red required check.** The override exists to bypass review requirements; on a failing check it merges code whose test signal is red.
 A required check that failed on a third-party blip gets re-run (`gh run rerun <id> --failed`) until it is honestly green.

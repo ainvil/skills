@@ -30,6 +30,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..")
 const commandProbes = [
   "gh issue create --title t --body-file b.md",
   "gh pr checks 1 --watch --fail-fast",
+  "/plugin/scripts/wait-checks.sh o/r 1 0123",
   "git commit -m message",
   "cd ~/projects/.tasks/1-x/worktrees/repo",
 ];
