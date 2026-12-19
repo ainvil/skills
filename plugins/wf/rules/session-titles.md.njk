@@ -28,7 +28,7 @@ For `Report`, that is the repo in which the issue is filed.
     Release pkg 0.4.0: [3/5] CRAN wait
     Misc pkg: why deps re-resolve on load
 
-The modes are `Fix`, `Review`, `Spec`, `Rewrite`, `Release`, `Report`, `Audit` and `Misc`, and a project's own skills may add modes of their own.
+The modes are `Fix`, `Review`, `Spec`, `Roadmap`, `Rewrite`, `Release`, `Report`, `Audit` and `Misc`, and a project's own skills may add modes of their own.
 Work without a pipeline of its own is `Misc`, and its free text says what the session does: a question about the code, a one-off refactor, a change to tooling.
 
 A `Fix` title carries the number of its stage out of 8, and a `Release` title out of 5; the other modes do not carry a number.
@@ -54,7 +54,8 @@ The stage word says whether the session waits on the user, so take it from the t
 The other modes have no numbers:
 
 - **Review:** `reading`, then `mode?` while the user picks between a review and a take-over, then `comments drafted`. A take-over runs `fixing` and `CI running` in between.
-- **Spec:** `drafting`, then `draft ready` while the draft waits on the user. Before the spec is posted, name it by a short slug, as in `Spec lazy-eval`; once it is posted, name it by its number.
+- **Spec:** the planning of a feature, with or without a spec. The stage is `questions?` while the user answers questions about the plan, `drafting`, `draft ready` while the draft or the list of issues waits on the user, then `filed`. Before the spec is posted, name it by a short slug, as in `Spec lazy-eval`; once it is posted, name it by its number.
+- **Roadmap:** `questions?` while the user answers questions, `drafting`, then `draft ready` while the draft waits on the user. Name it by a slug, then by its number, as for `Spec`.
 - **Rewrite:** name the page by its ID, as in `Rewrite 1.2`. The stage is `drafting`, `questions?` while a question waits on the user, the page's state once the page shows it, or that state with `?` while you ask the user for the move, as in `settled?`. A status read names no page: `Rewrite: status`.
 - **Report:** `investigating`, then `draft ready`.
 - **Audit:** `reading`, then `findings?` while the user picks what to file, then `filed`.

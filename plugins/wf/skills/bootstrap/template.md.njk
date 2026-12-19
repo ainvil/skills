@@ -1,0 +1,213 @@
+{% set specs = project.specs.repo or "<owner>/<repo>" %}
+{% set category = project.specs.category %}
+{% block intro %}
+The skill takes a project from an idea to the issues of its first phase, and later from each finished phase to the issues of the next.
+
+| Level | What it holds | How many |
+|---|---|---|
+| **Roadmap** | The goal, the first version, the approach, the phases in order, the risks and the open decisions | One per project |
+| **Phase** | Something that works at the end, with a "Done when" list | A few per roadmap |
+| **Issue** | One PR in one repo, linked to the issues it waits on | As many as the phase needs |
+
+A spec is not a level: it is the document that describes a phase before its issues are filed.
+A bigger project gets more phases and more specs, but no further level.
+
+A roadmap is the body of a discussion in the `{{ category }}` category of `{{ specs }}`'s Discussions.
+Its title starts with `Roadmap:`, which tells it from the specs in the same category.
+{% if not project.specs.repo %}
+Here `<owner>/<repo>` is the project's repo.
+A project with several repos picks one for its roadmap and specs, and names it in the profile key `specs.repo`.
+{% endif %}
+
+The skill plans and files.
+Apart from the setup of a new repo, it does not write code: each issue goes to `/fix` in a session of its own.
+{% endblock %}
+
+{% block starting %}
+## Starting
+
+- **A roadmap's number or URL,** or a phase that has ended: go to [step 5](#5-update-the-roadmap-when-a-phase-ends).
+  If the roadmap's current phase has no issues yet, go to [step 4](#4-plan-the-next-phase) instead.
+  Without a number, find the roadmap:
+
+  ```sh
+  gh discussion list -R {{ specs }} --category {{ category }} \
+    --state all --search "Roadmap in:title" --json number,title,closed \
+    --jq '.discussions[]'
+  ```
+
+- **An idea:** check its size before you plan it.
+  - An idea that fits in one spec does not need a roadmap: hand it to `/feature`.
+  - An idea that replaces an existing system is a rewrite: hand it to `/rewrite`.
+  - An idea that is really several independent projects gets a roadmap for each.
+    Ask the user which project comes first.
+  - A large addition to an existing project starts with the code that it touches, and with the search above.
+- **Nothing:** ask what the project is.
+{% endblock %}
+
+{% block roadmap %}
+## 1. Write the roadmap
+
+Question the user as step 1 of `/feature` describes: the goal first, then two or three approaches, then what the approach leaves open.
+Test what can be tested cheaply before you rely on it, and say in the roadmap what you tested and what you did not.
+
+Create an env with `/work create <slug>`, and draft the roadmap to `roadmap.md` in its scratch directory:
+
+```markdown
+## Goal
+
+What the project is for, and who uses it.
+
+## First version
+
+What it does, as a numbered list.
+
+**Not in the first version:** what a reader would expect to find, and why it waits.
+
+## Approach
+
+How it works, and the approaches that were weighed.
+
+## Phases
+
+### Phase 1: <what works at the end>
+
+What it builds (items 1 and 2 of the first version).
+
+**Done when**
+
+- A check that can fail.
+
+**If it fails:** what happens to the plan.
+
+### Phase 2: <what works at the end>
+
+A few lines.
+
+## Risks
+
+Each risk, with the response to it.
+
+## Open decisions
+
+Each decision, with the phase that needs it.
+```
+
+The roadmap is prose on GitHub, so each paragraph stays on one line.
+{% endblock %}
+
+{% block phases %}
+## 2. Split it into phases
+
+- **Each phase ends in something that works.**
+  A phase is never a layer of the code, such as "all data models".
+- **Each item of the first version belongs to exactly one phase.**
+  Check the numbered list against the phases before you show the draft.
+- **The first phase tests the riskiest assumption,** and says what happens if the test fails.
+- **If something usable exists halfway through a phase, it is two phases.**
+- **Later phases stay at a few lines,** because the first ones will change them.
+  Only the next phase needs a full "Done when" list.
+
+Show the user the draft, and revise it until they call it ready.
+{% endblock %}
+
+{% block setup %}
+## 3. Set up the repo and post the roadmap
+
+An existing project has its repo: check that the category exists, then post.
+
+For a new project, ask the user for the repo's owner, name and visibility in one question, then:
+
+1. Create the repo, and clone it {% if project.repos.checkout %}to `{{ project.repos.checkout }}`{% else %}next to the user's other checkouts{% endif %}:
+
+   ```sh
+   gh repo create <owner>/<repo> --<private|public>
+   gh repo edit <owner>/<repo> --enable-discussions
+   gh repo clone <owner>/<repo> <checkout>
+   ```
+
+2. Ask the user to add the category `{{ category }}` at `https://github.com/<owner>/<repo>/discussions/categories`, since `gh` cannot create one.
+   If they prefer a category that GitHub made, such as `ideas`, name it in the profile key `specs.category`.
+3. Make the first commit on the default branch, and push it:
+   - The smallest skeleton on which the project's checks run and pass: its tests, its linter and its formatter.
+   - A CI workflow that runs these checks on every pull request and on every push to the default branch.
+   - An `AGENTS.md` that says what the project is, with a "Checks" section that names the same commands, and a `CLAUDE.md` that holds the line `@AGENTS.md`.
+   - The profile for these skills, `.claude/skill-config/project.yml`, with only the keys whose defaults do not fit, as `{{ plugin_root }}/profile.schema.yml` describes them.
+   - The glossary, if the user has agreed to names while planning, as the `glossary` skill describes.
+
+   The approach settles the language and its tools.
+   Ask the user about a tool that it leaves open.
+4. Read CI's result for that commit, and fix what fails before any issue builds on it.
+
+Then post the roadmap in the category that the user chose, and give them its URL:
+
+```sh
+gh discussion create -R {{ specs }} --category {{ category }} \
+  --title "Roadmap: <project>" --body-file <scratch>/roadmap.md
+```
+{% endblock %}
+
+{% block phase %}
+## 4. Plan the next phase
+
+Plan the phase as a whole.
+Planning each capability by itself would repeat the questions, and would miss an issue of one capability that waits on an issue of another.
+
+1. List the capabilities of the phase, and settle each open decision that the phase needs with the user.
+2. Change to the checkout of the project's repo, so that `/feature` reads the project's profile.
+   Then run `/feature` once, with the whole phase as the feature.
+   - The roadmap has settled the problem and the approach, so ask only what it leaves open.
+   - The conditions are the phase's "Done when" list.
+   - One spec holds the decisions that the capabilities share.
+     A capability gets a spec of its own only if its design does not fit in that one.
+     Split all of these specs into issues together, before you file any.
+   - The spec's Problem section links the roadmap.
+     Without a spec, each issue ends with the line `Roadmap: <discussion URL>`.
+3. Link the phase's specs under its heading in the roadmap, or its issues if it has no spec.
+
+Tell the user to come back with `/bootstrap <roadmap>` once the issues are closed.
+{% endblock %}
+
+{% block update %}
+## 5. Update the roadmap when a phase ends
+
+1. Pull the roadmap into the scratch directory of the session's env.
+   If the session has no env, create one with `/work create <slug>`.
+   Read it with its comments, and look up the issues of the current phase.
+   If some are still open, report them and stop: the phase has not ended.
+
+   ```sh
+   gh discussion view <n> -R {{ specs }} --json body --jq .body > <scratch>/roadmap.md
+   gh discussion view <n> -R {{ specs }} --comments -L 100
+   ```
+
+2. Check each line of the "Done when" list on the code as it is now, and tell the user which lines hold.
+   Ask the user to check a line that you cannot, such as how something looks on their machine.
+   A line that does not hold needs another issue, or follows what the phase says under "If it fails".
+3. Record what changed: mark the phase as done with the date, and say what it taught.
+   Then revise the later phases, the risks and the open decisions, and check again that each item of the first version still missing belongs to exactly one phase.
+4. Show the user the changes, and edit the discussion once they agree:
+
+   ```sh
+   gh discussion edit <n> -R {{ specs }} --body-file <scratch>/roadmap.md
+   ```
+
+5. Give the next phase its full "Done when" list, and go on to step 4.
+
+After the last phase, ask the user whether to close the roadmap.
+Close it as the reference on specs of `/feature` closes a spec.
+{% endblock %}
+
+{% block session_title %}
+{% if titles %}
+## Session title
+
+{% set stage = "Roadmap <slug>: questions?" %}
+{% include setup_file("stage.njk") %}
+
+That is the stage while the user answers questions.
+Then set the stage to `drafting` while you write or update the roadmap, and to `draft ready` while the draft waits on the user.
+Once the roadmap is posted, name it by its number: `Roadmap <repo>#<n>: drafting`.
+While `/feature` plans a phase, its own stages apply.
+{% endif %}
+{% endblock %}

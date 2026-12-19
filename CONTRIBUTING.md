@@ -33,7 +33,7 @@ Pick the review by what each changed file is, not by the PR as a whole.
   A snippet or template logic in a text file is checked by running it: the template check renders the logic, and a command is run once from the worktree.
 - **Code**, such as the renderer, the guard scripts, a skill's `scripts/` and the repo's `tools/`, gets the code audit as any change does: `/audit change <diff> <worktree> <owner>/<repo>`, with the whole diff.
   The audit keeps the code files and their comments, and lists the files it left out, which are the text above.
-  A change is audited once: after `/fix`, `/review` runs the audit on the PR, so do not run it here as well.
+  A change is audited once: `/fix` runs the audit before it opens the PR, so do not run it here as well.
 
 ## Run the prose check before the commit
 

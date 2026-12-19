@@ -29,7 +29,6 @@ Archived package only:
 
 Every release:
 
-- [ ] Pull `main` in the main checkout again, before creating the env
 - [ ] Set the version and the NEWS heading, first, on the clean branch
 - [ ] Close the `v<version>` milestone, if one is open
 - [ ] Check [current CRAN results](https://cran.r-project.org/web/checks/check_results_<pkg>.html) (if on CRAN)

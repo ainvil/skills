@@ -78,20 +78,24 @@ Work that would need another env, because it belongs to a different issue, is fi
 python3 {{ skill_dir }}/scripts/work.py{{ lang }} add <id> <repo> <branch> [<base>]
 ```
 
-This runs `git worktree add -b <branch>` from `<workspace>/<repo>/`.
-Without a `<base>`, the branch starts from wherever the main checkout is parked, so the caller puts that checkout on an appropriate base (e.g. an updated `main`) first.
-`work` does not fetch or rebase; that is the caller's job.
-
-With a `<base>`, such as an integration branch, the branch starts from `origin/<base>` instead, and the main checkout stays where it is.
-The caller fetches first.
-The branch does not track `origin/<base>`, so a push goes to a branch of its own name, and `branch.<branch>.gh-merge-base` records the base in git's config, which `gh pr create` targets.
+The script fetches `origin`, then creates the branch from `origin/<base>`, in a new worktree.
+Without a `<base>`, it takes the repo's default branch.
+The main checkout stays where it is.
+The branch does not track its base, so a push goes to a branch of its own name.
+Name the branch of a fix `<n>-<descriptor>`, after its issue, since `/pr` reads the issue number from the name.
+If no issue exists yet, file it first.
+For a `<base>` that you name, such as an integration branch, the script records the base in git's config, as `branch.<branch>.gh-merge-base`.
+The PR that `gh pr create` opens then targets that base.
 
 On success the manifest gains `packages[<repo>] = { branch }`, with `base` when one was given.
-If `git worktree add` fails (existing branch, dirty tree, …), the script exits non-zero and the manifest is unchanged.
+If the fetch or `git worktree add` fails (no network, existing branch, …), the script exits non-zero and the manifest is unchanged.
 
-**Repos per session.**
+**One PR per session.**
 A session edits, commits and opens a PR in one repo only.
-If the fix needs a change in another repo, file an issue there for another agent (see "Findings outside the issue" in `/fix`, if the project has it). Do not give that change a second worktree of its own, unless the user explicitly asks for exactly that.
+Never start a second branch, worktree or PR, in this repo or another, unless the user explicitly asks for exactly that.
+Naming a second PR in a plan is not the user asking for one.
+A follow-up, or a change that is needed in another repo, is an issue for another session, filed with `/report`.
+If this session's issue waits on that change, file it with `--blocking <this session's issue>`.
 When a fix builds on an unmerged change in another repo, made in another session's env, create this session's own env as usual and get that change into it as "Dependencies at an unmerged branch" says.
 When the user asks for one logical fix that spans several repos (an upstream change plus its downstream mirrors), extend the session's own env with `work add <id> <repo> <branch>` for each, rather than calling `work create` again; branch names may differ per repo.
 {% endblock %}
@@ -115,13 +119,11 @@ Worktrees are for source you *edit*; a dependency you only need *built* goes int
 python3 {{ skill_dir }}/scripts/work.py{{ lang }} continue <id>
 ```
 
-Use this when an env exists but the session that created it did not finish; a fresh session has none of the working context.
+Use this when an env exists but the session that created it did not finish, and the user has said yes to adopting it, as the `task-env-isolation` rule asks; a fresh session has none of the working context.
 It prints the manifest and what the language layer provisioned, plus, per repo, live git state (uncommitted changes, unpushed commits, open PR) and a **next-step hint** (implement / `/commit` / `/pr` / `/merge` / `work finish`), and the worktree to `cd` into.
 It is strictly read-only and never changes the manifest, so run it as often as you like.
 
-An env this session did not create needs the operator's yes first, as the `task-env-isolation` rule says; do not run anything in it, `continue` included, until they give it.
-
-`continue` is also the idempotency target for the lifecycle skills: when `fix` is re-invoked for work already provisioned, it routes here, once the user approves adopting the env, instead of calling `work create` again (which would error on the existing env).
+The `continue` command is also the idempotency target for the lifecycle skills: when `fix` is re-invoked for work already provisioned, it routes here instead of calling `work create` again (which would error on the existing env).
 
 After the briefing, `cd` into the reported worktree, re-read the issue for intent, and resume at the indicated step.
 Acting on the hint by committing or opening a PR is the caller's job, via `/commit` and `/pr`.
@@ -135,7 +137,7 @@ A merge is always the user's call, through `/merge`.
 python3 {{ skill_dir }}/scripts/work.py{{ lang }} finish <id>
 ```
 
-The script decides by the state of each repo's PR, so it works after `/merge` has removed a worktree and its branch.
+The script decides by the state of each repo's PR, so it works when a worktree or its branch is gone already.
 It does **not** open, merge or close anything.
 
 - **All of the env's PRs have merged:** it sets the manifest status to `completed`, and names `work clean` as the next step.
@@ -158,6 +160,7 @@ python3 {{ skill_dir }}/scripts/work.py{{ lang }} clean <id>
 The script reports each repo's PR and, per worktree, uncommitted changes and unpushed commits, and prints the removal commands.
 For a merged PR it also reads the state of each issue the PR's closing trailers name, because a merge closes them only if GitHub linked the trailers, which it has silently stopped doing before.
 Each issue still open gets a `gh issue close` ahead of the removal commands.
+The local branch of a merged PR gets a `git branch -D` if the PR holds all of its commits.
 Then:
 
 1. **If any worktree has uncommitted changes or unpushed commits**, STOP.
@@ -171,6 +174,9 @@ Then:
 
    # for each remaining worktree (skip those reported "missing"):
    git -C <workspace>/<repo> worktree remove <workspace>/.tasks/<id>/worktrees/<repo>
+
+   # for each branch whose PR has merged with all of its commits:
+   git -C <workspace>/<repo> branch -D <branch>
 
    # what the language layer adds, such as a link in /tmp:
    rm /tmp/tk-<suffix>

@@ -1,12 +1,19 @@
 {% import "vars.njk" as v with context %}
 # Delivering a rewrite
 
-**Choose how the switch happens.** Either the new system grows inside the old one, part by part, or it is built beside it and replaces it in one step, as when two copies of the same state cannot coexist.
-The root's Migration section chooses and says why, says that the default branch keeps shipping fixes meanwhile, and lists the parity the switch waits for: written before the work, not judged at the end.
+**Switch gradually by default.** The new system grows inside the old one, part by part, and each part switches once it is ready.
+Build the new system beside the old one and replace it in one step only for a reason, as when two copies of the same state cannot coexist.
+If the switch is in one step, the root's Migration section gives the reason.
+The section also says that the default branch keeps shipping fixes meanwhile.
+It lists the parity that the switch waits for, and that list is written before the work, not judged at the end.
 
 **Expand, migrate, contract.** A change that many callers feel lands in three steps: add the new API beside the old, move the callers in batches, then remove the old API.
 Each batch is as large as can stay green on its own.
 When batches cannot stay green alone, they share the integration branch, and a final issue, which every batch blocks, integrates and verifies.
+
+**Remove the old code as part of the work.** The rewrite is not done while the old code is still there.
+Each part's Work list removes the code that the part replaces.
+If several parts replace the same code, the last of them removes it.
 
 **Name what crosses the switch.** Users' artifacts survive the switch or have a way across: saved state, scripts, extension packages, deployments.
 The root names them, each part says how its own artifacts cross, and real ones are the test.

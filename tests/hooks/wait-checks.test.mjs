@@ -19,7 +19,14 @@ const at = Number(fs.readFileSync(process.env.POLLS + ".at", "utf8"));
 const poll = polls[Math.min(at, polls.length - 1)];
 const fail = (text) => { console.error(text); process.exit(1); };
 if (poll.error) fail(poll.error);
-if (process.argv[3] === "view") { console.log(poll.head + " " + (poll.mergeable || "MERGEABLE")); process.exit(0); }
+if (process.argv[3] === "view") { console.log(poll.head + " " + (poll.mergeable || "MERGEABLE") + " main"); process.exit(0); }
+if (process.argv[2] === "api") {
+  const ruleset = process.argv.some((a) => a.endsWith("/rules/branches/main"));
+  if (poll.apiError && ruleset === (poll.apiFails === "ruleset")) fail(poll.apiError);
+  const names = (ruleset ? poll.ruleset : poll.classic) || [];
+  if (names.length) console.log(names.join("\\n"));
+  process.exit(0);
+}
 const required = process.argv.includes("--required");
 const checks = poll.checks.filter((c) => !required || c.required);
 if (!checks.length) fail("no " + (required ? "required " : "") + "checks reported on the 'x' branch");
@@ -82,6 +89,34 @@ test("with --required and no required check, every check counts", () => {
   assert.equal(wait([on(check("test", "fail"))], "--required").code, 1);
 });
 
+test("with --required, a required check that never starts is missing, not green", () => {
+  const lint = check("lint", "pass", true);
+  for (const source of ["ruleset", "classic"]) {
+    for (const reported of [[check("test", "pass")], [check("test", "fail")], [check("test", "pass"), lint]]) {
+      const r = wait([{ ...on(...reported), [source]: ["lint", "all (a, b)"] }], "--required");
+      assert.equal(r.code, 7, r.out);
+      assert.match(r.out, reported.includes(lint) ? /: all \(a, b\)$/ : /: all \(a, b\), lint$/);
+    }
+  }
+  assert.equal(wait([{ ...on(check("test", "pass")), ruleset: ["all"] }]).code, 0, "without --required");
+});
+
+test("with --required, a required check that starts late is waited for", () => {
+  const needs = (...checks) => ({ ...on(...checks), ruleset: ["all"] });
+  const late = Array(5).fill(needs(check("test", "pass")));
+  for (const [bucket, code] of [["pass", 0], ["fail", 1]]) {
+    const r = wait([...late, needs(check("test", "pass"), check("all", "pending", true)), ...late, needs(check("test", "pass"), check("all", bucket, true))], "--required");
+    assert.equal(r.code, code, r.out);
+  }
+});
+
+test("with --required, unreadable requirements are an API error, not green", () => {
+  for (const apiFails of ["ruleset", "classic"]) {
+    const r = wait([{ ...on(check("test", "pass")), ruleset: ["all"], apiError: "HTTP 403", apiFails }], "--required");
+    assert.deepEqual([r.code, r.out], [6, "API error: HTTP 403"]);
+  }
+});
+
 test("no checks, a conflict and an API error have outcomes of their own", () => {
   assert.equal(wait([on()]).code, 3);
   assert.equal(wait([on(), on(), on(check("test", "pass"))]).code, 0);
@@ -106,9 +141,9 @@ test("over random polls, green and red hold for the last poll of the head", () =
     const polls = Array.from({ length: 1 + random(6) }, () => {
       if (random(6) === 0) return { error: "HTTP 502" };
       const checks = Array.from({ length: random(4) }, (_, k) => check(`c${k}`, ["pass", "fail", "pending", "skipping"][random(4)], k % 2 === 0));
-      return { head: random(6) ? SHA : OLD, checks };
+      return { head: random(6) ? SHA : OLD, checks, ruleset: ["c2"] };
     });
-    polls.push(on(check("c0", random(2) ? "pass" : "fail", true)));
+    polls.push({ ...on(check("c0", random(2) ? "pass" : "fail", true), check("c2", "pass", true)), ruleset: ["c2"] });
     const flags = random(2) ? ["--required"] : [];
     const r = wait(polls, ...flags);
     codes.add(r.code);
@@ -120,6 +155,7 @@ test("over random polls, green and red hold for the last poll of the head", () =
     const counted = flags.length && required.length ? required : last.checks;
     assert.equal(counted.some((c) => c.bucket === "fail"), r.code === 1, label);
     if (r.code === 0) assert.ok(last.checks.length && last.checks.every((c) => c.bucket !== "pending"), label);
+    if (r.code === 0 && flags.length) assert.ok(last.checks.some((c) => c.name === "c2"), label);
   }
   assert.ok(codes.has(0) && codes.has(1), "the polls reach both outcomes");
 });

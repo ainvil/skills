@@ -3,7 +3,7 @@ commands:
   - '\bgh\s+issue\s+create\b'
 ---
 
-# Filing an issue: re-check for duplicates immediately before posting
+# Filing an issue: check for duplicates right before posting, and link what waits
 
 Search the target tracker again in the minutes before `gh issue create`, not once at the start of the investigation. A search that is hours old is the same as no search, and the gap is exactly when someone else files.
 
@@ -23,7 +23,22 @@ Tell the user which issue covers the finding.
 
 **If you filed a duplicate anyway:** the later issue is the duplicate, whichever one is more thorough. Close yours, never theirs, and say plainly that you failed to re-check. Read their report properly before assuming yours supersedes it, then move only what is genuinely additive onto their thread and repoint any downstream link that now points at the dead one.
 
-This applies on every route — through a skill, or a bare `gh issue create`. The `/report` skill holds the surrounding filing discipline and points here for this check.
+**Link the new issue to each open issue that waits on it, or that it waits on.**
+GitHub shows such a link on both issues, and `/fix` does not start an issue whose blocker is still open.
+A sentence in the body does neither, so write the sentence to say why one issue waits, and set the link as well:
+
+- **The new issue waits on another**, such as a follow-up that needs an open fix first, or an issue that adopts what another asks for: add `--blocked-by <issue>` to `gh issue create`.
+- **Another issue waits on the new one**, such as the issue you are fixing, when its fix needs this change in another repo first: add `--blocking <issue>`.
+- **You find the wait after filing:** run `gh issue edit <n> --add-blocked-by <issue>`, rather than naming the other issue in a comment.
+
+Each flag takes numbers separated by commas, and a URL for an issue in another repo.
+Do not link issues that are only related, or whose order merely looks tidy.
+The `gh issue create` command files the issue before it sets the links.
+If it fails on a link, do not run it again, since that files a duplicate.
+Find the new issue with `gh issue list`, and set the link with `gh issue edit`.
+If GitHub refuses that too, tell the user.
+
+This applies on every route — through a skill, or a bare `gh issue create`. The `/report` skill holds the surrounding filing discipline and points here for both the duplicate check and the links.
 
 When an issue is worth filing in one of the user's own repos, file it, and tell the user afterwards, with the link.
 The `/report` skill says which repos count and how to file.

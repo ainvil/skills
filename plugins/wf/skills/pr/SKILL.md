@@ -7,6 +7,6 @@ allowed-tools: Bash("${CLAUDE_SKILL_DIR}/../../scripts/render-skill.sh" *), Bash
 
 # Create Pull Request
 
-Push the current branch and open a draft PR: $ARGUMENTS
+Push the current branch and open a PR: $ARGUMENTS
 
 !`"${CLAUDE_SKILL_DIR}/../../scripts/render-skill.sh" "${CLAUDE_SKILL_DIR}"`

@@ -63,6 +63,10 @@ Title it `Release <pkg> <version>`, never a bare version number, which forces lo
 printf '%s\n' "$BODY" | gh issue create --repo "$REPO" --title "Release $PKG $NEW_VERSION" --body-file -
 ```
 
+If the release waits on other open issues, add `--blocked-by` with their numbers or URLs.
+Examples are a fix that the release must carry, and the release of a dependency that the package pins at a development version.
+Add a wait that turns up later with `gh issue edit "$N" --repo "$REPO" --add-blocked-by <issue>`.
+
 Tick items as they land (`gh issue edit`) rather than tracking them in conversation; what is not ticked is what a later session picks up.
 
 **Picking a release back up.** Every handle derives from the issue:

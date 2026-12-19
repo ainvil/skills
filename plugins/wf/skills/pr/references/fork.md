@@ -21,7 +21,7 @@ Only the push target and the PR's head change:
 
 ```sh
 git push -u fork <branch>
-gh pr create --draft --repo "$UPSTREAM" --head "$ME:<branch>" --base "$BASE" ...
+gh pr create $DRAFT --repo "$UPSTREAM" --head "$ME:<branch>" --base "$BASE" ...
 ```
 
 Two things behave differently on a fork PR, both expected:

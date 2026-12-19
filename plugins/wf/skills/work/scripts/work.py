@@ -22,6 +22,7 @@ import datetime
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -126,7 +127,7 @@ def pr_for_branch(slug, branch):
         raise PRUnknown("the repo has no GitHub remote 'origin'")
     try:
         p = subprocess.run(["gh", "pr", "list", "--repo", slug, "--head", branch, "--state", "all",
-                            "--json", "number,state,url,body", "--limit", "1"],
+                            "--json", "number,state,url,body,headRefOid", "--limit", "1"],
                            capture_output=True, text=True)
     except OSError as e:
         raise PRUnknown(f"gh could not run: {e.strerror}")
@@ -140,7 +141,7 @@ def pr_for_branch(slug, branch):
 
 
 def closing_issues(body):
-    refs = re.findall(r"(?i)\b(?:close|fix|resolve)[a-z]* #(\d+)", body or "")
+    refs = re.findall(r"(?i)\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \t]+#(\d+)", body or "")
     return list(dict.fromkeys(refs))
 
 
@@ -162,6 +163,14 @@ def uncommitted(wt):
 def unpushed(wt):
     """Commits ahead of the upstream, or None without one."""
     status, out = git(wt, "rev-list", "--count", "@{u}..HEAD")
+    return int(out[0]) if not status and out else None
+
+
+def beyond_pr(repo_dir, branch, head):
+    """Commits of the local branch that a merged PR's head lacks, or None if
+    git cannot tell. The upstream cannot show them: GitHub may delete it on
+    the merge."""
+    status, out = git(repo_dir, "rev-list", "--count", f"{head}..refs/heads/{branch}")
     return int(out[0]) if not status and out else None
 
 
@@ -199,14 +208,15 @@ def add(args, lang):
         die(f"'{repo}' is not a git repo at {repo_dir}")
     if os.path.isdir(wt):
         die(f"'{repo}' is already in work environment '{env_id}'")
-    if base is None:
-        cmd = ["worktree", "add", wt, "-b", branch]
-    else:
-        start = f"origin/{base}"
-        if git(repo_dir, "rev-parse", "--verify", "--quiet", start)[0]:
-            die(f"'{start}' not found in {repo_dir}; fetch origin first")
-        cmd = ["worktree", "add", "--no-track", "-b", branch, wt, start]
-    status = subprocess.run(["git", "-C", repo_dir, *cmd]).returncode
+    if subprocess.run(["git", "-C", repo_dir, "fetch", "origin"]).returncode:
+        die(f"could not fetch origin in {repo_dir}; manifest not updated")
+    if base is None and git(repo_dir, "symbolic-ref", "refs/remotes/origin/HEAD")[0]:
+        git(repo_dir, "remote", "set-head", "origin", "--auto")
+    start = f"origin/{base or default_branch(repo_dir)}"
+    if git(repo_dir, "rev-parse", "--verify", "--quiet", start)[0]:
+        die(f"'{start}' not found in {repo_dir}; manifest not updated")
+    status = subprocess.run(["git", "-C", repo_dir, "worktree", "add", "--no-track",
+                             "-b", branch, wt, start]).returncode
     if status:
         die(f"git worktree add failed (exit {status}); manifest not updated")
     if base is not None:
@@ -215,8 +225,16 @@ def add(args, lang):
     m["packages"][repo] = {"branch": branch, **({"base": base} if base else {})}
     write_manifest(d, m)
     print(f"Added '{repo}' to work environment '{env_id}' on branch '{branch}'"
-          + (f", from '{base}', which its PR targets" if base else ""))
+          + (f", from '{start}', which its PR targets" if base else f", from '{start}'"))
     print(f"Worktree: {wt}")
+    # A branch that origin has already, such as that of a PR under review, keeps its name.
+    on_origin = not git(repo_dir, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}")[0]
+    if not re.match(r"[0-9]+-", branch) and not on_origin:
+        print(f"Note: the branch name '{branch}' does not start with an issue number, as in '<n>-<descriptor>'. "
+              "If the branch is for a PR that closes an issue, find or file the issue now. "
+              "Then remove the worktree and the branch, and add the repo again under the new name:\n"
+              f"  git -C {shlex.quote(repo_dir)} worktree remove {shlex.quote(wt)}\n"
+              f"  git -C {shlex.quote(repo_dir)} branch -D {shlex.quote(branch)}")
 
 
 def list_envs(args, lang):
@@ -304,7 +322,7 @@ def resume(args, lang):
             print("  no upstream set")
         elif ahead:
             print(f"  {ahead} unpushed commit(s)")
-        since = f"origin/{i['base']}" if i.get("base") else default_branch(repo_dir)
+        since = f"origin/{i.get('base') or default_branch(repo_dir)}"
         status, out = git(wt, "rev-list", "--count", f"{since}..HEAD")
         has_commits = not status and bool(out) and out[0] != "0"
         try:
@@ -324,7 +342,7 @@ def resume(args, lang):
 
 def finish(args, lang):
     """Decides by PR state whether the env's work has landed. A merged PR's
-    worktree and branch may be gone already, since /merge removes them."""
+    worktree and branch may be gone already."""
     if not args:
         die("Usage: work.py finish <id>")
     env_id = args[0]
@@ -381,11 +399,13 @@ def clean(args, lang):
     print(f"Work environment: {env_id}")
     print()
     to_close = []
+    branches = []
     unknown = []
     for repo, i in m["packages"].items():
+        repo_dir = os.path.join(WORKSPACE, repo)
         wt = os.path.join(d, "worktrees", repo)
         print(f"--- {repo} (branch: {i['branch']}) ---")
-        slug = repo_slug(os.path.join(WORKSPACE, repo))
+        slug = repo_slug(repo_dir)
         try:
             pr = pr_for_branch(slug, i["branch"])
         except PRUnknown as e:
@@ -396,13 +416,23 @@ def clean(args, lang):
             print(f"  PR #{pr['number']} {pr['state']}" if pr else f"  no PR found for branch {i['branch']}")
         # A merge closes the issues its trailers name only if GitHub linked
         # them, and GitHub has silently stopped linking them before.
-        if pr and pr["state"] == "MERGED":
+        merged = bool(pr) and pr["state"] == "MERGED"
+        if merged:
             for n in closing_issues(pr.get("body")):
                 state = issue_state(slug, n)
                 print(f"  issue #{n} {state}")
                 if state == "OPEN":
                     to_close.append(f"gh issue close {n} --repo {slug} --reason completed "
                                     f"--comment 'Fixed by #{pr['number']}.'")
+            if not git(repo_dir, "rev-parse", "--verify", "--quiet", f"refs/heads/{i['branch']}")[0]:
+                extra = beyond_pr(repo_dir, i["branch"], pr["headRefOid"])
+                if extra is None:
+                    print(f"  cannot check unpushed commits: run "
+                          f"'git -C {repo_dir} fetch origin refs/pull/{pr['number']}/head' and clean again")
+                elif extra:
+                    print(f"  {extra} unpushed commit(s), which the merged PR lacks")
+                else:
+                    branches.append((repo_dir, i["branch"]))
         if not os.path.isdir(wt):
             print(f"  worktree missing at {wt}")
             print()
@@ -410,11 +440,12 @@ def clean(args, lang):
         dirty = uncommitted(wt)
         if dirty:
             print(f"  uncommitted changes ({dirty} file(s))")
-        ahead = unpushed(wt)
-        if ahead is None:
-            print("  no upstream set — cannot check unpushed commits")
-        elif ahead:
-            print(f"  {ahead} unpushed commit(s)")
+        if not merged:
+            ahead = unpushed(wt)
+            if ahead is None:
+                print("  no upstream set — cannot check unpushed commits")
+            elif ahead:
+                print(f"  {ahead} unpushed commit(s)")
         print()
     if unknown:
         die(f"Could not read the PR state of {', '.join(unknown)}, so the issues its merge left open "
@@ -431,6 +462,9 @@ def clean(args, lang):
     print()
     for repo in m["packages"]:
         print(f"  git -C {os.path.join(WORKSPACE, repo)} worktree remove {os.path.join(d, 'worktrees', repo)}")
+    # Git refuses to delete a branch that a worktree still holds.
+    for repo_dir, branch in branches:
+        print(f"  git -C {repo_dir} branch -D {branch}")
     hook(lang, "clean", d)
     print(f"  rm -rf {d}")
 

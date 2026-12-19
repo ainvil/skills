@@ -75,8 +75,9 @@ What goes in each:
 - **Proposal** holds the decisions, each with its reason.
   On the root it is the end state, what each component owns and where it runs, and each decision that a lower page owns as one line linking that page.
   On a design page it is the types, signatures, data shapes, messages and behaviors issues are built against, with examples, under headings of its own.
-- **Migration**, on the root, is the switch, what the default branch does meanwhile, what crosses and how that is tested, the parity list, and how deployments and releases follow.
-- **Open questions** says `None.` when there are none, so a reader knows nothing was left out.
+- **Migration**, on the root, is the switch, with the reason if it happens in one step, what the default branch does meanwhile, what crosses and how that is tested, the parity list, and how deployments and releases follow.
+- **Open questions** links the spike of each question that has one, with the result that decides it.
+  It says `None.` when there are none, so a reader knows nothing was left out.
 - **Not yet specified**, on the root, lists what the rewrite will have to decide but cannot yet state precisely, one line each.
   An entry becomes a page, or a question on one, once it can be stated.
 - **Out of scope**, on the root, lists what the rewrite will not do, one line each with its reason.
@@ -89,7 +90,7 @@ What goes in each:
 - **Notes for implementers** is collapsed, so people skip it and agents read it: code pointers, edge cases, constraints.
   It is never a draft of the code.
 
-The headings are fixed and the lines in the skeleton are prompts, as in `/spec`.
+The headings are fixed and the lines in the skeleton are prompts, as in a spec.
 A part that will not fit a screen splits by area into parts of its own, and a design page is as long as its API needs.
 
 ## States
@@ -103,7 +104,7 @@ A page is in one state at a time, which its status line names, and it moves thro
 | Settled | `settled on <date>` | All | Agreed, once every page under it is settled |
 | Implementing | `implementing in [<repo>#<n>](<spec URL>)` | Parts | Its spec is posted and its issues are open |
 | Closed | `closed on <date>, <where it landed>` | Parts and design pages | The part's spec is resolved |
-| Done | `done on <date>, <where it landed>` | The root | Every part is closed |
+| Done | `done on <date>, <where it landed>` | The root | Every part is closed or dropped, and the old code is removed |
 | Dropped | `dropped on <date>, because <reason>` | All | Given up, or moved to another parent |
 
 **You move a page up to review, and the user moves it on.** {{ v.save | capitalize }} a page in draft or review without asking, as long as all it says is yours to decide, and land it on the user's go-ahead.

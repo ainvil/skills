@@ -6,16 +6,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { register } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import wf, { expandSkill, outcome } from "../../plugins/wf/pi/extension.js";
-import { newest, resolveTiers, subagentModels } from "../../plugins/wf/scripts/models.mjs";
+
+// Stub pi's host-provided module so this unit test runs under plain Node
+// without pi installed.
+register(`data:text/javascript,${encodeURIComponent(`
+  const stub = "data:text/javascript,export async function compact(_p,model,_k,_h,instructions,_s,_t,stream){const s=await stream(model,{messages:[]},{});return {summary:instructions+'\\\\n'+s};}";
+  export function resolve(specifier, context, next) {
+    if (specifier === "@earendil-works/pi-coding-agent") return { shortCircuit: true, url: stub };
+    return next(specifier, context);
+  }
+`)}`);
+
+const { default: wf, expandSkill, outcome } = await import("../../plugins/wf/pi/extension.js");
+const { newest, resolveTiers, subagentModels } = await import("../../plugins/wf/scripts/models.mjs");
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "wf-pi-test-"));
+const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "wf-pi-test-")));
 // Hooks keep per-session markers under $TMPDIR; the user's config stays out.
 process.env.TMPDIR = scratch;
+process.env.CLAUDE_SKILLS_CEILING_DIR = scratch;
 process.env.CLAUDE_SKILLS_USER_CONFIG = path.join(scratch, "no-user.yml");
 delete process.env.CLAUDE_CODE_ENTRYPOINT;
 
@@ -41,6 +54,7 @@ function fakePi({ available = [], signedIn = [], provider = "openai" } = {}) {
     modelRegistry: {
       getAvailable: () => available.map((m) => ({ provider: m.split("/")[0], id: m.slice(m.indexOf("/") + 1) })),
       isUsingOAuth: (m) => signedIn.includes(m.provider),
+      streamSimple: () => Promise.resolve("streamed"),
     },
   };
   const sid = ctx.sessionManager.getSessionId();
@@ -280,4 +294,12 @@ test("under pi the prose check judges with pi -p and the standard tier", async (
   assert.equal(flagged.status, 1);
   assert.doesNotMatch(flagged.stdout, /posted/);
   assert.match(flagged.stderr, /We did it/);
+});
+
+test("session_before_compact joins PreCompact instructions and streams through modelRegistry", async () => {
+  const { emit } = fakePi();
+  const r = await emit("session_before_compact", { reason: "manual", customInstructions: "Keep the branch", preparation: {} });
+  assert.match(r.compaction.summary, /Keep the branch/);
+  assert.match(r.compaction.summary, /Keep these in the summary, verbatim/);
+  assert.match(r.compaction.summary, /streamed/);
 });

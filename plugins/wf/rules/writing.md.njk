@@ -64,9 +64,18 @@ Call every concept by the name that the code, the issues and the agreed document
 Never coin a synonym for something that already has a name, and never use one word for two things.
 Invented language makes the user decode every reply.
 
+{% set g = project.glossary %}
+{% set gfile = "repos/" + ((g.repo if g else "") or "{owner}/{repo}") + "/contents/" + ((g.path if g else "") or "GLOSSARY.md") %}
+The project's glossary holds its agreed names.
+Print it with `{{ (g.read if g else "") or ("gh api '" + gfile + "' -H 'Accept: application/vnd.github.raw'") }}` before you name a concept.
+{% if not (g and (g.read or g.repo)) %}
+Run the command inside the repo as it stands: `gh` fills in `{owner}` and `{repo}`.
+{% endif %}
+If the file does not exist, the project has no agreed names yet.
+Load the `glossary` skill only to propose, add or rename a name.
+
 A concept that has no name yet gets one only once the user has agreed to it.
 Propose the name, ask, and use it nowhere (no reply, page, issue, comment or code) before the answer.
-The project's glossary holds its agreed names; the `glossary` skill says where it is and how a name is proposed and added.
 A plain description, such as "the class of what `expr` returns", needs no agreement.
 A word that stands for a concept, such as "line" for a block's expression, does.
 
