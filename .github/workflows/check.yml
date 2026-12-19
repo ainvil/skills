@@ -32,6 +32,8 @@ jobs:
         run: tools/install-check.sh
       - name: Run the prose check's tests
         run: node --test tests/hooks/gh-prose-check.test.mjs
+      - name: Run the tests of the rule hooks' markers
+        run: node --test tests/hooks/rule-markers.test.mjs
       - name: Run the pi extension's tests
         run: node --test tests/pi/extension.test.mjs
       - name: Check the pi package and the model tiers against pi's registry

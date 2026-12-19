@@ -9,7 +9,8 @@
 // below the limit, so that a change that grows a skill shows it. It renders
 // each skill's references/*.njk the same way, as the skill's steps do. It renders each plugin's rules (plugins/*/rules/) the same way, as
 // its hooks do (SessionStart for the rules without paths, PostToolUse for
-// those with paths, on a file each glob matches), and each project's own
+// those with paths, on a file each glob matches, PreToolUse for those with
+// commands, on a probe command each), and each project's own
 // rules (rules/ in its settings) as the wf plugin's hooks do with
 // --project, and fails on a part at or
 // above the hook's cap, more parts than hooks.json has entries, a leftover
@@ -18,11 +19,20 @@
 //   node tools/check-templates.mjs [<skill-config dir>...]
 // e.g. node tools/check-templates.mjs ~/src/*/.claude/skill-config
 import { execFileSync, spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+// Bash commands that each rule with `commands:` should match, as a session
+// runs them; a new command rule needs a probe here.
+const commandProbes = [
+  "gh issue create --title t --body-file b.md",
+  "gh pr checks 1 --watch --fail-fast",
+  "git commit -m message",
+  "cd ~/projects/.tasks/1-x/worktrees/repo",
+];
 const settings = process.argv.slice(2).map((d) => path.resolve(d));
 // The variants besides each project's settings: the defaults in each front
 // end (for pi, with the environment that its extension gives the renderer),
@@ -128,9 +138,12 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     // in a session of its own so that the once-per-session markers start empty.
     // The plugin's rules include its language layers'.
     const langRules = project ? [] : (() => { const d = path.join(root, "plugins", plugin, "layers", "lang"); return fs.existsSync(d) ? fs.readdirSync(d).map((l) => path.join(d, l, "rules")).filter((r) => fs.existsSync(r)) : []; })();
+    // The frontmatter is read with the renderer's own yaml package.
+    const yaml = createRequire(path.join(root, "plugins", plugin, "package.json"))("yaml");
     const probes = new Set([rulesDir, ...langRules].flatMap((rd) => fs.readdirSync(rd).filter((f) => !f.startsWith(".")).map((f) => path.join(rd, f))).flatMap((f) => {
       const fm = fs.readFileSync(f, "utf8").match(/^---\n([\s\S]*?)\n---/);
-      return fm ? [...fm[1].matchAll(/^\s*-\s*["']?([^"'\n]+)/gm)].map((g) => g[1].replace(/\*\*\//g, "").replace(/[*?]/g, "x")) : [];
+      const globs = fm ? (yaml.parse(fm[1]) || {}).paths || [] : [];
+      return globs.map((g) => g.replace(/\*\*\//g, "").replace(/[*?]/g, "x"));
     }));
     const seen = new Set();
     for (const file of probes) {
@@ -151,8 +164,28 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     const scoped = pathParts.flatMap((l) => l.replace(/^.*chars: /, "").split(" "));
     const unseen = scoped.filter((r) => !seen.has(r));
     if (unseen.length) problems.push(`path rules never injected for a file their globs match: ${unseen.join(" ")}`);
+    // Command rules: each probe command as the PreToolUse hook gets it, in a
+    // session of its own. Every rule with commands must be injected by one.
+    const commandRules = summary.split("\n").filter((l) => /^command rule:/.test(l)).map((l) => l.replace(/^.*chars: /, ""));
+    if (commandRules.length && !commands(["PreToolUse"]).some((c) => /--command-rules\b/.test(c))) problems.push("command rules, but no PreToolUse --command-rules");
+    const commandSeen = new Set();
+    for (const command of commandProbes) {
+      const session = `check-templates-${process.pid}-${path.basename(cwd)}-cmd-${command.replace(/\W/g, "_")}`;
+      let out;
+      try { out = execFileSync("node", [render, "--command-rules", ...flags], { cwd, env, encoding: "utf8", input: JSON.stringify({ session_id: session, tool_input: { command } }) }); }
+      catch (e) { out = `ERROR: ${e.message}`; }
+      fs.rmSync(path.join(os.tmpdir(), "claude-path-rules", session), { recursive: true, force: true });
+      if (!out.trim()) continue;
+      let text = "";
+      try { text = JSON.parse(out).hookSpecificOutput.permissionDecisionReason; } catch { problems.push(`command rules for ${command} are not hook JSON`); continue; }
+      [...text.matchAll(/^(?:Project rule|Rule) `([^`]+)`/gm)].forEach((m) => commandSeen.add(m[1]));
+      if (text.length >= 10000) problems.push(`command rules for ${command} have ${text.length} characters, at or above the cap of 10000`);
+      if (!project && /\{%|%\}|\{\{|\}\}/.test(text)) problems.push(`command rules for ${command} have leftover template tags`);
+    }
+    const unseenCommand = commandRules.filter((r) => !commandSeen.has(r));
+    if (unseenCommand.length) problems.push(`command rules never injected for a probe command: ${unseenCommand.join(" ")}`);
     const label = `${path.basename(cwd)}/${name}:rules`.padEnd(28);
-    console.log(`${problems.length ? "FAIL" : "ok  "} ${label} ${(chars / 1024).toFixed(1).padStart(5)} KB  ${parts.length} parts, ${scoped.length} path rules${problems.length ? "  " + problems.join("; ") : ""}`);
+    console.log(`${problems.length ? "FAIL" : "ok  "} ${label} ${(chars / 1024).toFixed(1).padStart(5)} KB  ${parts.length} parts, ${scoped.length} path rules, ${commandRules.length} command rules${problems.length ? "  " + problems.join("; ") : ""}`);
     if (problems.length) failed++;
   }
 }

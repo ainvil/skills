@@ -217,11 +217,22 @@ package. Nothing exists twice:
   SessionStart parts. A PostToolUse hook on `Read|Edit|Write|MultiEdit`
   runs `render.mjs --path-rules <n>`, which injects the rules matching the
   tool's file once per session (a marker per rule in
-  `$TMPDIR/claude-path-rules/<session>/`); a SessionStart hook on
+  `$TMPDIR/claude-path-rules/<session>/`, one per agent, since a
+  subagent's calls carry the parent's session and its own `agent_id`; the
+  tests are `tests/hooks/rule-markers.test.mjs`); a SessionStart hook on
   `clear|compact` runs `--path-rules-reset`, so they load again after the
   context lost them. The language layers' rules (`layers/lang/<language>/rules/`)
   load this way; a project whose `language` has a layer gets only its
   rules, any other project all of them.
+- A rule with `commands:` (regular expressions) is left out of the
+  SessionStart parts too. A PreToolUse hook on `Bash` runs
+  `render.mjs --command-rules`. The script refuses the first call whose
+  command matches a rule and gives the matching rules as the reason. It
+  marks those rules with the same markers as the path-scoped rules. The
+  model reads a refusal before the command runs, but it would read added
+  context only with the command's result. A rule may have both `paths:` and `commands:`, and loads once. The check
+  tool runs each command in its `commandProbes` and fails when a command
+  rule matches none of them.
 - The same modes with `--project` take the project's own rules from
   `rules/` in its settings directory (`*.md` verbatim, `*.md.njk`
   rendered), labelled "Project rule"; the `wf` plugin's hooks run
@@ -229,7 +240,9 @@ package. Nothing exists twice:
   where a session starts, and the settings directory is found from below.
 - A rule belongs here when it must hold outside any skill (a skill counts
   only while it is loaded) and is about the workflow, not one person's
-  editor or machine.
+  editor or machine. A rule that applies to some files or to some commands
+  gets `paths:` or `commands:`; only a rule that applies to every reply
+  loads at SessionStart.
 
 ## Guards and other hooks
 

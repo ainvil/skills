@@ -69,8 +69,19 @@ test("SessionStart's rules go into the system prompt", async () => {
   const event = { systemPromptOptions: { sections: {} } };
   await emit("before_agent_start", event);
   const text = event.systemPromptOptions.sections["wf-plugin"] || "";
-  assert.match(text, /ci-monitoring/);
-  assert.match(text, /process` tool/, "the rules render for the pi front end");
+  assert.match(text, /Rule `writing`/);
+  assert.doesNotMatch(text, /Rule `ci-monitoring`/, "a rule with commands waits for its command");
+});
+
+test("a rule's command is refused once with the rule, then runs", async () => {
+  const { emit } = fakePi();
+  const watch = { toolName: "bash", input: { command: "gh pr checks 1 --watch" } };
+  const first = await emit("tool_call", { ...watch, toolCallId: "w1" });
+  assert.equal(first?.block, true);
+  assert.match(first.reason, /Rule `ci-monitoring`/);
+  assert.match(first.reason, /process` tool/, "the rule renders for the pi front end");
+  const again = await emit("tool_call", { ...watch, toolCallId: "w2" });
+  assert.equal(again?.block, undefined);
 });
 
 test("a guard blocks a force push, and lets an ordinary command pass", async () => {
