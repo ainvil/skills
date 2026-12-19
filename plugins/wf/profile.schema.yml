@@ -81,13 +81,8 @@ install_after_merge:
 
 commit:
   type: map
-  description: The commit message format; a PR title follows it too.
+  description: What a commit subject may hold; its format comes from the repo's own history.
   keys:
-    subject:
-      type: enum
-      values: [plain, conventional]
-      default: plain
-      description: "plain is an imperative sentence; conventional is <type>(<scope>): <subject>."
     scopes:
       type: list
       items:
@@ -96,7 +91,7 @@ commit:
           name: { type: string, description: The scope. }
           covers: { type: string, description: What it covers, in a few words of Markdown. }
       default: []
-      description: For conventional subjects, the only scopes allowed; the last is the catch-all.
+      description: For a repo whose commit subjects carry a scope, the only scopes allowed; the last is the catch-all.
 
 design_pages:
   type: bool
