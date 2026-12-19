@@ -51,22 +51,24 @@ When in doubt, leave it out.
    `{{ s.name }}` ({{ s.covers }}){{ "," if not loop.last else "." }}
 {% endfor %}
 {% endif %}
-3. Draft the message.
+3. Draft the message into a file outside the worktree: the subject, an empty line and the body, with each paragraph on one line.
    - Subject: in that format, in the imperative mood, under 70 characters, with no trailing period.
    - Body, optional: one or two sentences on the *why*. None for a trivial change.
-4. Stage **files by name**, never `git add -A` or `git add .`.
-   Leave out anything that looks like a secret (`.env`, credentials, keys).
-   A file that `.gitignore` covers on purpose takes a deliberate `git add -f`, which you mention.
-5. Commit with a heredoc, so that newlines survive:
+4. Check the message with the prose check:
 
    ```sh
-   git commit -m "$(cat <<'EOF'
-   <subject>
-
-   <optional body>
-   EOF
-   )"
+   MSG=<message file>
+   python3 "{{ skill_dir }}/../../scripts/gh-prose-check.py" --draft pr create --title "$(head -n 1 "$MSG")" --body "$(tail -n +3 "$MSG")"
    ```
+
+   The command only checks the text, and does not open a PR.
+   Rewrite each finding as the habit's entry in the `writing` skill says, then run the check again until it prints `clean`.
+   If the check cannot run (exit 2), run `/writing check` on the message instead.
+   Wrap the body's lines only after the check, and only if the repo's commits do.
+5. Stage **files by name**, never `git add -A` or `git add .`.
+   Leave out anything that looks like a secret (`.env`, credentials, keys).
+   A file that `.gitignore` covers on purpose takes a deliberate `git add -f`, which you mention.
+6. Commit with `git commit -F <message file>`.
 {% endblock %}
 
 {% block stop_here %}
