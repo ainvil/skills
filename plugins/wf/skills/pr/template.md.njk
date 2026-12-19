@@ -10,8 +10,21 @@ Merging belongs to `/merge`, which runs only when the user asks for it.
    Changes land on a feature branch first, through `/commit`.
 2. **Refuse with uncommitted changes.** Tell the user to `/commit` first.
    Never auto-stash, never auto-commit.
-3. **Push access.** If `gh repo view --json viewerPermission --jq .viewerPermission` reports `READ` or `TRIAGE`, the branch lives on your fork, as [references/fork.md](references/fork.md) describes.
-4. **Push.** With no upstream, `git push -u origin <branch>`; otherwise `git push`.
+3. **Read the whole diff against the base.**
+   Each `/commit` reads only what it commits, so nothing has yet read the branch as one change.
+
+   ```sh
+   DEFAULT=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
+   BASE=$(git config --get "branch.$(git branch --show-current).gh-merge-base" || echo "$DEFAULT")
+   git fetch origin "$BASE"
+   git diff "origin/$BASE...HEAD"
+   ```
+
+   Check that the diff holds only what the issue needs.
+   Before you push, use `/commit` to remove every debug line, every leftover from a dropped approach and every edit outside the issue.
+   That way, CI and the reviewer never see them.
+4. **Push access.** If `gh repo view --json viewerPermission --jq .viewerPermission` reports `READ` or `TRIAGE`, the branch lives on your fork, as [references/fork.md](references/fork.md) describes.
+5. **Push.** With no upstream, `git push -u origin <branch>`; otherwise `git push`.
    If the push fails because the remote has diverged, stop and surface it.
    Never force.
 {% endblock %}
@@ -33,19 +46,24 @@ PR_URL=$(gh pr create --draft --base "$BASE" --title "$TITLE" --body "$(cat <<EO
 
 <2–5 bullet points: what changed and why>
 
+Merge risk: <one line: how easy a revert is, and what the change reaches>
+
 Fixes #${N}
 EOF
 )")
 PR=$(basename "$PR_URL")
 ```
 
-- **Base:** the default branch, unless the branch was built on an integration branch, which `/work add` records as the branch's `gh-merge-base`.
+- **Base:** the default branch, unless the branch was built on another branch.
+  In that case `/work add` records the other branch as the branch's `gh-merge-base`.
+  That other branch is an integration branch or the branch of another session's open PR.
+  If it is another PR's branch, join that PR's stack right after `gh pr create`, as "Join another session's PR" in "Stacked PRs" describes.
 - **Title:** reuse the last commit subject verbatim for a single-commit PR.
   For several commits, pick a subject that covers the set, in the same format as the commit subjects: imperative mood, under 70 characters.
 {% if project.commit.subject == "conventional" %}
   The title follows the commit subject format, `<type>(<scope>): <subject>`{% if project.commit.scopes | length %} with the scopes `/commit` lists{% endif %}; for several commits pick the type and scope that cover the set.
 {% endif %}
-- **Body:** a short `## Summary` (2–5 bullets) plus a `Fixes #<N>` trailer.
+- **Body:** a short `## Summary` (2–5 bullets), a line on the merge risk and a `Fixes #<N>` trailer.
   No checklists, no boilerplate, no test-plan template.
 {% if project.design_pages %}
   If the PR departs from what its issue asks or from the design pages the issue builds on, or settles something they leave open, add a `## Where this departs from the pages` section before the trailer.
@@ -56,6 +74,9 @@ PR=$(basename "$PR_URL")
   One bullet each: what the issue says, what the PR does, and why.
 {% endif %}
   Leave the section out if there is none.
+- **Merge risk:** the user decides on every merge, so the last line before the trailer says what a merge risks: whether a revert undoes the change cleanly, and how far the change reaches.
+  An example is "Merge risk: a revert undoes the change cleanly, and the change touches only the layout code".
+  Say so plainly when a revert is not enough, as for a migration of stored data or a renamed public function that other packages call.
 - **Evidence, for what CI does not show:** a `## Evidence` section before the trailer, with each command you ran and the lines of its output that show the change working.
   For a bug, that is a repro that fails on the base and passes on the branch.
   Leave the section out when CI's checks are the whole proof.
@@ -78,7 +99,18 @@ The reviewer reads this, and filler costs their attention.
   Say "applied", or name the commit by its subject.
 - **Don't hard-wrap prose.** GitHub flows paragraphs on render, so write each paragraph on one line; tables, code blocks and lists wrap by their structure.
   The `github-prose` rule covers the rest of the mechanics, such as never opening a sentence or the title on inline code.
-- **Check the title and body with the `writing` skill** (`/writing check`), if it is installed, before you create or edit the PR, and apply its rewrites.
+- **Check the title and body with the prose check** before you create or edit the PR.
+  Give it the arguments that you will give `gh`, as in:
+
+  ```sh
+  python3 "{{ skill_dir }}/../../scripts/gh-prose-check.py" --draft pr create --title "$TITLE" --body-file "$BODY"
+  ```
+
+  It runs the check that the stand-in for `gh` runs on the post, but does not post.
+  Rewrite each finding as the habit's entry in the `writing` skill says, then run the check again until it prints `clean`.
+  The check does not judge `coined-term` and `borrowed-phrasing`, because it does not see the conversation.
+  Run `/writing check <draft> coined-term borrowed-phrasing` for those two.
+  If the check cannot run (exit 2), run `/writing check` on the title and body instead.
   A title is read first and alone, often in a list, so it gets the closest read.
 {% endblock %}
 
@@ -89,20 +121,47 @@ A session opens one PR.
 Never start work toward a second, a branch, worktree or PR in this repo or any other, unless the user explicitly asks for exactly that.
 A change the PR needs in another repo is an issue filed there for another agent (the `report` skill), and naming a second PR in a plan is not the user asking for one.
 File a follow-up, or work that falls outside this PR, as an issue too.
-In one of the user's own repos, file each such issue without asking, and tell the user afterwards, with the link.
+In one of the user's own repos, file each such issue, and tell the user afterwards, with the link.
 {% endblock %}
 
 {% block stacked_prs %}
 ## Stacked PRs
 
-A stack is for when the user asks for separate PRs for dependent changes, never a way to move a fix out of the PR that needs it.
+A stack is for when the user asks for separate PRs for dependent changes, or when an issue builds on another session's open PR, never a way to move a fix out of the PR that needs it.
 Stack only with GitHub's native stacks, through the official `gh stack` extension (`github/gh-stack`).
 A PR opened with another PR's branch as its `--base` is not a stack to GitHub: its `gh api repos/OWNER/REPO/pulls/N` shows `stack: null`, and merging it lands every commit of the PR below it.
 
 - **Create:** `gh stack init --base "$BASE" <bottom-branch>`, then `gh stack add <branch>` for each layer above it, then `gh stack submit --auto`, which opens the PRs as drafts and links them as one stack.
   Branches or PRs that already exist are adopted with `gh stack link`.
+- **Join another session's PR:** often a different session opens each PR of a stack.
+  When an issue builds on another session's unmerged branch, `/fix` builds this branch on it, and `gh pr create` above opens the PR with that branch as its base.
+  Right after, join the PR below's stack:
+
+  ```sh
+  BELOW=$(gh pr list --head "$BASE" --state open --json number --jq '.[0].number // empty')
+  gh pr list --base "$BASE" --state open --json number,url   # must list only $PR
+  ```
+
+  If `$BELOW` is empty, `$BASE` is an integration branch, and there is no stack to join.
+  The second command may list another open PR.
+  Then either the PR below is not the top of its stack, or a second PR also builds on the PR below.
+  In both cases, `gh stack link` would put this PR above a PR that this PR does not build on.
+  Stop then, and ask the user.
+  Otherwise, link the two PRs:
+
+  ```sh
+  gh stack link --base "$(gh pr view "$BELOW" --json baseRefName --jq .baseRefName)" "$BELOW" "$PR"
+  ```
+
+  Pass both PRs by number, never by branch name.
+  If you pass a branch name, `gh stack link` pushes your local copy of the branch.
+  If the branch has no PR, `gh stack link` also opens one.
+  The branch below belongs to another session.
+  If `gh stack link` refuses, stop and show the user its error.
 - **After a lower PR merges:** run `gh stack sync`, which rebases the branches above and updates their bases.
   Its push starts their CI.
+  A session that joined with `gh stack link` has no local stack yet, so it first runs `gh stack checkout "$PR"`.
+  That command sets the stack up from GitHub.
 - **Merging:** bottom-up, one PR per request, as `/merge` describes.
 {% endblock %}
 
@@ -164,7 +223,10 @@ Kill by the PID you recorded when you started the process, never by a `-f` patte
 Go on working with the user while CI runs.
 When the watcher returns failing:
 
-1. Read the failure: `gh run view <id> --log-failed`.
+1. Have a subagent read the failure{% if models.standard %}, on `{{ models.standard }}`, the model of the `standard` tier{% endif %}.
+   Give it the run's id, and have it run `gh run view <id> --log-failed`.
+   Have it return the cause, the file and line that the log points at, and the lines of the log that show the cause, quoted.
+   The log stays out of this session's context; read it yourself only when the quoted lines do not let you reproduce the failure.
 2. Diagnose and fix, including failures that look unrelated to this PR (flaky tests, drift on the base branch).
    Never dismiss a failure or silently re-run.
    Reproduce locally with the project's checks as `/commit` runs them; for an R package in a `/work` task env that is the `check` skill, which runs from the task root.
@@ -172,7 +234,7 @@ When the watcher returns failing:
    A failure you judge to be a pre-existing flake still gets diagnosed before you re-run; what it then earns is in [references/flaky-failures.md](references/flaky-failures.md).
 3. Commit and push the fix, then arm the watcher again.
 
-When CI passes, run `/review` on the PR next, without asking the user.
+When CI passes, run `/review` on the PR next.
 On your own PR, `/review` takes the PR over and fixes what it agrees with.
 Mark the PR ready only after you have reviewed it and settled each departure, as `/fix` describes.
 Run `/merge` only when the user asks for it: never merge or enqueue a PR on your own initiative.

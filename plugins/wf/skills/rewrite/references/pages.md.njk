@@ -1,0 +1,154 @@
+{% import "vars.njk" as v with context %}
+# Rewrite pages: structure, states, IDs and links
+
+## Page structure
+
+Every page has the same skeleton, so a reader finds the same thing in the same place on any of them:
+
+```markdown
+# The page's name
+Status: draft. Part of [The root's name]({{ v.link("1") }}).
+
+A paragraph that places the page: what it covers, and which pages hold what it leaves out.
+
+## Problem
+
+## What must hold
+
+1. A condition that a test or a measurement could prove false.
+
+## Today
+
+## Proposal
+
+## Open questions
+
+- A question, what it blocks, and what would settle it.
+
+## Work
+
+<details><summary>Notes for implementers</summary>
+
+</details>
+```
+
+| Section | Root | Part | Design |
+|---|---|---|---|
+| Name, status line and placing paragraph | Yes | Yes | Yes |
+| Problem | Yes | Yes | No |
+| What must hold | Yes | Yes | Yes |
+| Principles | Yes | No | No |
+| Today | If needed | If needed | If needed |
+| Proposal | Yes | Yes | Yes |
+| Migration | Yes | No | No |
+| Open questions | Yes | Yes | Yes |
+| Not yet specified | Yes | No | No |
+| Out of scope | Yes | No | No |
+| Parts | Yes | No | No |
+| Work | No | Yes | No |
+| Design pages | No | If any | No |
+| Conventions | Yes | No | No |
+| Notes for implementers | If needed | If needed | If needed |
+
+The sections run in that order.
+What goes in each:
+
+- **The name** is the first line, a level-one heading, and may change.
+- **The status line** is the second line.
+  It names the page's state (see [States](#states)), and below the root the page's parent by ID, with `Part of` for a part and `Design for` for a design page:
+
+      Status: draft.
+      Status: review. Design for [The part's name]({{ v.link("1.2") }}).
+      Status: settled on 2026-11-02. Part of [The root's name]({{ v.link("1") }}).
+      Status: implementing in [{{ v.specs }}#512](https://github.com/{{ v.specs }}/discussions/512). Part of [The root's name]({{ v.link("1") }}).
+      Status: closed on 2027-03-01, built in core 1.0.0; the code and its documentation are the reference from here. Part of [The root's name]({{ v.link("1") }}).
+      Status: dropped on 2026-12-10, because the spike ruled it out. Part of [The root's name]({{ v.link("1") }}).
+      Status: done on 2027-06-01, switched in core 1.0.0.
+
+- **The placing paragraph** says on the root what the rewrite is in two sentences, on a part which repo or area it covers and what it builds on, and on a design page which issues it shapes and which neighbors hold what it leaves out.
+- **Problem** is why the current system, or this part of it, cannot get where it has to, with measurements.
+- **What must hold** is numbered so other pages can cite a condition.
+  On a part it covers what of today carries over, how saved state crosses the switch, and any measured bar.
+- **Principles**, on the root, bind every part and issue: what the current system does well and keeps, what it does badly and changes, and, if the rewrite moves code to another language or framework, how its idioms translate rather than carry over.
+  A system rewritten before names what that rewrite fixed, so this one does not undo it.
+- **Today** is how the current system does it, with SHA-pinned links, if the proposal needs the contrast.
+- **Proposal** holds the decisions, each with its reason.
+  On the root it is the end state, what each component owns and where it runs, and each decision that a lower page owns as one line linking that page.
+  On a design page it is the types, signatures, data shapes, messages and behaviors issues are built against, with examples, under headings of its own.
+- **Migration**, on the root, is the switch, what the default branch does meanwhile, what crosses and how that is tested, the parity list, and how deployments and releases follow.
+- **Open questions** says `None.` when there are none, so a reader knows nothing was left out.
+- **Not yet specified**, on the root, lists what the rewrite will have to decide but cannot yet state precisely, one line each.
+  An entry becomes a page, or a question on one, once it can be stated.
+- **Out of scope**, on the root, lists what the rewrite will not do, one line each with its reason.
+  An entry never becomes a page.
+- **Parts** is a table, `Repo or area | Change | Page | Builds on`, with a row for every repo of the current system: the repos that depend on the core and what they depend on.
+- **Work** lists one future issue per item: the change, led by a verb, naming its repo.
+  Once the part is implementing, its spec holds the list, and this section is one line linking the spec.
+- **Design pages** lists the part's design pages, each with what it covers.
+- **Conventions** gives the names the skill leaves open: the label, the integration branch, the version scheme, the thread, the footer every issue carries, and a link to the glossary.
+- **Notes for implementers** is collapsed, so people skip it and agents read it: code pointers, edge cases, constraints.
+  It is never a draft of the code.
+
+The headings are fixed and the lines in the skeleton are prompts, as in `/spec`.
+A part that will not fit a screen splits by area into parts of its own, and a design page is as long as its API needs.
+
+## States
+
+A page is in one state at a time, which its status line names, and it moves through them in this order:
+
+| State | Status line | Pages | When |
+|---|---|---|---|
+| Draft | `draft` | All | Being written |
+| Review | `review` | All | Complete, and waiting on the user's review |
+| Settled | `settled on <date>` | All | Agreed, once every page under it is settled |
+| Implementing | `implementing in [<repo>#<n>](<spec URL>)` | Parts | Its spec is posted and its issues are open |
+| Closed | `closed on <date>, <where it landed>` | Parts and design pages | The part's spec is resolved |
+| Done | `done on <date>, <where it landed>` | The root | Every part is closed |
+| Dropped | `dropped on <date>, because <reason>` | All | Given up, or moved to another parent |
+
+**You move a page up to review, and the user moves it on.** {{ v.save | capitalize }} a page in draft or review without asking, as long as all it says is yours to decide, and land it on the user's go-ahead.
+A question that needs the user's input is asked in the session, and what depends on the answer waits for it.
+A page goes to review once it is complete: written in full, with no question waiting on the user.
+Every move to settled, implementing, closed, done or dropped is the user's call, and so is any change to a page past review, since others build on it.
+
+A part's design pages stay settled while it is implemented, and close with it.
+A design page needed once its part is implementing is drafted and settled under it like any other.
+
+## IDs, links and navigation
+
+- **A page's address is its ID.** The file name carries a stable ID and the name lives in the first heading.
+  A new ID is the highest at its level plus one, dropped pages counted, as an autoincrement counts: the root is `1`, its parts `1.1` and `1.2`, a part's design pages `1.2.1` and `1.2.2`, and once `1.2.2` is dropped the next is still `1.2.3`.
+  The file is `Rewrite-<ID>.md`, alone in the folder its ID gives: `{{ v.dir }}/1/Rewrite-1.md`, `{{ v.dir }}/1/2/Rewrite-1.2.md`, `{{ v.dir }}/1/2/3/Rewrite-1.2.3.md`.
+  An ID says nothing about order.
+  It never changes and is never reused: a dropped page keeps its own.
+  A page's parent is its ID without the last number, so a page never moves (below).
+- **A page's name** may change at will.
+  A rename edits the heading and the link texts that quote the old name, which the index script lists.
+- **Links point at IDs:** `[Name]({{ v.link("1.2") }})` or `[A heading]({{ v.link("1.2") }}#a-heading)` between pages, and `{{ v.url("1.2") }}` from anywhere else.
+{% if v.r.view == "wiki" %}
+  GitHub does not create autolinks in wikis, so a page links every issue, PR and discussion in full, as `[core#123](https://github.com/<owner>/core/issues/123)`.
+{% else %}
+  A page links every issue, PR and discussion in full, as `[core#123](https://github.com/<owner>/core/issues/123)`, so that the link works wherever the file is read.
+{% endif %}
+{% if v.r.view == "wiki" %}
+- **Every page has a sidebar of its own.** GitHub shows the sidebar of a page's folder, and each folder holds one page, so its sidebar links to the top, Home, up to the page's parent, and down to its children, in the order the page lists them, each with its state.
+  Home is the top: written by hand, except for the list of rewrites between its `<!-- rewrites -->` markers, and its sidebar lists the rewrites.
+{% else %}
+- **`{{ v.dir }}/README.md` lists every rewrite with its tree,** each page with its state, between its `<!-- rewrites -->` markers; the rest of the file is written by hand.
+{% endif %}
+- **A dropped page leaves the navigation,** so it shows what is still planned, but keeps its file, so links to it still work.
+  A comment names it, which keeps its ID taken.
+- **A page moves by being dropped and created again.** The page at its old ID is dropped, as `dropped on <date>, because it moved to [<name>]({{ v.link("1.7.1") }})`.
+  It keeps its file, so old links still lead to it.
+  The page is created again under its new parent, with the next ID there.
+  Both happen in one commit, which also points every link at the new ID.
+- **The index script writes the navigation,** which is never edited by hand, and puts each sentence of a page on a line of its own.
+  Run it before every commit: `{{ v.index }}`.
+  It writes nothing, and says why, while a page breaks one of these rules:
+  - It follows the structure above, at the path its ID gives.
+  - Its parent is its ID without the last number.
+  - Its state is one of [States](#states), and one its kind can take.
+  - It is settled only once no page under it is in draft or review.
+  - It is closed or done only once every page under it is closed.
+  - It links pages in its view's form, and only pages and headings that exist.
+  - Its link texts do not quote a renamed page's old name.

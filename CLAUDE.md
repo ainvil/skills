@@ -25,9 +25,8 @@ Shared skills, consumed by several projects. See README.md for the layout.
   illustration are not. Examples carry no links to the PRs or issues
   they came from, and rules no "Taught by" lines: the sentence holds the
   lesson.
-- Project-only skills (one project's release target, its spec or rewrite
-  process, its dev servers), its rules, guidance and settings live with the
-  project, not here.
+- Project-only skills (one project's release target, its dev servers),
+  its rules, guidance and settings live with the project, not here.
 - **This repo is meant to be public.** Nothing goes in that a private repo
   holds, no link into one, and no detail of a client's data, deployment or
   infrastructure. Check against the `public-text` rule before committing.
@@ -109,13 +108,22 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
   it installs each plugin from the checkout into a throwaway HOME and runs
   every skill's `!` injection and every SessionStart hook on the installed
   copy, failing on one that errs or reports a problem.
-- **The prose check in CI** (the `prose` job in `check.yml`) runs
-  `gh-prose-check.py --diff` in the merge queue only, on the lines that a
-  queued PR adds to `main`. It does not judge commit messages. The
-  `contribute` skill checks a message when the author writes it. It signs in to Claude by workload identity
-  federation, so a PR's code, a fork's included, gets a token only once
-  someone who may merge has queued it; read a PR before queueing it. On a
-  PR the job is skipped, which a required check counts as passed. The repo
+- **The prose check in CI** runs in the merge queue only, on the lines that a
+  queued PR adds to `main`. It has two jobs in `check.yml`:
+  - The `prose` job runs `gh-prose-check.py --diff-mechanical`, which checks
+    only how each sentence starts (`case-audit.py`). The job is a required
+    check, so a finding removes the PR from the queue.
+  - The `judge` job runs `gh-prose-check.py --diff` and writes the findings to
+    the run's summary. A finding does not fail the job. The judge's verdicts
+    on the same text vary between runs, so never make this job a required
+    check.
+
+  Neither job checks commit messages. The `contribute` skill checks a message
+  when the author writes it. The `judge` job signs in to Claude by workload
+  identity federation. A PR's code, including a fork's, gets a token only
+  after someone who may merge has queued the PR. Read a PR before you queue
+  it. On a PR both jobs are skipped, and a required check counts a skipped job
+  as passed. The repo
   variables `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`,
   `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID` name the
   rule; no secret is stored.
@@ -259,9 +267,12 @@ package. Nothing exists twice:
   adds and its commit message instead, and skips the judge when the case
   check finds something. Otherwise the judge runs three times there, and
   a finding counts only if two runs report it, since its verdicts on the
-  same text vary between runs. A check that passes locally then passes in
-  the merge queue too, as a rule. Every change to this repo passes this check
+  same text vary between runs. With `--diff-mechanical <repo> <base>` only
+  the case check runs. Every change to this repo passes the `--diff` check
   before the commit, as the `contribute` skill's review step says.
+  With `--draft <gh args>` it runs the stand-in's check on the text that
+  `gh` would post, without running `gh`. The `pr`, `report` and `review`
+  skills check a draft this way before they post it.
   The script sets the judge's effort, or the judge would run at the effort
   that the user set for their sessions. The judge reads only some parts of
   each entry (`ENTRY_PARTS`), and it does not get the habits that the text

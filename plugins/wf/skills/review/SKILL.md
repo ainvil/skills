@@ -2,7 +2,7 @@
 name: review
 description: Use when the user asks to review a pull request, as in "review #123", "review this PR", "take over PR 45" or `/review`, and when `/fix` reaches its review step: an audit against the habit catalogue, ending with a verdict posted to GitHub or with fixes on the PR's own branch.
 argument-hint: "[pr-number]"
-allowed-tools: Bash("${CLAUDE_SKILL_DIR}/../../scripts/render-skill.sh" *)
+allowed-tools: Bash("${CLAUDE_SKILL_DIR}/../../scripts/render-skill.sh" *), Bash(python3 "${CLAUDE_SKILL_DIR}/../../scripts/gh-prose-check.py" --draft *)
 ---
 
 # Review a pull request

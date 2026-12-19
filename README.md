@@ -5,7 +5,8 @@ The plugin also runs in pi.
 
 | Skills | |
 |---|---|
-| Workflow | `fix`, `work` (a task env of worktrees and scratch), `commit`, `check` (the package's tests, formatter, linter and spell check), `pr`, `review`, `merge`, `release`, `report` |
+| Workflow | `fix`, `work` (a task env of worktrees and scratch), `commit`, `check` (the package's tests, formatter, linter and spell check), `pr`, `review`, `merge`, `release`, `report`, `feature` (a feature idea planned with the user and filed as ordered issues), `triage` (which goes through a repo's open issues and offers a `/fix` session for each of the next ones) |
+| Design | `spec` (one design document, posted as a discussion, whose Work items become issues), `rewrite` (a change too big for one spec, planned as a tree of pages: a root, parts that each become a spec, and design pages), `glossary` (the project's agreed names for its concepts) |
 | Habits | `audit`, which audits a repo, an issue or a PR's change for habits that assistants bring to code; `writing`, which checks prose against habits that make it hard to read |
 | These skills | `retro`, which looks back over a session for what went wrong and hands each lesson to the skill that makes the change; `contribute`, which takes a change to these skills from any project to this repo as a PR |
 
@@ -76,7 +77,7 @@ What differs by language, release target or front end lives in `plugins/wf/layer
 
 | Layer | Picked by | Holds |
 |---|---|---|
-| `lang/<language>/` | `language` in the profile | the task env's provisioning (`env.R` for R's task library), the `check` gates, the language's parts of `work`, `fix`, `merge` and `review`, and its path-scoped rules |
+| `lang/<language>/` | `language` in the profile | the task env's provisioning (`env.R` for R's task library), the `check` gates, the language's parts of `work`, `fix`, `merge`, `review` and `rewrite`, and its path-scoped rules |
 | `release/<target>/` | `release.target` in the profile | the target's body of each `release` phase, its checklist and references |
 | `setup/<frontend>/` | the front end, detected from `$CLAUDE_CODE_ENTRYPOINT`, or pi | how the session sets its title and links a file, and for pi the tools that stand in for Claude Code's; `setup/default/` serves a front end without its own |
 
@@ -176,7 +177,9 @@ node tools/check-pi.mjs
 ```
 
 The script `tools/validate.sh` runs `claude plugin validate` on the marketplace and the plugin and fails on any warning but the missing version, which the plugins leave out on purpose.
-In the merge queue, each PR also gets a prose check of the lines it adds and of its commit messages (the `prose` job in `.github/workflows/check.yml`).
+In the merge queue, the `prose` job in `.github/workflows/check.yml` also checks how the sentences that a PR adds start.
+The `judge` job has a model check the same lines against the writing habits.
+Its findings do not fail the PR, because they vary between runs on the same text.
 
 ## Evals
 

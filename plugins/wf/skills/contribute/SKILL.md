@@ -108,7 +108,7 @@ python3 "${CLAUDE_SKILL_DIR}/../../scripts/gh-prose-check.py" --diff <clone> ori
 
 It checks every line that the change adds, committed or not, and the commit message.
 This check uses the same judge as the plugin's stand-in for `gh`, the check on text bound for GitHub.
-The judge flags different sentences on each run of the same text, and the merge queue runs the check again.
+The judge flags different sentences on each run of the same text.
 So one `clean` is not enough: run the check three times in parallel.
 Rewrite every finding that any run reports, as the habit's entry in the `writing` skill says.
 Then run all three again, until each of them prints `clean`.
