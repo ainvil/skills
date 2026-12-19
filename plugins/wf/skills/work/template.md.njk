@@ -93,6 +93,7 @@ A session edits, commits and opens a PR in one repo only.
 Never start a second branch, worktree or PR, in this repo or another, unless the user explicitly asks for exactly that.
 Naming a second PR in a plan is not the user asking for one.
 A follow-up, or a change that is needed in another repo, is an issue for another session, filed with `/report`.
+If this session's issue waits on that change, file it with `--blocking <this session's issue>`.
 When a fix builds on an unmerged change in another repo, made in another session's env, create this session's own env as usual and get that change into it as "Dependencies at an unmerged branch" says.
 When the user asks for one logical fix that spans several repos (an upstream change plus its downstream mirrors), extend the session's own env with `work add <id> <repo> <branch>` for each, rather than calling `work create` again; branch names may differ per repo.
 {% endblock %}
