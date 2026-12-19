@@ -215,6 +215,15 @@ test("the SessionStart hook puts the stand-in first on PATH once", () => {
   assert.equal(entries.filter((e) => e === path.join(plugin, "shims")).length, 1);
 });
 
+test("the real gh runs if PATH holds the stand-ins of two copies of the plugin", () => {
+  const copy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "wf-prose-copy-")), "wf");
+  fs.cpSync(plugin, copy, { recursive: true, filter: (f) => path.basename(f) !== "node_modules" });
+  // Without a timeout, two stand-ins that call each other would hang the test.
+  const r = run(`PATH='${copy}/shims':"$PATH" timeout 20 ${comment}`);
+  assert.equal(r.status, 0);
+  assert.deepEqual(r.posted, ["issue", "comment", "3", "--body", "The parser now reads empty files."]);
+});
+
 test("the diff check stops before the judge when the case check finds something", () => {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), "wf-prose-diff-"));
   const git = (...a) => spawnSync("git", ["-C", repo, ...a], { encoding: "utf8" });
