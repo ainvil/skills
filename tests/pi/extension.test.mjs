@@ -267,7 +267,7 @@ test("each bash call runs the lines that SessionStart hooks write to CLAUDE_ENV_
 
 // Under pi-claude-bridge, the bridge's Claude Code process injects the rules
 // with its own SessionStart hooks, so the section must not repeat them.
-test("under pi-claude-bridge's provider the section leaves out the rules, and the hooks still run", async () => {
+test("under pi-claude-bridge's provider the extension leaves the rules out of its section, and the hooks still run", async () => {
   const { emit, ctx } = fakePi({ provider: "claude-bridge" });
   await emit("session_start", { reason: "startup" });
   const section = async () => {

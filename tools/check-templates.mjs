@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders every templated skill (plugins/*/skills/*/template.md.njk) with the
-// defaults, with a profile for each language layer, in each harness and
-// frontend that has a layer, and with each project's settings, and fails on what would go wrong
+// defaults, with a profile for each language layer, in each harness, in
+// each frontend that has a layer and without a frontend, and with each project's settings, and fails on what would go wrong
 // in a session: an override that is not applied, an unknown block, a leftover
 // template tag, a rendered skill at or above the size limit, a renderer that
 // does not run. It prints each skill's size in characters, its SKILL.md and
@@ -58,13 +58,13 @@ const langs = fs.readdirSync(path.join(root, "plugins")).flatMap((p) => {
   return fs.existsSync(d) ? fs.readdirSync(d).filter((l) => l !== "other") : [];
 });
 const variants = [
-  { name: "defaults", entry: "cli" },
+  { name: "defaults", entry: "" },
   { name: "desktop", entry: "claude-desktop" },
   { name: "pi", entry: "", pi: true },
   { name: "pi-herdr", entry: "", pi: true, herdr: true },
-  ...[...new Set(langs)].map((l) => ({ name: `lang-${l}`, entry: "cli", profile: `language: ${l}\n`, user: userConfig })),
-  { name: "workspace", entry: "cli", profile: "language: r\n", workspace: "/srv/code" },
-  ...settings.map((dir, i) => ({ name: `project-${i + 1}-${dir.split(path.sep).filter((c) => !["", "skill-config", ".claude", "claude", "files"].includes(c)).pop()}`, entry: "cli", dir })),
+  ...[...new Set(langs)].map((l) => ({ name: `lang-${l}`, entry: "", profile: `language: ${l}\n`, user: userConfig })),
+  { name: "workspace", entry: "", profile: "language: r\n", workspace: "/srv/code" },
+  ...settings.map((dir, i) => ({ name: `project-${i + 1}-${dir.split(path.sep).filter((c) => !["", "skill-config", ".claude", "claude", "files"].includes(c)).pop()}`, entry: "", dir })),
 ];
 const allSkills = fs.readdirSync(path.join(root, "plugins")).flatMap((p) => {
   const sk = path.join(root, "plugins", p, "skills");

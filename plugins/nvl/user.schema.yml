@@ -8,13 +8,13 @@ harness:
   type: enum
   values: [auto, claude, pi]
   default: auto
-  description: The program that runs the session. The renderer takes the harness layer (layers/harness/<harness>) for it. auto detects pi from $PI_CODING_AGENT, and Claude Code (claude) otherwise.
+  description: The program that runs the session. The renderer takes the harness layer (layers/harness/<harness>) for it. With auto, the renderer detects pi from $PI_CODING_AGENT, and takes Claude Code (claude) otherwise.
 
 frontend:
   type: enum
-  values: [auto, claude, cli, herdr, zed, other]
+  values: [auto, claude, herdr, zed]
   default: auto
-  description: The app or terminal where you read the session. The renderer takes the frontend layer (layers/frontend/<frontend>) for it. With auto, the renderer detects herdr from $HC_TERMINAL_SOCKET. Otherwise it detects the Claude desktop app (claude) or a terminal (cli) from $CLAUDE_CODE_ENTRYPOINT, and takes other if neither matches. The renderer never detects zed. For a frontend without a layer of its own, such as zed or other, the renderer takes the harness's layer and the default layer. The values pi and desktop of older configs still work, as harness pi and as frontend claude.
+  description: The app or terminal where you read the session. The renderer takes the frontend layer (layers/frontend/<frontend>) for it. With auto, the renderer detects herdr from $HC_TERMINAL_SOCKET, and the Claude desktop app (claude) from $CLAUDE_CODE_ENTRYPOINT. If neither matches, the session has no frontend. The renderer never detects zed. Without a frontend, or for a frontend without a layer of its own such as zed, the renderer takes the harness's layer and the default layer. The renderer still accepts the values of older configs. It reads pi as harness pi and desktop as frontend claude, and it reads cli and other as if the config did not set the frontend.
 
 stage_command:
   type: path

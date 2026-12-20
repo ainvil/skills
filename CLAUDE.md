@@ -85,9 +85,10 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
   the session's title. The renderer also gives templates `harness`,
   `frontend`, `layer_file(rel)`, `layer_has(rel)`, `titles` and `models`.
   The harness is claude or pi, from `$PI_CODING_AGENT`. The frontend is
-  claude, cli, herdr, zed or other, from `$HC_TERMINAL_SOCKET` or
-  `$CLAUDE_CODE_ENTRYPOINT`. The user config can name either one.
-  It also gives templates the directories `workspace` and `task_envs`,
+  claude, herdr or zed, from `$HC_TERMINAL_SOCKET` or
+  `$CLAUDE_CODE_ENTRYPOINT`, and null when neither matches. The user
+  config can name either one.
+  The renderer also gives templates the directories `workspace` and `task_envs`,
   which follow `$WORK_WORKSPACE`.
 
 - **Check before committing:** `node tools/check-templates.mjs

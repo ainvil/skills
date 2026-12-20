@@ -1,7 +1,7 @@
 // The test renders every skill, reference and rule of the nvl plugin for each
-// pair of harness and frontend. It checks that the text names only the
-// mechanisms of the pair. Claude Code and pi never name each other's tools,
-// only herdr names `hc`, and only the Claude desktop app names its own tools.
+// harness, alone or with a frontend. It checks that the text names only the
+// mechanisms of the pair. The test refuses a tool of the other harness, `hc`
+// outside herdr, and the Claude desktop app's tools outside that app.
 // It also checks how a user config of each era names the pair.
 // The test needs the renderer's packages: run `npm ci` in plugins/nvl first.
 // Then run `node --test tests/render/pairs.test.mjs`.
@@ -37,9 +37,9 @@ const PI_MODELS = JSON.stringify({ light: "openai/l", standard: "openai/s", stro
 // Each pair, with the environment and the user config that give it.
 const PAIRS = {
   "claude × claude": { env: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" } },
-  "claude × cli": { env: { CLAUDE_CODE_ENTRYPOINT: "cli" } },
+  "claude": { env: { CLAUDE_CODE_ENTRYPOINT: "cli" } },
   "claude × zed": { env: { CLAUDE_CODE_ENTRYPOINT: "sdk-ts" }, user: "frontend: zed\nstage_command: ~/bin/session-stage\n" },
-  "pi × other": { env: { PI_CODING_AGENT: "true", NVL_MODELS: PI_MODELS } },
+  "pi": { env: { PI_CODING_AGENT: "true", NVL_MODELS: PI_MODELS } },
   "pi × herdr": { env: { PI_CODING_AGENT: "true", NVL_MODELS: PI_MODELS, HC_TERMINAL_SOCKET: "/run/herdr.sock" } },
   "claude × herdr": { env: { CLAUDE_CODE_ENTRYPOINT: "cli", HC_TERMINAL_SOCKET: "/run/herdr.sock" } },
 };
@@ -95,7 +95,7 @@ for (const name of Object.keys(PAIRS)) {
   test(`${name} names only the tools of its harness`, async () => {
     const texts = await rendered(name);
     assert.ok(Object.values(texts).some((t) => /Rule `writing`/.test(t)), "the rules render");
-    const other = name.startsWith("pi ") ? TOOLS.claude : TOOLS.pi;
+    const other = name.split(" × ")[0] === "pi" ? TOOLS.claude : TOOLS.pi;
     assert.deepEqual(named(texts, other), []);
   });
   const frontend = name.split(" × ")[1];
@@ -132,7 +132,13 @@ test("an older user config still names the pair", async () => {
   assert.match(desktop.title, /mcp__ccd_session_mgmt__set_session_title/, "frontend desktop reads as claude");
   const pi = await titleOf({ user: "frontend: pi\n" });
   assert.match(pi.title, /the tool `set_session_title`/, "frontend pi reads as harness pi");
-  for (const t of [desktop, pi]) assert.doesNotMatch(t.text, /has problems/);
+  const cli = await titleOf({ user: "frontend: cli\n" });
+  assert.equal(cli.title, "", "frontend cli reads as no frontend");
+  const other = await titleOf({ user: "frontend: other\n", env: { PI_CODING_AGENT: "true" } });
+  assert.match(other.title, /the tool `set_session_title`/, "frontend other leaves the harness's layer");
+  const detected = await titleOf({ user: "frontend: cli\n", env: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" } });
+  assert.match(detected.title, /mcp__ccd_session_mgmt__set_session_title/, "with frontend cli in the config, the renderer still detects the frontend");
+  for (const t of [desktop, pi, cli, other, detected]) assert.doesNotMatch(t.text, /has problems/);
 });
 
 test("the frontend's layer comes before the harness's", async () => {

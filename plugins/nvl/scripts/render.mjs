@@ -39,10 +39,11 @@
 //                  user.harness names
 //   frontend       where the person reads the session: herdr (from
 //                  $HC_TERMINAL_SOCKET), claude (the Claude desktop app, from
-//                  $CLAUDE_CODE_ENTRYPOINT), cli, zed (only from the user
-//                  config) or other, unless user.frontend names one
-//   layer_file(rel) the partial rel from the frontend's layer
-//                  (frontend/<frontend>/), else the harness's
+//                  $CLAUDE_CODE_ENTRYPOINT) or zed (only from the user
+//                  config), or the one that user.frontend names; null when
+//                  none of these applies
+//   layer_file(rel) the partial rel from the frontend's layer, if there is
+//                  a frontend (frontend/<frontend>/), else the harness's
 //                  (harness/<harness>/), else default/, as
 //                  "harness/pi/audit/run.njk"
 //   layer_has(rel) whether the frontend's or the harness's layer has rel
@@ -210,21 +211,22 @@ async function loadUser() {
 }
 // In an older user config, frontend pi names the pi harness, and frontend
 // desktop names the Claude desktop app. The renderer reads them as harness
-// pi and frontend claude.
+// pi and frontend claude. It reads frontend cli and frontend other as if the
+// config did not set the frontend.
 function legacyUser(values) {
   if (!values || typeof values !== "object") return values;
   if (values.frontend === "desktop") return { ...values, frontend: "claude" };
-  if (values.frontend !== "pi") return values;
+  if (!["pi", "cli", "other"].includes(values.frontend)) return values;
   const { frontend, ...rest } = values;
+  if (frontend !== "pi") return rest;
   return { ...rest, harness: !rest.harness || rest.harness === "auto" ? "pi" : rest.harness };
 }
 const detectHarness = () => process.env.PI_CODING_AGENT === "true" ? "pi" : "claude";
-const FRONTENDS = { "claude-desktop": "claude", cli: "cli" };
 // Herdr runs any harness in its terminals, the Claude Code CLI included.
 // So the renderer detects herdr from its socket before it reads the
 // entrypoint.
 const detectFrontend = () => process.env.HC_TERMINAL_SOCKET ? "herdr"
-  : FRONTENDS[process.env.CLAUDE_CODE_ENTRYPOINT] || "other";
+  : process.env.CLAUDE_CODE_ENTRYPOINT === "claude-desktop" ? "claude" : null;
 const named = (v) => v && v !== "auto" ? v : "";
 // Each tier's model. Under Claude Code it is Claude Code's alias; under pi
 // it is the model that the extension resolved for the session's provider.
@@ -244,7 +246,7 @@ async function loadSetup() {
   context.frontend = named(context.user.frontend) || detectFrontend();
   // The frontend's layer comes first. The frontend's tools reach every
   // session that the person sees there, whichever harness runs the session.
-  const own = [`frontend/${context.frontend}`, `harness/${context.harness}`];
+  const own = [...(context.frontend ? [`frontend/${context.frontend}`] : []), `harness/${context.harness}`];
   context.layer_has = (rel) => own.some((d) => fs.existsSync(path.join(layersDir, d, rel)));
   context.layer_file = (rel) => `${own.find((d) => fs.existsSync(path.join(layersDir, d, rel))) || "default"}/${rel}`;
   context.titles = context.layer_has("title.njk") || Boolean(context.user.stage_command);
