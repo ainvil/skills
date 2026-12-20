@@ -1,18 +1,23 @@
 # Making the change
 
 Make a change to these skills in a worktree of their source repo, and open its PR.
-The `<repo>` and the `<clone>` are those that the `contribute` skill's `repo:` and `clone:` lines name, and `<default>` is the repo's default branch.
+The `<repo>` and the `<clone>` are those that the `contribute` skill's `repo:` and `clone:` lines name, `<default>` is the repo's default branch, and `<n>` is the number of the issue that the change is for.
 
 ## 1. Prepare the clone and a worktree
 
-If the brief names a worktree, an earlier subagent made the change there: go on in that worktree, and skip this step.
+First read the issue in full: `gh issue view <n> --repo <repo> --comments`.
 
-1. **If the clone is absent**, make it once: `gh repo clone <repo> <clone>`. It is kept for every later change.
-2. **Fetch**: `git -C <clone> fetch origin`.
-3. **Add a worktree for the change**, from the remote's default branch, and work only there:
-   `git -C <clone> worktree add <clone>.worktrees/<branch> -b <branch> origin/<default>`.
+If the brief names a worktree, an earlier subagent made the change there: go on in that worktree, and skip the rest of this step.
+
+1. **Add a worktree for the change**, and work only there:
+   `<skill>/scripts/worktree.sh <repo> <clone> <n> <descriptor>`.
+   Here `<skill>` is the parent of the directory that holds this file, and `<descriptor>` is a few words joined by hyphens.
+   The script makes the clone if it is absent, fetches, and prints the worktree, its branch `<n>-<descriptor>` and its base, `origin/<default>`.
    The clone's own checkout is never touched, so a change runs alongside others and alongside a user who edits the folder.
-4. **Without push access**, push to a fork: if `gh repo view <repo> --json viewerPermission --jq .viewerPermission` reports `READ` or `TRIAGE`, run `gh repo fork <repo> --remote=false` and add the fork to the clone as the remote `fork`.
+   If the script stops, do not add the worktree by hand.
+   Return its message to the session that started you, or solve it with the user if none did.
+   A worktree that the message names may belong to another session, so do not touch it without the user's word.
+2. **Without push access**, push to a fork: if `gh repo view <repo> --json viewerPermission --jq .viewerPermission` reports `READ` or `TRIAGE`, run `gh repo fork <repo> --remote=false` and add the fork to the clone as the remote `fork`.
 
 Your working directory stays where it is.
 Address the worktree by absolute path, with `git -C <worktree>` and `(cd <worktree> && <command>)`.
@@ -28,7 +33,6 @@ Then edit:
 
 - Edit the source, never the installed copy (anything under `~/.claude/plugins`) and never the rendered text of a skill.
   A templated skill's text is in its `template.md.njk` and in the layers it includes (`layers/lang/<language>/`, `layers/release/<target>/`, `layers/setup/<frontend>/`), a rule's in `rules/<name>.md.njk` or a language layer's `rules/`, a catalogue entry in the skill's `references/`, and a profile key in `profile.schema.yml`.
-- An issue in the source repo gets the branch name `<n>-<descriptor>`; without one, a short descriptive name.
 - The repo is public: write examples in general terms, with no name, data or link from the project that the change comes from, as the `public-text` rule says.
   If you have that project's `CLAUDE.md` in your context, take nothing from it into the change, the commit message or the PR.
 
@@ -58,7 +62,7 @@ Push the branch to `origin`, or to `fork` without push access, and open the PR a
 gh pr create --repo <repo> --base <default> [--head <me>:<branch>] --title "<subject>" --body "<body>"
 ```
 
-The body is a short `## Summary` of two to five bullets, and `Fixes #<n>` when an issue stands behind it.
+The body is a short `## Summary` of two to five bullets, and ends with `Fixes #<n>`.
 Say what prompted the change in general terms, such as "a correction in a project's review", never by the project's name or its issues.
 Open the PR yourself rather than through `/pr`, which reads the profile of the project around the working directory, not the source repo's.
 Never merge it.
