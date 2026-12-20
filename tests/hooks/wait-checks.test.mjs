@@ -10,8 +10,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const script = path.join(root, "plugins", "wf", "scripts", "wait-checks.sh");
-const bin = fs.mkdtempSync(path.join(os.tmpdir(), "wf-wait-checks-"));
+const script = path.join(root, "plugins", "nvl", "scripts", "wait-checks.sh");
+const bin = fs.mkdtempSync(path.join(os.tmpdir(), "nvl-wait-checks-"));
 fs.writeFileSync(path.join(bin, "gh"), `#!/usr/bin/env node
 const fs = require("node:fs");
 const polls = JSON.parse(fs.readFileSync(process.env.POLLS, "utf8"));
