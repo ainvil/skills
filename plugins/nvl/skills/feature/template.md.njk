@@ -4,7 +4,7 @@
 Use this before any issue exists.
 The skill takes a feature idea and files issues for it.
 Each issue becomes one PR, and the issues are linked in the order they must land.
-If several issues rest on the same design, the skill first writes that design down as a spec.
+A few decisions that the issues share go into a parent issue, and a larger design into a spec.
 A spec is one document: the body of a discussion in the `{{ category }}` category of `{{ specs }}`'s Discussions.
 {% if not project.specs.repo %}
 Here `<owner>/<repo>` is the working directory's repo, as `gh repo view --json nameWithOwner --jq .nameWithOwner` prints it.
@@ -18,7 +18,7 @@ A new project, or an addition that takes several phases, starts with `/bootstrap
 The flow composes other skills:
 
 ```
-/feature → questions → spec or not → split → the spec, if any → /report per issue, blockers first → /fix per issue, in order
+/feature → questions → pick the form → split → the spec, if any → /report per issue, parent and blockers first → /fix per issue, in order
 ```
 
 The skill plans and files.
@@ -81,13 +81,17 @@ Then sum up the plan in a few plain sentences: what the code will store, where, 
 {% endblock %}
 
 {% block spec_or_not %}
-## 2. Decide whether the feature needs a spec
+## 2. Pick the smallest form that fits
 
-- **Issues alone are enough** if each issue can state the decisions that it rests on.
-- **A spec is worth writing** if several issues rest on the same decisions, or if other people should review the design first.
+1. **A single issue**, if the work fits in one PR.
+2. **A few linked issues**, if each can state the decisions that it rests on.
+3. **A parent issue with children**, if a handful of issues share a few decisions that the user has settled in step 1.
+   The parent states the problem and those decisions, and each child is one PR.
+4. **A spec**, if the user asks for one, if other people should review the design first, or if the design is too large for an issue body.
 
-Recommend one of the two with its reason, and let the user decide.
-If the user already asked for a spec, do not ask again.
+Pick the form yourself, and ask about it only if the choice is close.
+If you pick a spec, tell the user so, with the reason, before you draft it.
+If the split in step 3 shows that another form fits better, change to it.
 {% endblock %}
 
 {% block split %}
@@ -97,7 +101,7 @@ Split the plan into issues that each make **one PR** in **one repo**, the repo w
 For each, note:
 
 - **What changes**, as someone who uses the code sees it, and the decisions from step 1 that the issue rests on.
-  Each issue restates what it needs.
+  Each issue restates what it needs, except what its parent states.
   The `fix` skill reads it in a session that never saw this conversation.
 - **The condition it meets**, and where a test can check that condition, as agreed in step 1.
   An issue that only prepares for another names the issue it prepares for instead.
@@ -110,8 +114,10 @@ Prefer issues that each leave the code working and add something usable, over on
 An issue too large for one PR is split again; two issues that cannot land apart are one.
 
 With a spec, the split becomes its Work list, so go on to step 4.
-Without one, show the list to the user: each issue's title, a sentence on what it changes, the condition it meets with the place of its test, and what it waits on.
-Ask whether to file it, and do not file anything before the user says yes.
+Without one, show the list to the user.
+First name the form and the reason for it, and what the parent states, if there is one.
+Then give each issue's title, a sentence on what it changes, the condition it meets with the place of its test, and what it waits on.
+Ask whether to file the list in this form, and do not file anything before the user says yes.
 {% endblock %}
 
 {% block spec %}
@@ -144,6 +150,14 @@ So file each blocker before the issues that wait on it.
 Pass `--blocked-by` with the numbers of every issue it waits on, as `--blocked-by 41,42`.
 A wait across repos takes the blocker's URL instead of its number.
 A wait that you find after both issues are filed is added with `gh issue edit <n> --add-blocked-by <m>`.
+
+With a parent issue:
+
+- File the parent first, with the problem, its conditions and the shared decisions.
+- File each child with `--parent <n>`, or the parent's URL if it is in another repo.
+  An issue that exists already becomes a child with `gh issue edit <n> --parent <m>`.
+- End each child's body with the line `Parent: <issue URL>`, since a reader of the body alone does not see the link.
+- Do not offer a session for the parent: only its children are built.
 
 With a spec:
 
