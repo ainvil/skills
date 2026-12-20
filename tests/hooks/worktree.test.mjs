@@ -148,6 +148,31 @@ test("a repeated run stops, and keeps the env, the commit and the edit of the fi
   assert.ok(!fs.existsSync(envOf(s, "1-x")));
 });
 
+test("the worktree starts at the default branch that gh names, not at a stale origin/HEAD", () => {
+  const s = setup();
+  execFileSync("git", ["clone", "-q", s.origin, s.clone], { env });
+  git(s.clone, "update-ref", "refs/remotes/origin/old", "HEAD");
+  git(s.clone, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/old");
+  const latest = push(s, "b");
+  const r = run(s, "o/r", s.clone, "1", "x");
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /^base: origin\/trunk$/m);
+  assert.equal(git(worktreeOf(s, "1-x"), "rev-parse", "HEAD"), latest);
+});
+
+test("a run that fails after it created the env removes the env, the worktree and the branch", () => {
+  const s = setup();
+  execFileSync("git", ["clone", "-q", s.origin, s.clone], { env });
+  // A post-checkout hook that fails makes `git worktree add` fail after it made the worktree.
+  fs.writeFileSync(path.join(s.clone, ".git", "hooks", "post-checkout"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const r = run(s, "o/r", s.clone, "1", "x");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /Could not add a worktree/);
+  assert.ok(!fs.existsSync(envOf(s, "1-x")));
+  assert.equal(git(s.clone, "branch", "--list", "1-x"), "");
+  assert.equal(git(s.clone, "worktree", "list").split("\n").length, 1);
+});
+
 test("a broken clone stops the run, also inside another repo", () => {
   const s = setup();
   const outer = path.join(s.ws, "outer");

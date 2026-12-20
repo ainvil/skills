@@ -22,7 +22,18 @@ branch="$issue-$4"
   die "'$4' cannot be part of a branch name: use words joined by hyphens."
 
 err=$(mktemp)
-trap 'rm -f "$err"' EXIT
+env=""
+# Until the run has printed its results, the env, its worktree and its branch
+# are this run's own and hold no work, so a run that stops removes them.
+undo() {
+  rm -f "$err"
+  [ -n "$env" ] || return
+  git -C "$clone" worktree remove --force "$env/worktrees/$name" 2>/dev/null
+  git -C "$clone" branch -D "$branch" >/dev/null 2>&1
+  rm -rf "$env"
+}
+trap undo EXIT
+trap 'exit 1' INT TERM
 if ! found=$(gh issue view "$issue" --repo "$repo" --json state,url --jq '.state + " " + .url' 2>"$err"); then
   why=$(cat "$err")
   case "$why" in
@@ -54,15 +65,19 @@ git -C "$clone" rev-parse --verify --quiet "refs/remotes/origin/$default" >/dev/
 work="$(dirname "$(realpath "$0")")/../../work/scripts/work.py"
 git -C "$clone" show-ref --verify --quiet "refs/heads/$branch" &&
   die "The branch $branch exists in $clone. An earlier run or another session made it, and this run has not changed it."
-created=$(python3 "$work" create "$branch") || exit 1
-env=${created##* created at }
-if ! added=$(python3 "$work" add "$branch" "${repo##*/}" "$branch" --clone "$clone"); then
-  # The env is this run's own, and empty.
-  rm -rf "$env"
+# The work skill's script takes the clone's origin/HEAD as the default branch.
+git -C "$clone" remote set-head origin "$default" >/dev/null ||
+  die "Could not point origin/HEAD at origin/$default in $clone."
+name=${repo##*/}
+python3 "$work" create "$branch" >/dev/null || exit 1
+env="${WORK_WORKSPACE:-$HOME/projects}/.tasks/$branch"
+[ -d "$env/scratch" ] || { env=""; die "The work skill created the env $branch somewhere other than $env."; }
+python3 "$work" add "$branch" "$name" "$branch" --clone "$clone" >/dev/null ||
   die "Could not add a worktree of $clone to the env $branch, so the env is removed again."
-fi
-echo "env: $env"
-echo "worktree: $env/worktrees/${repo##*/}"
-echo "scratch: $env/scratch"
-echo "branch: $branch"
-echo "base: $(printf '%s\n' "$added" | sed -n "s/.*, from '\(.*\)'\$/\1/p")"
+result="env: $env
+worktree: $env/worktrees/$name
+scratch: $env/scratch
+branch: $branch
+base: origin/$default"
+env=""
+echo "$result"
