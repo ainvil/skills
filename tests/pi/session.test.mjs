@@ -1,4 +1,4 @@
-// End-to-end tests of the wf plugin in a real pi session. The setup installs a
+// End-to-end tests of the nvl plugin in a real pi session. The setup installs a
 // clean copy of this repo and the companion pi packages into a throwaway HOME
 // with `pi install`, then drives `pi --mode rpc --offline` against the scripted
 // model in scripted-provider.mjs with credentials cleared.
@@ -78,8 +78,8 @@ function openSession() {
       cwd,
       env: cleanEnv({
         PI_OFFLINE: "1",
-        WF_PI_SCRIPT: scriptFile,
-        WF_PI_RECORD: recordFile,
+        NVL_PI_SCRIPT: scriptFile,
+        NVL_PI_RECORD: recordFile,
       }),
       stdio: ["pipe", "pipe", "pipe"],
     },
@@ -200,7 +200,7 @@ async function withSession(fn) {
 }
 
 before(() => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), "wf-pi-session-"));
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nvl-pi-session-"));
   home = path.join(tmp, "home");
   pkg = path.join(tmp, "pkg");
   runTmp = path.join(tmp, "tmp");
@@ -308,7 +308,7 @@ test("/skill:commit reaches the model rendered with no injection syntax left", a
 
 test("a read of one of the plugin's SKILL.md files comes back rendered", async () => {
   await withSession(async (s) => {
-    const skillFile = path.join(pkg, "plugins", "wf", "skills", "commit", "SKILL.md");
+    const skillFile = path.join(pkg, "plugins", "nvl", "skills", "commit", "SKILL.md");
     const calls = await s.prompt(
       "read the commit skill",
       { toolCall: { name: "read", arguments: { path: skillFile } } },
@@ -353,7 +353,7 @@ test("compaction passes hooks/compact.md to the summary and resets path-scoped r
 
 test("the audit's workflow runs both questions of a change and reports their findings", { timeout: 60_000 }, async () => {
   await withSession(async (s) => {
-    const skill = path.join(pkg, "plugins", "wf", "skills", "audit");
+    const skill = path.join(pkg, "plugins", "nvl", "skills", "audit");
     const finding = (id) => ({ id, site: "src/a.js:1", problem: "p", evidence: "e", instead: "i" });
     const answer = (id) => ({ name: "StructuredOutput", arguments: { findings: [finding(id)] } });
     await s.prompt(

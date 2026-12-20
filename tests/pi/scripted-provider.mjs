@@ -1,6 +1,6 @@
 // This test extension registers a scripted provider in pi for session.test.mjs.
 // On each model call, the scripted provider appends the input it received to
-// WF_PI_RECORD and consumes the next response from WF_PI_SCRIPT.
+// NVL_PI_RECORD and consumes the next response from NVL_PI_SCRIPT.
 // Subtasks call the model in no fixed order. A response with a "when" string
 // waits for a call whose messages contain that string. Such a call gets that
 // response before any response without a "when" string.
@@ -14,8 +14,8 @@ import {
 } from "@earendil-works/pi-ai";
 
 export default function scriptedProvider(pi) {
-  const scriptFile = process.env.WF_PI_SCRIPT;
-  const recordFile = process.env.WF_PI_RECORD;
+  const scriptFile = process.env.NVL_PI_SCRIPT;
+  const recordFile = process.env.NVL_PI_RECORD;
   const faux = fauxProvider();
 
   const respond = (context) => {

@@ -1,5 +1,5 @@
 {
-  "name": "nbenn-skills",
+  "name": "ainvil",
   "owner": {
     "name": "Nicolas Bennett"
   },
@@ -9,8 +9,8 @@
   },
   "plugins": [
     {
-      "name": "wf",
-      "source": "./plugins/wf",
+      "name": "nvl",
+      "source": "./plugins/nvl",
       "description": "Git and GitHub workflow, with R support, a CRAN release and the writing and code habits: fix, debug, work, commit, check, pr, review, merge, release, report, feature, bootstrap, triage, audit, writing, contribute",
       "license": "MIT"
     }
