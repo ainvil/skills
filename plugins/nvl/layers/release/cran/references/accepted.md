@@ -13,7 +13,7 @@ Then run the steps in order, stopping only when the merge is next.
 The order is load-bearing. From the task root, while `CRAN-SUBMISSION` is still in the env:
 
 ```sh
-cd "$HOME/projects/.tasks/$ID"
+cd "${WORK_WORKSPACE:-$HOME/projects}/.tasks/$ID"
 Rscript -e 'usethis::with_project("worktrees/'"$PKG"'", usethis::use_github_release())'
 ```
 
@@ -38,7 +38,7 @@ gh release view "v$NEW_VERSION" --repo "$REPO" --json tagName,isDraft,publishedA
 **Put each paragraph of the body on one line.** The body is the NEWS section as wrapped, and GitHub shows every line break. `$SCRIPTS/join-lines.py` joins them (`SCRIPTS` is the plugin's scripts directory, which the release skill names):
 
 ```sh
-NOTES="$HOME/projects/.tasks/$ID/scratch/news-$PKG-$NEW_VERSION.md"; mkdir -p "$(dirname "$NOTES")"
+NOTES="${WORK_WORKSPACE:-$HOME/projects}/.tasks/$ID/scratch/news-$PKG-$NEW_VERSION.md"; mkdir -p "$(dirname "$NOTES")"
 gh release view "v$NEW_VERSION" --repo "$REPO" --json body --jq .body |
   python3 "$SCRIPTS/join-lines.py" - > "$NOTES"
 gh release edit "v$NEW_VERSION" --repo "$REPO" --notes-file "$NOTES"

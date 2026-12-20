@@ -94,6 +94,8 @@ What differs by language, release target or front end lives in `plugins/nvl/laye
 
 Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.schema.yml`](plugins/nvl/user.schema.yml) for the available settings. Set `frontend` if automatic detection gets it wrong, `models` to choose a model for a tier, and under pi `subagents.providers` to choose the providers that the subagents run on. Use `stage_command` to set the session title when you use neither the desktop app nor pi.
 
+The skills expect each repo's main checkout in `~/projects`, and `/work` puts its task envs in `~/projects/.tasks`. To use another directory, set `WORK_WORKSPACE` to its absolute path in the environment that Claude Code or pi starts in, such as under `env` in `~/.claude/settings.json`.
+
 ## Rules
 
 The `nvl` plugin also carries rules on these topics:

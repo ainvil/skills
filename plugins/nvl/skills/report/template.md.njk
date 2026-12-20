@@ -15,7 +15,7 @@ To fix an issue end-to-end use `/fix`; to open a PR on the current branch use `/
 3. **Check for duplicates and prior decisions: the first of two passes.** Search the target repo for an existing report, and search for the root cause, not only the symptom you saw.
    If the idea was raised and declined before, find it and acknowledge it rather than re-litigating it.
    This pass scopes the work; step 6 decides whether you post.
-4. **Draft to a file in the work env's scratch directory**, `{{ project.task_envs }}/<id>/scratch/<slug>.md`, not `/tmp`.
+4. **Draft to a file in the work env's scratch directory**, `{{ task_envs }}/<id>/scratch/<slug>.md`, not `/tmp`.
    It sits outside every repo, so no `git status` is touched, the user can open the draft in their editor while you iterate, and `/work clean <id>` removes it with everything else the session made.
    Use the env the session has open, even when the report is unrelated to its task; a session with no env open creates one first (`/work create <slug>`).
    Posting with `--body-file` avoids shell-escaping Markdown.

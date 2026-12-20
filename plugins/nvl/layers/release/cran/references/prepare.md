@@ -11,7 +11,7 @@ Key the env to the tracking issue, so the branch carries its number the way `/fi
 N=<tracking issue number>; ID="${N}-release"
 ```
 
-`/work create "$ID"`, then `/work add "$ID" "$PKG" "$ID"`, and `WT="$HOME/projects/.tasks/$ID/worktrees/$PKG"`.
+Run `/work create "$ID"`, then `/work add "$ID" "$PKG" "$ID"`, and set `WT="${WORK_WORKSPACE:-$HOME/projects}/.tasks/$ID/worktrees/$PKG"`.
 Run R from the task root and point usethis at the worktree with `usethis::with_project("worktrees/<pkg>", ...)`; the snippets below show the bare calls.
 
 ## Version and heading, first

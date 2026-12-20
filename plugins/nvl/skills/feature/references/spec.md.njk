@@ -1,6 +1,6 @@
 {% set specs = project.specs.repo or "<owner>/<repo>" %}
 {% set category = project.specs.category %}
-{% set scratch = (project.task_envs | home) + "/<id>/scratch" %}
+{% set scratch = (task_envs | home) + "/<id>/scratch" %}
 # Specs
 
 A spec is the body of one discussion in the `{{ category }}` category of `{{ specs }}`'s Discussions.
@@ -94,7 +94,7 @@ If nothing, cut it.
 
    ```sh
    gh discussion create -R {{ specs }} --category {{ category }} \
-     --title "<title>" --body-file {{ scratch }}/spec.md
+     --title "<title>" --body-file "{{ scratch }}/spec.md"
    ```
 
    Give the user the URL.
@@ -116,9 +116,9 @@ gh discussion view <n> -R {{ specs }} --comments -L 100
 
   ```sh
   gh discussion view <n> -R {{ specs }} --json body \
-    --jq .body > {{ scratch }}/spec.md
+    --jq .body > "{{ scratch }}/spec.md"
   gh discussion edit <n> -R {{ specs }} \
-    --body-file {{ scratch }}/spec.md
+    --body-file "{{ scratch }}/spec.md"
   ```
 
 - **When you revise what an open issue asks for,** update that issue too.

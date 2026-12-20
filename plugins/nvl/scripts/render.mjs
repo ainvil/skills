@@ -43,6 +43,10 @@
 //                  or setup/default's when the front end has none of its own
 //   titles         whether the session can set its title: in the desktop
 //                  app, under pi, or with the user's stage_command
+//   workspace      the directory that holds the main checkouts:
+//                  $WORK_WORKSPACE, or ~/projects if it is not set, as in
+//                  the work skill's work.py
+//   task_envs      the directory in it that holds the task envs
 //   models         the model of each tier in ../models.yml, as
 //                  models.standard. Under Claude Code it is Claude Code's
 //                  alias (sonnet). Under pi it is the model that the
@@ -228,12 +232,15 @@ const readIn = (base) => (rel) => {
   if (!base) return "";
   try { return fs.readFileSync(path.join(base, rel), "utf8"); } catch { return ""; }
 };
+const workspace = process.env.WORK_WORKSPACE || "~/projects";
 const context = {
   skill_dir: skillDir,
   settings_dir: settingsDir,
   read: readIn(settingsDir),
   skill_file: readIn(skillDir),
   plugin_root: pluginRoot,
+  workspace,
+  task_envs: `${workspace}/.tasks`,
 };
 
 const blocks = (text) => new Set([...text.matchAll(/\{%-?\s*block\s+(\w+)/g)].map((m) => m[1]));

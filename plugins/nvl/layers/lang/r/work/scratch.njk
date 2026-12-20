@@ -3,7 +3,7 @@ When R starts from the task root, the env's `TMPDIR` keeps its temp files in `sc
 Other tools need `TMPDIR` set by hand:
 
 ```bash
-SCRATCH="$HOME/projects/.tasks/<id>/scratch"
+SCRATCH="{{ task_envs | home }}/<id>/scratch"
 mkdir -p "$SCRATCH"          # envs created before scratch/ existed lack it
 mktemp -d -p "$SCRATCH"      # throwaway directories
 R_USER_CACHE_DIR="$(mktemp -d -p "$SCRATCH")" Rscript …   # pak with a cold cache

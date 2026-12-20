@@ -1,6 +1,6 @@
 ```sh
 PKG=<pkg>   # from the request above, else: basename "$(git rev-parse --show-toplevel)"
-PKG_DIR="$HOME/projects/$PKG"
+PKG_DIR="{{ workspace | home }}/$PKG"
 git -C "$PKG_DIR" fetch origin && git -C "$PKG_DIR" checkout main && git -C "$PKG_DIR" pull --ff-only
 REPO=$(git -C "$PKG_DIR" remote get-url origin | sed -E 's#^(git@github\.com:|https://github\.com/)##; s#\.git$##')
 Rscript "{{ plugin_root }}/layers/release/cran/preflight.R" "$PKG_DIR"

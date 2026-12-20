@@ -10,7 +10,7 @@ Thread the reply to the comment with the REST `in_reply_to`:
 ```sh
 gh api repos/OWNER/REPO/pulls/N/comments \
   -F in_reply_to=<comment_id> \
-  -F body=@"$HOME/projects/.tasks/<id>/scratch/reply.md"
+  -F body=@"${WORK_WORKSPACE:-$HOME/projects}/.tasks/<id>/scratch/reply.md"
 ```
 
 Draft the reply in the work env's `scratch/`, never in the worktree, where it would show up as an untracked file.

@@ -10,6 +10,6 @@ R CMD INSTALL --no-multiarch \
 
 This replaces the symlink with a real install; the other packages in the env pick it up on their next `library()` or `devtools::load_all()`.
 
-**Run R tooling from the task root** (`~/projects/.tasks/<id>/`), not from inside the worktree.
+**Run R tooling from the task root** (`<workspace>/.tasks/<id>/`), not from inside the worktree.
 The task `.Rprofile` and `.Renviron` only load at that level, so `Rscript` invoked from the worktree falls back to the global library, gives stale test, lint and check results, and leaves its temp files in `/tmp`.
 The `check` skill runs a package's gates this way.

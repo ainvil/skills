@@ -15,7 +15,7 @@ The target's layer fills in each phase below.
 Every package here goes to the `{{ t }}` target.
 {% endblock %}
 
-The layout is the `/work` one: main checkouts at `{{ (project.repos.checkout or "~/projects/<repo>") | replace("<repo>", "<pkg>") }}/`, task envs at `{{ project.task_envs }}/<id>/` with the package in `worktrees/<pkg>`{% if project.language != "other" %}, and the package's tools run as the `check` skill describes{% endif %}.
+The layout is the `/work` one: main checkouts at `{{ (project.repos.checkout or (workspace + "/<repo>")) | replace("<repo>", "<pkg>") }}/`, task envs at `{{ task_envs }}/<id>/` with the package in `worktrees/<pkg>`{% if project.language != "other" %}, and the package's tools run as the `check` skill describes{% endif %}.
 {% endif %}
 {% endblock %}
 
@@ -73,7 +73,7 @@ Tick items as they land (`gh issue edit`) rather than tracking them in conversat
 
 ```sh
 N=<tracking issue number>; ID="${N}-release"
-WT="{{ project.task_envs | home }}/$ID/worktrees/$PKG"
+WT="{{ task_envs | home }}/$ID/worktrees/$PKG"
 PR=$(gh pr view "$ID" --repo "$REPO" --json number --jq .number)
 NEW_VERSION=$(gh issue view "$N" --repo "$REPO" --json title --jq .title | sed 's/.* //')
 ```

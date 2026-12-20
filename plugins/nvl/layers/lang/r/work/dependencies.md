@@ -19,7 +19,7 @@ Every worktree of a package shares its branches, so the main checkout exports th
 
 ```sh
 rm -rf scratch/deps/<pkg> && mkdir -p scratch/deps
-git -C ~/projects/<pkg> archive --prefix=<pkg>/ <branch> | tar -x -C scratch/deps
+git -C "${WORK_WORKSPACE:-$HOME/projects}/<pkg>" archive --prefix=<pkg>/ <branch> | tar -x -C scratch/deps
 R CMD INSTALL --no-multiarch --library=library scratch/deps/<pkg>
 ```
 
@@ -68,7 +68,7 @@ The fix:
    The bare remotes then resolve to the default branch, which now carries the change.
 
 **A GitHub ref can resolve to a local checkout.**
-With `deps::~/projects/<pkg>` in the same resolution, `<owner>/<pkg>` resolves to that checkout rather than GitHub, silently, while the plain CRAN ref `<pkg>` does not.
+With `deps::<workspace>/<pkg>` in the same resolution, `<owner>/<pkg>` resolves to that checkout rather than GitHub, silently, while the plain CRAN ref `<pkg>` does not.
 Keep local `deps::` installs in a pak call of their own.
 
 **Verify with `pak::lockfile_create("deps::.")`**, the path CI and deploys use.
