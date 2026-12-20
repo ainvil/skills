@@ -1,0 +1,166 @@
+{% set t = project.release.target %}
+{% set layer = "release/" + t + "/" %}
+{% block intro %}
+{% if t == "none" %}
+**The project does not name a release target**, so there is nothing for this skill to run: `release.target` in the project profile is `none`, or it is `auto` and the project's language has no default target.
+Tell the user, and name the targets there are (`cran` for an R package to CRAN).
+{% else %}
+A release goes through the same phases whatever its target: pre-flight gates that decide whether it is possible at all, a tracking issue that holds its state, the prep as ordinary work in a `/work` env with a PR, the submission to the target, and the tag and version bump once the target has the release.
+The target's layer fills in each phase below.
+{% include layer + "intro.njk" ignore missing %}
+
+**A package released another way** (through GitHub only, say) goes to the skill named here; none of the steps below apply to it.
+
+{% block released_elsewhere %}
+Every package here goes to the `{{ t }}` target.
+{% endblock %}
+
+The layout is the `/work` one: main checkouts at `{{ (project.repos.checkout or (workspace + "/<repo>")) | replace("<repo>", "<pkg>") }}/`, task envs at `{{ task_envs }}/<id>/` with the package in `worktrees/<pkg>`{% if project.language != "other" %}, and the package's tools run as the `check` skill describes{% endif %}.
+{% endif %}
+{% endblock %}
+
+{% block target %}
+{% if t != "none" %}
+## 0. Resolve the target
+
+Sections 0 to 2 do not change anything; they read the main checkout, brought up to date first.
+Everything that writes runs in a `/work` env from section 3 on, and stays there through submission and tagging.
+
+{% include layer + "target.njk" ignore missing %}
+{% endif %}
+{% endblock %}
+
+{% block pre_flight_gates %}
+{% if t != "none" %}
+## 1. Pre-flight gates
+
+Each decides whether a release is possible at all; any one stops it before anything is written.
+Fixing what the gates surfaced is still worth doing, as ordinary work: land it as a normal PR and tell the maintainer the package is ready.
+
+{% include layer + "gates.njk" ignore missing %}
+{% endif %}
+{% endblock %}
+
+{% block tracking_issue %}
+{% if t != "none" %}
+## 2. Open the tracking issue
+
+A release can run for days, longer than any watcher and usually longer than the session, as when the target reviews it by hand.
+A watcher that dies with its session leaves the outcome unknown.
+So the **issue is the state**: open it before any of the work.
+
+```sh
+gh issue list --repo "$REPO" --state all --search "Release $PKG in:title" --json number,title,state
+```
+
+A second issue for the same release splits its state in two, so pick up an existing one instead (below).
+Otherwise take the body from [checklist.md]({{ plugin_root }}/layers/{{ layer }}references/checklist.md), keeping the conditional items whose condition holds.
+Compose it as the `report` skill composes an issue: one line per paragraph, and every paragraph and checklist item opening on a capitalised word; audit the body with `python3 {{ plugin_root }}/scripts/case-audit.py /dev/stdin`.
+There is no env to hold a draft yet, since its name comes from the issue number, so pipe the body.
+Title it `Release <pkg> <version>`, never a bare version number, which forces lower case.
+
+```sh
+printf '%s\n' "$BODY" | gh issue create --repo "$REPO" --title "Release $PKG $NEW_VERSION" --body-file -
+```
+
+If the release waits on other open issues, add `--blocked-by` with their numbers or URLs.
+Examples are a fix that the release must carry, and the release of a dependency that the package pins at a development version.
+Add a wait that turns up later with `gh issue edit "$N" --repo "$REPO" --add-blocked-by <issue>`.
+
+Tick items as they land (`gh issue edit`) rather than tracking them in conversation; what is not ticked is what a later session picks up.
+
+**Picking a release back up.** Every handle derives from the issue:
+
+```sh
+N=<tracking issue number>; ID="${N}-release"
+WT="{{ task_envs | home }}/$ID/worktrees/$PKG"
+PR=$(gh pr view "$ID" --repo "$REPO" --json number --jq .number)
+NEW_VERSION=$(gh issue view "$N" --repo "$REPO" --json title --jq .title | sed 's/.* //')
+```
+
+The env belongs to the earlier session, so adopting it needs the user's explicit yes, naming it; do not touch anything in it until then.
+Then `/work continue "$ID"` reports its git state.
+{% endif %}
+{% endblock %}
+
+{% block ticking %}
+{% if t != "none" %}
+## Ticking, and when to ask
+
+**Tick only what you can show**: you ran it and can point at the output. Three kinds leave the box to the user:
+
+- A verdict that arrives somewhere you cannot read, such as the target's mail to the maintainer. Report that the upload went out, then wait to be told what came back.
+- A sign-off on the maintainer's own writing, such as the release notes or the package's description. Propose the edit and leave the box.
+- A decision rather than a run: whether a note is acceptable, whether to hold for a downstream fix, whether to release at all.
+
+**A checkpoint holds the box, not the work.** Compact the release notes, show the diff, commit it, open and label the PR, then say plainly that the sign-off is outstanding. Stopping the flow to collect an answer you could have surfaced alongside finished work costs a round trip for nothing.
+
+**Everything before the merge and the upload is reversible**, on a branch nothing depends on, in a PR meant to be read before it lands. Exactly two steps leave that safety, `/merge` and the section 4 upload, and both carry their own gate.
+
+**Do not re-confirm a step this skill specifies.** Opening the PR, pushing, labelling and running checks are section 3's own instructions, so `/release` authorises them. If a request is ambiguous, take this skill's reading for the current phase: "tag the release branch" during prep means the `release` label, since the `v<version>` tag does not exist until section 6.
+
+**Never count an unticked box as done.** Every summary names what is outstanding and who it waits on, a person or a machine.
+{% endif %}
+{% endblock %}
+
+{% block prepare %}
+{% if t != "none" %}
+## 3. Prepare
+
+Prep is ordinary work: `/work` env, `/commit`, `/pr`.
+{% include layer + "prepare.njk" ignore missing %}
+
+### Release checks in CI
+
+The checks of the prep as far as the project's CI runs them: the release gate, extended platforms and reverse dependencies.
+
+{% endif %}
+{% block release_ci %}
+{% include layer + "release-ci.njk" ignore missing %}
+{% endblock %}
+{% if t != "none" %}
+
+### Traps of the build environment
+
+{% include layer + "traps.njk" ignore missing %}
+{% endif %}
+{% block build_traps %}
+{% endblock %}
+{% endblock %}
+
+{% block submit %}
+{% include layer + "submit.njk" ignore missing %}
+{% endblock %}
+
+{% block wait_for_cran %}
+{% include layer + "wait.njk" ignore missing %}
+{% endblock %}
+
+{% block after_acceptance %}
+{% if t != "none" %}
+## 6. After acceptance
+
+{% include layer + "after.njk" ignore missing %}
+{% endif %}
+{% endblock %}
+
+{% block out_of_scope %}
+{% if t != "none" %}
+## What this skill does not do
+
+- **No blog post, no social posts.**
+- **No `--admin` merge past red checks**, as in `/merge`. A release is the worst moment to bypass one.
+- **No releasing a package you do not maintain.** Gate 1 is not advisory, and not only about the submit step.
+{% endif %}
+{% endblock %}
+
+{% block session_title %}
+{% if t != "none" and titles %}
+## Session title
+
+{% set stage = "Release <pkg> <version>: [1/5] checks running" %}
+{% include layer_file("stage.njk") %}
+
+{% include layer + "stages.njk" ignore missing %}
+{% endif %}
+{% endblock %}

@@ -1,9 +1,9 @@
-// The test renders every skill, reference and rule of the wf plugin for each
+// The test renders every skill, reference and rule of the nvl plugin for each
 // pair of harness and frontend. It checks that the text names only the
 // mechanisms of the pair. Claude Code and pi never name each other's tools,
 // only herdr names `hc`, and only the Claude desktop app names its own tools.
 // It also checks how a user config of each era names the pair.
-// The test needs the renderer's packages: run `npm ci` in plugins/wf first.
+// The test needs the renderer's packages: run `npm ci` in plugins/nvl first.
 // Then run `node --test tests/render/pairs.test.mjs`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -16,9 +16,9 @@ import { fileURLToPath } from "node:url";
 
 const run = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const plugin = path.join(root, "plugins", "wf");
+const plugin = path.join(root, "plugins", "nvl");
 const render = path.join(plugin, "scripts", "render.mjs");
-const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "wf-pairs-")));
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nvl-pairs-")));
 process.on("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
 
 // The tools of each harness, as the text names them.
@@ -39,8 +39,8 @@ const PAIRS = {
   "claude × claude": { env: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" } },
   "claude × cli": { env: { CLAUDE_CODE_ENTRYPOINT: "cli" } },
   "claude × zed": { env: { CLAUDE_CODE_ENTRYPOINT: "sdk-ts" }, user: "frontend: zed\nstage_command: ~/bin/session-stage\n" },
-  "pi × other": { env: { PI_CODING_AGENT: "true", WF_MODELS: PI_MODELS } },
-  "pi × herdr": { env: { PI_CODING_AGENT: "true", WF_MODELS: PI_MODELS, HC_TERMINAL_SOCKET: "/run/herdr.sock" } },
+  "pi × other": { env: { PI_CODING_AGENT: "true", NVL_MODELS: PI_MODELS } },
+  "pi × herdr": { env: { PI_CODING_AGENT: "true", NVL_MODELS: PI_MODELS, HC_TERMINAL_SOCKET: "/run/herdr.sock" } },
   "claude × herdr": { env: { CLAUDE_CODE_ENTRYPOINT: "cli", HC_TERMINAL_SOCKET: "/run/herdr.sock" } },
 };
 
@@ -59,7 +59,7 @@ function setup({ env = {}, user = "" }) {
   fs.mkdirSync(cwd, { recursive: true });
   fs.writeFileSync(path.join(cwd, "user.yml"), user);
   const full = { ...process.env, CLAUDE_SKILLS_CEILING_DIR: tmp, CLAUDE_SKILLS_USER_CONFIG: path.join(cwd, "user.yml"),
-    CLAUDE_CODE_ENTRYPOINT: "", PI_CODING_AGENT: "", WF_MODELS: "", HC_TERMINAL_SOCKET: "", TMPDIR: tmp, ...env };
+    CLAUDE_CODE_ENTRYPOINT: "", PI_CODING_AGENT: "", NVL_MODELS: "", HC_TERMINAL_SOCKET: "", TMPDIR: tmp, ...env };
   return { cwd, env: full };
 }
 const hookText = (out) => {

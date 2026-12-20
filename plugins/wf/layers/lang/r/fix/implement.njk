@@ -1,9 +1,0 @@
-
-Run R from the task root, `{{ project.task_envs | home }}/$ID`, so that its temp files land in the env's scratch and the task library comes first.
-For dependent-package work, install the worktree into the task library:
-
-```sh
-R CMD INSTALL --no-multiarch \
-  --library="{{ project.task_envs | home }}/$ID/library" \
-  "{{ project.task_envs | home }}/$ID/worktrees/$PKG"
-```

@@ -1,0 +1,211 @@
+{% set lang = " --lang " + project.language if project.language != "other" else "" %}
+{% block intro %}
+Provision isolated environments for work on one or more repos.
+Each env gets its own git worktrees and a scratch directory, so a change can be made and tested without touching the main checkouts; the project's language layer adds what its builds need, such as a package library.
+
+This skill is the **isolation primitive only**.
+It does not create issues, open PRs or otherwise talk to GitHub; companion skills such as `fix` own the issue and PR lifecycle, `work` owns worktrees and what the language layer provisions.
+{% include "lang/" + project.language + "/work/intro.njk" ignore missing %}
+{% endblock %}
+
+{% block subcommand_dispatch %}
+## Subcommand dispatch
+
+Every subcommand runs one script, `python3 {{ skill_dir }}/scripts/work.py{{ lang }} <subcommand> [args...]`:
+
+| Input pattern | Arguments |
+|---|---|
+| `create <id>` | `create <id>` |
+| `add <id> <repo> <branch> [<base>]` | `add <id> <repo> <branch> [<base>]` |
+| `list` | `list` |
+| `info <id>` | `info <id>` |
+| `continue <id>` | `continue <id>` |
+| `clean <id>` | `clean <id>`, then execute the printed removals, see below |
+| `finish <id>` | `finish <id>` |
+{% endblock %}
+
+{% block layout %}
+## Layout
+
+The workspace root, `<workspace>` below, is `{{ workspace }}`.
+It holds each repo's main checkout at `<workspace>/<repo>/`, and each env at `.tasks/<id>/`:
+
+```
+.tasks/<id>/
+  manifest.json     # id, status, repos with branch and base
+  scratch/          # every file the session creates outside a worktree
+  worktrees/
+    <repo>/         # git worktree; only repos this work touches
+```
+
+- **Source isolation**: `worktrees/<repo>/` are git worktrees of the main checkout at `<workspace>/<repo>/`.
+  Edits happen there, never in the main checkout.
+{% include "lang/" + project.language + "/work/layout.njk" ignore missing %}
+{% endblock %}
+
+{% block scratch_space %}
+## Scratch space
+
+Every file a session creates outside a worktree goes in the scratch directory of the env it has open, `.tasks/<id>/scratch/`: issue and PR drafts, review payloads, logs, app launchers, repro scripts, downloaded tarballs, throwaway caches.
+Never loose in `/tmp`, never in the home directory, never in the workspace root.
+Removing the env then removes everything the session produced, so a finished session needs no cleanup beyond `/work clean <id>`.
+
+That includes the temp files tools create on their own: point them at the scratch directory, as `TMPDIR="$SCRATCH"` or `mktemp -d -p "$SCRATCH"`, with `SCRATCH=<workspace>/.tasks/<id>/scratch`.
+{% include "lang/" + project.language + "/work/scratch.njk" ignore missing %}
+
+Related work outside the env's task, such as the draft of a follow-up issue, goes in the open env too, rather than in a new one.
+A session with no env open creates one first.
+Writing a file is never blocked, though: if neither is possible, as for text needed before its env can exist, the file goes in a `mktemp -d` directory under `/tmp`.
+
+Subagents know none of this.
+When you delegate work that produces files, give the agent the scratch path to write to.
+{% endblock %}
+
+{% block whose_env %}
+## One env per session
+
+An env belongs to the session that created it, as the `task-env-isolation` rule says.
+A session has **at most one env open at a time**.
+Once the session has opened a PR, it does not create an env for another issue, even after the PR has merged and `/work clean` has removed the env, unless the user explicitly asks to go on in this session.
+An env that only holds files, such as the draft of an issue, is still fine then.
+Parallel envs mean the session is branching out, and that is hard to keep track of.
+Work that would need another env, because it belongs to a different issue, is filed as an issue for another session to take up in its own env.
+{% endblock %}
+
+{% block adding_a_package %}
+## Adding a package
+
+```bash
+python3 {{ skill_dir }}/scripts/work.py{{ lang }} add <id> <repo> <branch> [<base>]
+```
+
+The script fetches `origin`, then creates the branch from `origin/<base>`, in a new worktree.
+Without a `<base>`, it takes the repo's default branch.
+The main checkout stays where it is.
+The branch does not track its base, so a push goes to a branch of its own name.
+Name the branch of a fix `<n>-<descriptor>`, after its issue, since `/pr` reads the issue number from the name.
+If no issue exists yet, file it first.
+For a `<base>` that you name, such as an integration branch, the script records the base in git's config, as `branch.<branch>.gh-merge-base`.
+The PR that `gh pr create` opens then targets that base.
+
+On success the manifest gains `packages[<repo>] = { branch }`, with `base` when one was given.
+If the fetch or `git worktree add` fails (no network, existing branch, …), the script exits non-zero and the manifest is unchanged.
+
+**One PR per session.**
+A session edits, commits and opens a PR in one repo only.
+Never start a second branch, worktree or PR, in this repo or another, unless the user explicitly asks for exactly that.
+This holds after the first PR has merged, too.
+Naming a second PR in a plan is not the user asking for one, and neither is `/fix <n>` for another issue.
+A follow-up, or a change that is needed in another repo, is an issue for another session, filed with `/report`.
+If this session's issue waits on that change, file it with `--blocking <this session's issue>`.
+When a fix builds on an unmerged change in another repo, made in another session's env, create this session's own env as usual and get that change into it as "Dependencies at an unmerged branch" says.
+When the user asks for one logical fix that spans several repos (an upstream change plus its downstream mirrors), extend the session's own env with `work add <id> <repo> <branch>` for each, rather than calling `work create` again; branch names may differ per repo.
+{% endblock %}
+
+{% block installing %}
+{% include "lang/" + project.language + "/work/installing.njk" ignore missing %}
+{% endblock %}
+
+{% block unmerged_dependencies %}
+## Dependencies at an unmerged branch
+
+A **dependency you are not editing** that the env needs at an unmerged branch (to build, demo or test against an upstream PR, or because the fix builds on another session's unmerged change) does **not need a worktree**.
+Worktrees are for source you *edit*; a dependency you only need *built* goes into the env the way the language layer below says, never into the env the change lives in, which belongs to another session.
+{% include "lang/" + project.language + "/work/dependencies.njk" ignore missing %}
+{% endblock %}
+
+{% block continue %}
+## Continue
+
+```bash
+python3 {{ skill_dir }}/scripts/work.py{{ lang }} continue <id>
+```
+
+Use this when an env exists but the session that created it did not finish, and the user has said yes to adopting it, as the `task-env-isolation` rule asks; a fresh session has none of the working context.
+It prints the manifest and what the language layer provisioned, plus, per repo, live git state (uncommitted changes, unpushed commits, open PR) and a **next-step hint** (implement / `/commit` / `/pr` / `/merge` / `work finish`), and the worktree to `cd` into.
+It is strictly read-only and never changes the manifest, so run it as often as you like.
+
+The `continue` command is also the idempotency target for the lifecycle skills: when `fix` is re-invoked for work already provisioned, it routes here instead of calling `work create` again (which would error on the existing env).
+
+After the briefing, `cd` into the reported worktree, re-read the issue for intent, and resume at the indicated step.
+Acting on the hint by committing or opening a PR is the caller's job, via `/commit` and `/pr`.
+A merge is always the user's call, through `/merge`.
+{% endblock %}
+
+{% block finish %}
+## Finish
+
+```bash
+python3 {{ skill_dir }}/scripts/work.py{{ lang }} finish <id>
+```
+
+The script decides by the state of each repo's PR, so it works when a worktree or its branch is gone already.
+It does **not** open, merge or close anything.
+
+- **All of the env's PRs have merged:** it sets the manifest status to `completed`, and names `work clean` as the next step.
+- **A PR is open, or a repo has none yet:** it names those repos, with their uncommitted changes and unpushed commits.
+  Keep the env.
+- **A PR's state cannot be read**, as when `gh` fails: it exits non-zero with the error.
+  Tell the user, and keep the env.
+{% endblock %}
+
+{% block clean %}
+## Clean
+
+Invoking `work clean <id>` is the user's authorisation to remove the env, and so is a skill's step that runs it, such as the last step of `/merge`.
+Do not ask again: execute the removal in the same turn.
+
+```bash
+python3 {{ skill_dir }}/scripts/work.py{{ lang }} clean <id>
+```
+
+The script reports each repo's PR and, per worktree, uncommitted changes and unpushed commits, and prints the removal commands.
+For a merged PR it also reads the state of each issue the PR's closing trailers name, because a merge closes them only if GitHub linked the trailers, which it has silently stopped doing before.
+Each issue still open gets a `gh issue close` ahead of the removal commands.
+The local branch of a merged PR gets a `git branch -D` if the PR holds all of its commits.
+Then:
+
+1. **If any worktree has uncommitted changes or unpushed commits**, STOP.
+   Surface the report and let the user decide: that work would be destroyed.
+   The authorisation covers tearing down a finished env, not destroying in-flight work.
+2. **Otherwise**, immediately execute the printed commands, and say in the report which issues you closed:
+
+   ```bash
+   # for each issue a merged PR left open:
+   gh issue close <n> --repo <owner>/<repo> --reason completed --comment 'Fixed by #<pr>.'
+
+   # for each remaining worktree (skip those reported "missing"):
+   git -C <workspace>/<repo> worktree remove <workspace>/.tasks/<id>/worktrees/<repo>
+
+   # for each branch whose PR has merged with all of its commits:
+   git -C <workspace>/<repo> branch -D <branch>
+
+   # what the language layer adds, such as a link in /tmp:
+   rm /tmp/tk-<suffix>
+
+   # finally:
+   rm -rf <workspace>/.tasks/<id>
+   ```
+
+   A worktree still holding initialised submodules (e.g. a test framework vendored as a submodule, once set up there) makes `worktree remove` fail even when clean.
+   The report has already ruled out uncommitted and unpushed work, and the `rm -rf` deletes the rest regardless, so add `--force` to that one command.
+   Without it the `rm -rf` still removes the directory, but git keeps a stale worktree entry until `git -C <workspace>/<repo> worktree prune` clears it.
+{% for f in project.force_remove_worktrees %}
+   {{ f.repo }}'s worktree is one such, with {{ f.why }}.
+{% endfor %}
+
+   The `rm -rf` is scoped to **exactly one path**, `<workspace>/.tasks/<id>`.
+   Never touch any other directory under `.tasks/`: sibling envs may belong to other in-flight work.
+   If the computed path does not start with `<workspace>/.tasks/<id>/` (or equal it without the trailing slash), STOP.
+3. **If the `retro` skill is installed, look back over the session with `/retro`.**
+   Most sessions surface no lesson, and then the report says nothing about it.
+{% endblock %}
+
+{% block edge_cases %}
+## Edge cases
+
+- **Two envs modifying the same repo**: each gets its own branch and worktree, which is fine; merge conflicts are the caller's at PR time.
+- **Existing branch**: `work add` uses `git worktree add -b`, which fails if the branch exists.
+  Pick a fresh name, or attach to the existing branch by hand with `git worktree add <path> <existing-branch>`.
+{% include "lang/" + project.language + "/work/edge-cases.njk" ignore missing %}
+{% endblock %}

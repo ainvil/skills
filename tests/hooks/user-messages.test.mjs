@@ -9,8 +9,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const script = path.join(root, "plugins", "wf", "skills", "retro", "scripts", "user-messages.py");
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wf-user-messages-"));
+const script = path.join(root, "plugins", "nvl", "skills", "retro", "scripts", "user-messages.py");
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nvl-user-messages-"));
 const at = "2026-01-02T03:04:05.000Z";
 
 let files = 0;

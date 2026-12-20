@@ -1,13 +1,13 @@
 # skills
 
-The `wf` plugin is a Claude Code plugin for working on code with an agent.
+The `nvl` plugin is a Claude Code plugin for working on code with an agent.
 It holds a git and GitHub workflow, and two catalogues of habits that agents fall into, one for code and one for prose.
 What differs by language, release target, harness and frontend sits in layers that config picks.
 The plugin also runs in pi.
 
 | Skills | |
 |---|---|
-| Workflow | `fix`, `debug` (which traces a failure back to its cause), `work` (a task env of worktrees and scratch), `commit`, `check` (the package's tests, formatter, linter and spell check), `pr`, `review`, `merge`, `release`, `report`, `feature` (a feature idea planned with the user, written up as a spec if several issues rest on the same design, and filed as ordered issues), `triage` (which goes through a repo's open issues and offers a `/fix` session for each of the next ones), `catchup` (where a session's work stands, read from its live state, and what waits on the user) |
+| Workflow | `fix`, `debug` (which traces a failure back to its cause), `work` (a task env of worktrees and scratch), `commit`, `check` (the package's tests, formatter, linter and spell check), `pr`, `review`, `merge`, `release`, `report`, `feature` (a feature idea planned with the user, and filed as ordered issues, under a parent issue or with a spec if they share a design), `triage` (which goes through a repo's open issues and offers a `/fix` session for each of the next ones), `catchup` (where a session's work stands, read from its live state, and what waits on the user) |
 | Design | `bootstrap` (a new project, or a large addition, taken from an idea to a roadmap of phases and the issues of the next phase), `rewrite` (a change too big for one spec, planned as a tree of pages: a root, parts that each become a spec, and design pages), `glossary` (the project's agreed names for its concepts) |
 | Habits | `audit`, which audits a repo, an issue or a PR's change for habits that assistants bring to code; `writing`, which checks prose against habits that make it hard to read |
 | These skills | `retro`, which looks back over a session for what went wrong and hands each lesson to the skill that makes the change; `contribute`, which takes a change to these skills from any project to this repo as a PR |
@@ -16,12 +16,18 @@ The plugin also runs in pi.
 
 ```
 /plugin marketplace add <url of this repo>
-/plugin install wf@nbenn-skills
+/plugin install nvl@ainvil
 ```
 
-An install that has the former `r` plugin removes it with `/plugin uninstall r@nbenn-skills`: its skills and rules are in `wf` now.
+The plugin was named `wf` before, and its marketplace `nbenn-skills`.
+An update does not move such an install to the new names.
+Remove the old marketplace, which also uninstalls its plugins, then install as above:
 
-Skills then appear namespaced, as `wf:commit`.
+```
+/plugin marketplace remove nbenn-skills
+```
+
+Skills then appear namespaced, as `nvl:commit`.
 They also work linked into a project's `.claude/skills/` by name, where they keep their bare names (`/commit`); the skills refer to each other by bare name for that reason.
 
 ### In pi
@@ -36,7 +42,7 @@ pi install npm:@aliou/pi-processes
 
 The two other packages give pi the subagents, the workflow runs and the background commands that the skills use.
 Skills load as `/skill:commit`.
-When a step wants a smaller or a larger model, it names a tier of [`models.yml`](plugins/wf/models.yml), and the extension takes the newest model of that family: Anthropic, OpenAI, an OpenAI subscription (`openai-codex`) or Google.
+When a step wants a smaller or a larger model, it names a tier of [`models.yml`](plugins/nvl/models.yml), and the extension takes the newest model of that family: Anthropic, OpenAI, an OpenAI subscription (`openai-codex`) or Google.
 The subagents check the session's work, so the extension picks the model from another provider than the session's.
 It takes the first provider of `models.yml` that you signed in to and that has a model for every tier.
 A provider that you use with an API key bills each call.
@@ -60,7 +66,7 @@ commit:
     - { name: misc, covers: cross-cutting }
 ```
 
-[`profile.schema.yml`](plugins/wf/profile.schema.yml) lists every key with its type, default and meaning.
+[`profile.schema.yml`](plugins/nvl/profile.schema.yml) lists every key with its type, default and meaning.
 The key `language` picks the language layer, and `release.target` the release target (by default the language's, `cran` for R).
 When a skill loads, a small renderer (Node, nunjucks) fills the skill's template with these values, so the agent reads one skill written for the project.
 A key that is unknown or of the wrong type takes its default, and the skill says so.
@@ -80,7 +86,7 @@ Without settings, each skill uses defaults that detect what they can from the re
 
 ## Layers
 
-What differs by language, release target, harness or frontend lives in `plugins/wf/layers/`, as partials that the skills' templates include:
+What differs by language, release target, harness or frontend lives in `plugins/nvl/layers/`, as partials that the skills' templates include:
 
 | Layer | Picked by | Holds |
 |---|---|---|
@@ -90,11 +96,13 @@ What differs by language, release target, harness or frontend lives in `plugins/
 | `frontend/<frontend>/` | the frontend, `claude` (the Claude desktop app), `cli`, `herdr`, `zed` or `other`, detected from `$HC_TERMINAL_SOCKET` for herdr and from `$CLAUDE_CODE_ENTRYPOINT` | how the session sets its title, links a file, starts a session for the user, and reaches the other sessions |
 | `default/` | a spot without a file in the frontend's layer or the harness's layer | the text for Claude Code outside the Claude desktop app |
 
-Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.schema.yml`](plugins/wf/user.schema.yml) for the available settings. Set `harness` or `frontend` if automatic detection gets it wrong. Under Zed, set `frontend: zed`. Set `models` to choose a model for a tier. Under pi, set `subagents.providers` to choose the providers that the subagents run on. Use `stage_command` to set the session title when you use neither the Claude desktop app nor pi.
+Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.schema.yml`](plugins/nvl/user.schema.yml) for the available settings. Set `harness` or `frontend` if automatic detection gets it wrong. Under Zed, set `frontend: zed`. Set `models` to choose a model for a tier. Under pi, set `subagents.providers` to choose the providers that the subagents run on. Use `stage_command` to set the session title when you use neither the Claude desktop app nor pi.
+
+The skills expect each repo's main checkout in `~/projects`, and `/work` puts its task envs in `~/projects/.tasks`. To use another directory, set `WORK_WORKSPACE` to its absolute path in the environment that Claude Code or pi starts in, such as under `env` in `~/.claude/settings.json`.
 
 ## Rules
 
-The `wf` plugin also carries rules on these topics:
+The `nvl` plugin also carries rules on these topics:
 
 - How to write for people and for GitHub
 - How to reason about premises and recommendations
@@ -107,7 +115,7 @@ The `wf` plugin also carries rules on these topics:
 - How to stay inside one's own task env
 
 Its SessionStart hook loads the rules that apply to every reply into every session, and again after `/clear` and compaction, so they hold outside the skills too.
-They are templates in `plugins/wf/rules/`, rendered with the project profile; a project turns one off with `rules: {off: [<name>]}`.
+They are templates in `plugins/nvl/rules/`, rendered with the project profile; a project turns one off with `rules: {off: [<name>]}`.
 
 A rule with `paths:` in its frontmatter loads only when a tool first reads or edits a matching file, once per session.
 A rule with `commands:`, a list of regular expressions, loads when a Bash command first matches one of them.
@@ -120,7 +128,7 @@ The language layers' rules work this way: for R, code style, documentation and t
 A project whose profile names a language gets only that language's rules; any other project gets every layer's.
 
 A project's own rules go in `.claude/skill-config/rules/`, as Markdown (`<name>.md`) or as templates that read the profile (`<name>.md.njk`), with `paths:` or `commands:` if they apply to some files or commands only.
-The `wf` plugin loads them the same way, so they also hold in a session started in a repo below the project, where Claude Code would not read the project's `.claude/rules/`.
+The `nvl` plugin loads them the same way, so they also hold in a session started in a repo below the project, where Claude Code would not read the project's `.claude/rules/`.
 
 ## Hooks
 
@@ -142,8 +150,8 @@ Under pi, the judge is `pi -p` with pi's own sign-in, and `GH_PROSE_PI` names a 
 
 ## The habit catalogues
 
-- `audit` ships a general catalogue in `plugins/wf/skills/audit/references/`: each habit says what the assistant does, what to do instead, why it fails, examples, what is not the habit, and the concept that the literature knows it as, such as Fowler's Middle Man or Ousterhout's shallow modules.
-- `writing` ships a catalogue of prose habits in `plugins/wf/skills/writing/references/`, each grounded in work on clear writing (Williams, Gopen and Swan, Simplified Technical English, the plain language guidelines), with before and after pairs.
+- The `audit` skill ships a general catalogue in `plugins/nvl/skills/audit/references/`: each habit says what the assistant does, what to do instead, why it fails, examples, what is not the habit, and the concept that the literature knows it as, such as Fowler's Middle Man or Ousterhout's shallow modules.
+- The `writing` skill ships a catalogue of prose habits in `plugins/nvl/skills/writing/references/`, each grounded in work on clear writing (Williams, Gopen and Swan, Simplified Technical English, the plain language guidelines), with before and after pairs.
 
 Both grow from corrections, which the skill drafts for the user to accept: a new habit, grounded in a known concept, when no habit covers the correction, and for code also a line on what is not a habit.
 The `contribute` skill takes an accepted habit to this repo as a PR.
@@ -157,7 +165,7 @@ package.json                      the pi package: the extension and the skills b
 tests/hooks/                      the prose check's tests, against stand-ins for its judge and for gh
 tests/pi/                         the extension's tests, against a stand-in and in a real pi session
 tools/pi-eval.mjs                 runs the eval cases below in pi
-plugins/wf/
+plugins/nvl/
   .claude-plugin/plugin.json      name, description
   skills/<skill>/SKILL.md         one skill per directory
   skills/<skill>/references/      loaded on demand
@@ -202,10 +210,10 @@ Its findings do not fail the PR, because they vary between runs on the same text
 ## Evals
 
 The checks above show that the skills render and install, but not what an agent does with them.
-For that, `plugins/wf/evals/` holds eval cases that run a real session headless and grade what it did.
+For that, `plugins/nvl/evals/` holds eval cases that run a real session headless and grade what it did.
 Each case is a `prompt.md` and a `graders/` folder in the format of [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals), and both harnesses run the same files.
 
-In Claude Code, from `plugins/wf`:
+In Claude Code, from `plugins/nvl`:
 
 ```
 claude plugin eval . --no-publish
@@ -226,11 +234,11 @@ A case that needs more fails with a note.
 Both run each case three times with the plugin and three times without it.
 They report each case's score, how much the score differs from the runs without the plugin, and what the runs cost.
 The pi runner also reports the spread of the scores and each run's time and tokens.
-Results go to `plugins/wf/evals/results/`, which git ignores.
+Results go to `plugins/nvl/evals/results/`, which git ignores.
 
 Run the cases of a skill before and after changing it, and compare the two results.
 The runs cost real tokens, so CI does not run them.
-Both harnesses need the renderer's packages (`npm ci` in `plugins/wf`).
+Both harnesses need the renderer's packages (`npm ci` in `plugins/nvl`).
 
 A skill renders its text with a shell command, and `claude plugin eval` denies that command unless the run grants Bash with `--allow-tools Bash`.
 Without the grant, a skill still fires, but Claude does not see the skill's text.

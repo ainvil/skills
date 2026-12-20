@@ -1,0 +1,225 @@
+# The project profile: the values that the skills' templates read, from
+# .claude/skill-config/project.yml. Each key has a type, a default and a
+# description; the renderer and tools/check-templates.mjs reject unknown keys
+# and wrong types. Types: string, path, bool, enum (with values), list (of
+# items), map (of keys). A key that is null or left out takes its default.
+#
+# Defaults describe a single-repo project without blockr's extras; blockr's
+# workflow is the reference for the text, and its extras are switched on
+# here (integration_branches, design_pages, install_after_merge, glossary,
+# specs, rewrite).
+#
+# Facts about the machine rather than the project are in user.schema.yml.
+
+repos:
+  type: map
+  description: Where the project's code lives on GitHub and on disk.
+  keys:
+    owners:
+      type: list
+      items: string
+      default: []
+      description: GitHub owners of the project's repos; the first is where an issue in the wrong repo is transferred to. Empty means the repo's own owner.
+    checkout:
+      type: path
+      default: ""
+      description: The main checkout, with <repo> for the repo's name in a multi-repo project, as ~/projects/<repo>. Empty means the working directory's repo.
+    own:
+      type: list
+      items: string
+      default: []
+      description: Repos, as owner/name globs, that count as the user's own besides those the gh account owns, for /report and /review.
+    read_only:
+      type: list
+      items:
+        type: map
+        keys:
+          path: { type: path, description: The clone on disk. }
+          upstream: { type: string, description: Its GitHub repo, as owner/name. }
+          about: { type: string, default: "", description: "What it is there to read, as: driver source when adbi's behaviour traces into the C or Go layer." }
+      default: []
+      description: Clones that are there only to read, such as a dependency's source; a root cause there is filed upstream with /report.
+
+language:
+  type: enum
+  values: [r, other]
+  default: other
+  description: The packages' language. It picks the language layer (layers/lang/<language>), which work, check, fix, merge, review and release include, and it picks the language's rules. other means a language without a layer, or none; such a project gets every layer's path-scoped rules, and no provisioning or checks from a layer.
+
+forge:
+  type: enum
+  values: [github]
+  default: github
+  description: Where the project's repos, issues, PRs and CI live. The workflow skills are written for GitHub and the gh CLI; a second forge would be a new value.
+
+release:
+  type: map
+  description: How /release ships a package.
+  keys:
+    target:
+      type: enum
+      values: [auto, cran, none]
+      default: auto
+      description: The release target, which picks the release layer (layers/release/<target>). auto takes the language's default, cran for r and none otherwise; none means the project releases another way, and /release says so.
+
+formatting_gate:
+  type: enum
+  values: [detect, lintr, air]
+  default: detect
+  description: The formatting gate before a commit. detect runs what each repo configures (air.toml, .lintr); lintr runs lintr on every package, with or without a .lintr.
+
+install_after_merge:
+  type: enum
+  values: [none, global]
+  default: none
+  description: What a merge installs from the updated main checkout. global installs the merged package into the global library as the language layer says (for R, the user library), which task envs and ad-hoc sessions resolve against.
+
+commit:
+  type: map
+  description: What a commit subject may hold; its format comes from the repo's own history.
+  keys:
+    scopes:
+      type: list
+      items:
+        type: map
+        keys:
+          name: { type: string, description: The scope. }
+          covers: { type: string, description: What it covers, in a few words of Markdown. }
+      default: []
+      description: For a repo whose commit subjects carry a scope, the only scopes allowed; the last is the catch-all.
+
+design_pages:
+  type: bool
+  default: false
+  description: Issues build on design pages (a wiki or a spec), so a PR names its departures from the pages, not only from the issue.
+
+integration_branches:
+  type: map
+  default: null
+  description: Rewrites that land on an integration branch instead of the default branch. Left out, every issue builds on the default branch.
+  keys:
+    label_link:
+      type: string
+      default: ""
+      description: The text that a rewrite's label description links to. The text identifies a rewrite's label, as `<owner>/<repo>/wiki/` for pages on a wiki or `<owner>/<repo>/blob/` for pages read as files. Empty means any label whose description links a rewrite page, by the Rewrite-<ID> in its name.
+    guide:
+      type: path
+      default: ""
+      description: A guide of the project's own to fixing an issue of a rewrite, read after the fix skill's own reference on rewrites. Empty means none.
+
+glossary:
+  type: map
+  default: null
+  description: Where the project's agreed names are, for the glossary skill, the naming habit and for reading pages. Left out, the glossary is GLOSSARY.md at the top of the working directory's repo, made when the first term is agreed.
+  keys:
+    repo:
+      type: string
+      default: ""
+      description: The repo that holds the glossary, as owner/name. Empty means the working directory's repo.
+    path:
+      type: string
+      default: GLOSSARY.md
+      description: The glossary's file in that repo.
+    read:
+      type: string
+      default: ""
+      description: A command that prints the glossary, as git -C ~/projects/spec show origin/main:Glossary.md. Empty means the skills read the file from the repo's default branch.
+    url:
+      type: string
+      default: ""
+      description: Its web address. Empty means the file's address on GitHub.
+
+specs:
+  type: map
+  description: Where /feature posts a spec, /bootstrap posts a roadmap and /rewrite opens a rewrite's thread, a category of a repo's GitHub Discussions.
+  keys:
+    repo:
+      type: string
+      default: ""
+      description: The repo whose Discussions hold the specs and roadmaps, as owner/name. Empty means the working directory's repo.
+    category:
+      type: string
+      default: specs
+      description: The category's slug, as gh discussion list --category takes it.
+
+rewrite:
+  type: map
+  description: Where /rewrite keeps a rewrite's pages and how a change to them lands.
+  keys:
+    pages:
+      type: string
+      default: ""
+      description: The repo that holds the pages, as owner/name, or owner/name.wiki for the git repo of a GitHub wiki. Empty means the working directory's repo.
+    dir:
+      type: string
+      default: docs/rewrites
+      description: The folder in that repo that holds one folder per rewrite, as docs/rewrites/1/Rewrite-1.md.
+    view:
+      type: enum
+      values: [files, wiki]
+      default: files
+      description: Where people read the pages. files is GitHub's view of the repo's files, with a README.md in the folder that lists the rewrites; wiki is a GitHub wiki, with a sidebar per page and the list on Home.md.
+    wiki:
+      type: string
+      default: ""
+      description: For view wiki, the repo whose wiki serves the pages, as owner/name. Empty means the pages repo without .wiki.
+    land:
+      type: enum
+      values: [pr, push]
+      default: pr
+      description: How a change to the pages lands. pr opens a pull request, which is merged on the user's go-ahead, or queued if the repo has a merge queue; push pushes to the default branch on the user's go-ahead, as a GitHub wiki's own repo needs.
+
+ui_check:
+  type: string
+  default: ""
+  description: How a UI change is checked in the running app before it ships, as "boot the example with /show and drive it with /playwright". Empty means no such step.
+
+force_remove_worktrees:
+  type: list
+  items:
+    type: map
+    keys:
+      repo: { type: string, description: The repo. }
+      why: { type: string, description: What leaves the worktree unremovable without --force, as an initialised submodule. }
+  default: []
+  description: Repos whose worktrees git refuses to remove without --force even when clean.
+
+audit:
+  type: map
+  description: What /audit reads.
+  keys:
+    parts:
+      type: list
+      items: string
+      default: []
+      description: Arguments for parts.py naming the source that production runs, as [R, srcts, --exclude srcts/build]. Empty means the skill names them from the repo.
+    test_parts:
+      type: list
+      items: string
+      default: []
+      description: Arguments for parts.py for a habit that lives in tests, as [tests, srcts, --tests].
+
+pins:
+  type: enum
+  values: [routine, need_reason]
+  default: routine
+  description: Development pins in DESCRIPTION (Remotes). routine pins a dependency's branch where a change needs it; need_reason develops against CRAN releases, and a pin needs a reason named in its PR.
+
+rules:
+  type: map
+  description: The plugin's rules, which its SessionStart hook loads into every session.
+  keys:
+    off:
+      type: list
+      items: string
+      default: []
+      description: Rules to leave out, by name, as [line-breaks].
+
+contribute:
+  type: map
+  description: Where the contribute skill makes its changes to these skills.
+  keys:
+    clone:
+      type: path
+      default: ~/.cache/claude-skills/<repo>
+      description: The clone of the skills' source repo that /contribute works in, with <repo> for owner-name. It is made on first use and kept; each change gets a worktree of its own. A plugin linked in from a clone, or a marketplace added from a folder, works in that folder instead.

@@ -1,0 +1,146 @@
+{% block intro %}
+Use this to go through one repo's open issues.
+The skill closes the issues that no longer hold and merges duplicates.
+It also adds the dependency links that are missing.
+Then it picks the issues to work on next, and offers a `/fix` session for each.
+
+The flow composes other skills:
+
+```
+/triage → list → check each issue → links → duplicates → the user decides → pick the next n → /fix per pick
+```
+
+The skill changes issues only.
+It does not set up a work env, write code or open a PR: each picked issue goes to `/fix` in a session of its own.
+
+The user decides on each closing and each merge of duplicates before the skill makes it.
+Ask every question in plain text, as the last line of the message.
+{% endblock %}
+
+{% block list %}
+## 1. List the open issues
+
+Run from the main checkout of the repo.
+Read its open issues, its open PRs and its remote branches:
+
+```sh
+gh issue list --state open --limit 500 --json number,title,body,labels,createdAt,blockedBy,blocking,subIssues
+gh pr list --state open --json number,title,headRefName,closingIssuesReferences
+git fetch origin && git branch -r
+```
+
+An issue is **under way** if an open PR closes it, or if a remote branch starts with its number and a dash, as `42-proxy-timeout`.
+The `fix` skill takes over the branch of such an issue rather than starting afresh.
+So another session may already be at work on that issue.
+
+{% if project.integration_branches %}
+**Each issue's base branch** is the default branch, unless the issue belongs to a rewrite.
+The footer of such an issue opens with "Branch from `<base>` and open the PR against it", and that `<base>` is its integration branch.
+An issue with a rewrite's label but no footer is built on the branch that the label is named after.
+Check each issue against the code on its own base branch.
+{% else %}
+**Each issue's base branch** is the repo's default branch.
+{% endif %}
+Read the code at `origin/<base>`, as `git show origin/<base>:<path>` and `git grep -n <pattern> origin/<base>`, since the main checkout may hold another branch.
+
+With more than about twenty issues, have subagents read them in parts of about ten, on the `{{ models.standard }}` model.
+They only read, and each returns its proposals for steps 2 to 4 with their evidence.
+Check each proposal yourself before you put it to the user.
+{% endblock %}
+
+{% block check %}
+## 2. Check each issue against the code
+
+Read each issue, then the code that it names.
+Propose to close an issue in two cases:
+
+- **A change has already fixed it.**
+  Name the PR or the commit that fixed it, and the code that shows it.
+- **It no longer applies,** because the code it names is gone, or a later decision dropped what it asks for.
+  Name the commit or the issue that shows it.
+
+Each proposal carries its evidence.
+An issue whose evidence you cannot name stays open.
+Do not judge here whether an issue asks for the right thing: `/fix` audits each issue before it plans the fix.
+{% endblock %}
+
+{% block links %}
+## 3. Add the dependency links that are missing
+
+An issue waits on another if the code it asks for needs the other's change first.
+Link such a pair only when the code needs the order, not when an order merely looks tidy: two issues that can land in either order do not wait on each other.
+
+```sh
+gh issue edit <n> --add-blocked-by <m>
+```
+
+A link changes nothing that the user has to decide, so add it without asking.
+The `fix` skill reads these links: it stops on an issue whose blocker is still open.
+{% endblock %}
+
+{% block duplicates %}
+## 4. Find the duplicates
+
+An issue is a duplicate if another open or closed issue asks for the same change.
+The later issue is the duplicate, whichever one is more thorough, and the earlier one stays.
+
+For each duplicate, note what it says that the earlier issue does not, such as another place in which the problem shows, or a case to cover.
+Two issues that overlap but ask for different changes are not duplicates: leave both, and link them if one waits on the other.
+{% endblock %}
+
+{% block decide %}
+## 5. Let the user decide, then act
+
+List every closing and every merge of duplicates that steps 2 and 4 propose, one per numbered line: the issue, what to do, and the evidence in a sentence.
+Name the links that step 3 added in a line after the list.
+Then ask which of the numbered proposals to make, so that the user can answer each one by its number.
+
+Make only the proposals that the user agrees to:
+
+- **A closing:** `gh issue close <n> --reason completed --comment "<why, with the PR, the commit or the issue>"`, or `--reason "not planned"` for an issue that no longer applies.
+- **A merge of duplicates:**
+  1. Comment on the earlier issue with what the duplicate adds, if it adds anything.
+  2. Move the duplicate's dependency links onto the earlier issue, as the `issue-duplicates` rule asks for a dead issue's links.
+     For each issue that the duplicate blocks, run `gh issue edit <n> --add-blocked-by <earlier>`; for each issue that blocks the duplicate, run `gh issue edit <earlier> --add-blocked-by <m>`.
+     Otherwise `/fix` sees the closed duplicate as a finished blocker, and starts an issue whose real blocker is still open.
+  3. Close the duplicate: `gh issue close <n> --duplicate-of <earlier>`.
+
+Do not propose again, in this run, what the user declined.
+{% endblock %}
+
+{% block pick %}
+## 6. Pick the next issues
+
+Pick the top n issues to work on next: the number that the user gave, or five.
+Pick only from the issues that can be built now:
+
+- No open issue blocks it.
+- It has no open children (`subIssues`): they are built, not the parent.
+- It is not under way, as step 1 defines it.
+
+Within those, rank first the issues that block others, since each unblocks more work.
+Then rank the simple ones that are quick to close: a change that the issue fixes in its text, in few files.
+Avoid two picks that would change the same files, since their sessions run side by side and their PRs would conflict.
+
+Show the picks in order, each with a sentence on why it comes next.
+Name the issues that would rank high but wait on a blocker, with the blocker.
+{% endblock %}
+
+{% block sessions %}
+## 7. Offer a session for each pick
+
+Offer a session for each pick, in the order of step 6.
+
+{% include layer_file("new-session.njk") %}
+{% endblock %}
+
+{% block session_title %}
+{% if titles %}
+## Session title
+
+{% set stage = "Misc <repo>: triage" %}
+{% include layer_file("stage.njk") %}
+
+Then set the stage to `Misc <repo>: triage decisions?` while the proposals of step 5 wait on the user, and to `Misc <repo>: triage done` once the picks are offered.
+{% endif %}
+{% endblock %}

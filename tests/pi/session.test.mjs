@@ -1,4 +1,4 @@
-// End-to-end tests of the wf plugin in a real pi session. The setup installs a
+// End-to-end tests of the nvl plugin in a real pi session. The setup installs a
 // clean copy of this repo and the companion pi packages into a throwaway HOME
 // with `pi install`, then drives `pi --mode rpc --offline` against the scripted
 // model in scripted-provider.mjs with credentials cleared.
@@ -78,8 +78,8 @@ function openSession() {
       cwd,
       env: cleanEnv({
         PI_OFFLINE: "1",
-        WF_PI_SCRIPT: scriptFile,
-        WF_PI_RECORD: recordFile,
+        NVL_PI_SCRIPT: scriptFile,
+        NVL_PI_RECORD: recordFile,
       }),
       stdio: ["pipe", "pipe", "pipe"],
     },
@@ -167,6 +167,14 @@ function openSession() {
       if (res.data?.disposition !== "handled") await settled;
       return readNewRecords();
     },
+    // Waits until a model call has received the text and the session is idle.
+    async received(text) {
+      for (;;) {
+        const { data } = await command("get_state");
+        if (!data.isStreaming && fs.readFileSync(recordFile, "utf8").includes(text)) return readNewRecords();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    },
     async compact(customInstructions, summary) {
       queue({ text: summary });
       const res = await command("compact", customInstructions ? { customInstructions } : {});
@@ -192,7 +200,7 @@ async function withSession(fn) {
 }
 
 before(() => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), "wf-pi-session-"));
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nvl-pi-session-"));
   home = path.join(tmp, "home");
   pkg = path.join(tmp, "pkg");
   runTmp = path.join(tmp, "tmp");
@@ -300,7 +308,7 @@ test("/skill:commit reaches the model rendered with no injection syntax left", a
 
 test("a read of one of the plugin's SKILL.md files comes back rendered", async () => {
   await withSession(async (s) => {
-    const skillFile = path.join(pkg, "plugins", "wf", "skills", "commit", "SKILL.md");
+    const skillFile = path.join(pkg, "plugins", "nvl", "skills", "commit", "SKILL.md");
     const calls = await s.prompt(
       "read the commit skill",
       { toolCall: { name: "read", arguments: { path: skillFile } } },
@@ -340,5 +348,48 @@ test("compaction passes hooks/compact.md to the summary and resets path-scoped r
     );
     assert.match(afterCompact[0].systemPrompt, /Rule `writing`:/);
     assert.match(textOf(lastOfRole(afterCompact[1].messages, "toolResult")), /roxygen/i);
+  });
+});
+
+test("the audit's workflow runs both questions of a change and reports their findings", { timeout: 60_000 }, async () => {
+  await withSession(async (s) => {
+    const skill = path.join(pkg, "plugins", "nvl", "skills", "audit");
+    const finding = (id) => ({ id, site: "src/a.js:1", problem: "p", evidence: "e", instead: "i" });
+    const answer = (id) => ({ name: "StructuredOutput", arguments: { findings: [finding(id)] } });
+    await s.prompt(
+      "audit the change",
+      {
+        toolCall: {
+          name: "SubagentWorkflow",
+          arguments: {
+            scriptPath: path.join(skill, "scripts", "run.js"),
+            args: {
+              mode: "change",
+              repo: "owner/pkg",
+              tree: s.cwd,
+              diff: path.join(s.cwd, "code.diff"),
+              catalogues: [path.join(skill, "references")],
+              models: { light: "", standard: "", strong: "" },
+            },
+          },
+        },
+      },
+      { text: "started" },
+      { when: "Your question: Does the change do what its issue asks for", toolCall: answer("scope") },
+      { when: "Your question: What goes wrong with the change?", toolCall: answer("wrong") },
+      // Each subtask ends with a turn of its own after its answer.
+      { when: "Structured output provided successfully", text: "done" },
+      { when: "Structured output provided successfully", text: "done" },
+      { when: "<task-notification>", text: "reported" },
+    );
+    const calls = await s.received("<task-notification>");
+    const notice = textOf(lastOfRole(calls.at(-1).messages, "user"));
+    assert.match(notice, /<status>Done<\/status>/);
+    const result = JSON.parse(notice.match(/<result>([\s\S]*?)<\/result>/)[1]);
+    assert.deepEqual(result.failed, []);
+    assert.deepEqual(result.findings, [
+      { question: "scope", ...finding("scope") },
+      { question: "cases", ...finding("wrong") },
+    ]);
   });
 });

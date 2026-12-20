@@ -46,6 +46,8 @@ jobs:
         run: node --test tests/hooks/merge.test.mjs
       - name: Run the tests of the script that prints the user's messages
         run: node --test tests/hooks/user-messages.test.mjs
+      - name: Run the tests of the script that adds a worktree for an issue
+        run: node --test tests/hooks/worktree.test.mjs
       - name: Run the pi extension's tests
         run: node --test tests/pi/extension.test.mjs
       - name: Run the pi extension in a real pi session
@@ -74,7 +76,7 @@ jobs:
       - name: Check how the added sentences start
         env:
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
-        run: python3 plugins/wf/scripts/gh-prose-check.py --diff-mechanical . "$BASE_SHA"
+        run: python3 plugins/nvl/scripts/gh-prose-check.py --diff-mechanical . "$BASE_SHA"
 
   judge:
     # The judge's verdicts on the same text vary between runs, so this job must
@@ -128,5 +130,5 @@ jobs:
           # checks the commit message before the commit, as CONTRIBUTING.md says.
           # The short-lived token reaches only this one process.
           ANTHROPIC_AUTH_TOKEN="$ACCESS" \
-            python3 plugins/wf/scripts/gh-prose-check.py --diff . "$BASE_SHA" |
+            python3 plugins/nvl/scripts/gh-prose-check.py --diff . "$BASE_SHA" |
             tee -a "$GITHUB_STEP_SUMMARY"

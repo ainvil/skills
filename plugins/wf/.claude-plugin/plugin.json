@@ -1,8 +1,0 @@
-{
-  "name": "wf",
-  "description": "Git and GitHub workflow, with R support, a CRAN release and the writing and code habits: fix, debug, work, commit, check, pr, review, merge, release, report, feature, bootstrap, triage, audit, writing, contribute",
-  "author": {
-    "name": "Nicolas Bennett"
-  },
-  "license": "MIT"
-}

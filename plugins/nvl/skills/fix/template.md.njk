@@ -1,0 +1,321 @@
+{% block intro %}
+The flow composes other skills:
+
+```
+/fix → /audit issue → /work create + add → implement → /commit → review → departures → /pr
+```
+
+The workflow for an issue is then `/fix`, and `/merge` once the user asks for it.
+
+Every fix runs in an isolated work environment from `/work`.
+There is no in-place mode: even a one-line edit goes through `/work`.
+
+A fix is one PR, as "One PR per session" in `/work` says.
+
+Ask every question in this skill in plain text, as the last line of the message.
+If the user asks for more context, give it as prose and restate the question the same way.
+{% endblock %}
+
+{% block resolve %}
+## 1. Resolve the issue and the repo
+
+{% set r = project.repos %}
+{% set multi = "<repo>" in r.checkout %}
+Run from the main checkout of the repo the fix lands in.
+{% if multi or not r.checkout %}
+If the working directory is the workspace root or a worktree, ask which repo to work in and `cd` to its main checkout first.
+{% endif %}
+{% if r.checkout %}
+
+{% if multi %}
+Each repo is {{ "an R package" if project.language == "r" else "a repo" }} with its main checkout at `{{ r.checkout | replace("<repo>", "<pkg>") }}/`{% if r.owners | length == 1 %}; the repos live under `{{ r.owners[0] }}/`, the owner to transfer an issue to{% endif %}.
+{% else %}
+The main checkout is at `{{ r.checkout }}`{% if r.owners | length == 1 %}, a repo under `{{ r.owners[0] }}/`{% endif %}; run from there.
+{% endif %}
+{% if r.owners | length > 1 %}
+The repos live under {% for o in r.owners %}`{{ o }}/`{{ " and " if loop.revindex == 2 else (", " if not loop.last) }}{% endfor %}; an issue is transferred only between repos of one owner.
+{% endif %}
+{% endif %}
+{% for c in r.read_only %}
+
+`{{ c.path }}` is a read-only clone of `{{ c.upstream }}`{% if c.about %}, there to read {{ c.about }}{% endif %}.
+A root cause there is filed upstream with `/report`, and this issue keeps whatever workaround belongs here; a change you make to that repo itself goes through your fork, which `/pr` sets up.
+{% endfor %}
+
+If the line "Fix GitHub issue … end-to-end" above names no issue, list the five most recent open issues and ask which one to fix:
+
+```sh
+gh issue list --state open --limit 5 --json number,title,blockedBy \
+  --jq '.[] | "#\(.number) \(.title)\([.blockedBy.nodes[] | select(.state == "OPEN") | "#\(.number)"] | if length > 0 then " (waits on \(join(", ")))" else "" end)"'
+```
+
+Mark each issue that waits on an open issue, so that the user picks one that can be built now.
+
+Strip a leading `#` and read the issue:
+
+```sh
+N=<issue-number>
+gh issue view "$N" --json number,title,state,body,url,labels,comments,blockedBy,parent,subIssues
+```
+
+**An issue that waits on an open issue** cannot be built yet: its base lacks the change it needs.
+If `blockedBy` lists an issue whose state is `OPEN`, or if the body or a comment says that this issue waits on another open issue, follow "When another issue blocks the fix" below.
+
+**An issue with open children** (`subIssues`) is not built itself: each child is a PR of its own.
+Do not go on with it after these steps:
+
+1. Read what each open child waits on, with `gh issue view <the child's url> --json blockedBy`.
+2. Offer a session for each child that no open issue blocks, as "Offer a session for another issue" below says.
+3. Name the other children, with what each waits on.
+
+**An issue with a `parent`** may rest on decisions that only the parent states.
+Read the parent with `gh issue view <the parent's url> --json body,comments`: its decisions hold for this issue too.
+
+**A session that has already opened a PR for another issue** does not fix this one, even if that PR has merged.
+Offer a new session for this issue, as "Offer a session for another issue" below says, and stop.
+Go on here only if the user explicitly asks to fix the issue in this session; `/fix <n>` alone does not ask for that.
+
+If no issue exists yet, because the user described the work without a number, create one with a short title and a body of one or two lines, then continue with its number.
+If the issue is closed, say so and confirm before continuing.
+
+**An issue that says it is a spike** ends with a result, not a PR.
+Create an env with `/work create`, and build or measure in its scratch directory what the issue asks.
+Post the result as a comment on the issue, and stop there.
+Another session takes up the result when it works on the page that the issue links.
+
+{% if project.integration_branches %}
+**The base branch** is the default branch for most issues.
+Some issues belong to a rewrite: those with a rewrite's label, or a footer that opens with "Branch from `<base>`".
+Such an issue is built on the rewrite's integration branch.
+Render the guide to such an issue now, and follow it for the base, the setup on that branch and what to do once the PR is ready:
+
+```sh
+"{{ skill_dir }}/../../scripts/render-skill.sh" "{{ skill_dir }}" references/rewrite.md.njk
+```
+{% if project.integration_branches.guide %}
+Then read the project's own guide, `{{ project.integration_branches.guide }}`, which adds to it.
+{% endif %}
+{% else %}
+**The base branch** is the repo's default branch: every fix is built on it.
+{% endif %}
+Name the base when you sum up the issue, so that a wrong one is caught before anything is built.
+
+**The issue must live in the same repo as the fix.**
+If a comment, your reading or a repro puts the root cause in another repo, at this step or later, follow [references/transfer.md](references/transfer.md) before you go on.
+
+**Check for prior work:**
+
+```sh
+gh pr list --search "$N in:body" --state all --json number,url,state,headRefName
+git ls-remote --heads origin "${N}-*"
+```
+
+and `/work list` for a local env whose branch starts with `${N}-`; the env's id need not contain the number, so `/work info <id>` on a candidate shows its branches.
+
+- **An env exists:** a previous session provisioned this work, and the env is that session's.
+  Ask the user whether to adopt it, as the `task-env-isolation` rule says.
+  With their yes, run `/work continue <id>`, skip step 3, and follow the briefing: `cd` into the worktree it reports and pick up at the step it indicates.
+- **An open PR or a matching remote branch exists, but no env:** skip step 3 and work on that branch, in a worktree that `/work` sets up for it.
+  Do not duplicate.
+  If a worktree holds the branch already, ask before you use it, as for an env.
+{% endblock %}
+
+{% block question %}
+## 2. Question the issue, then go ahead or ask
+
+If the repo's `CLAUDE.md` is not in your context yet, read it in full, with each file that it tells you to read before a change.
+A session that started in a folder above the repo does not load the repo's `CLAUDE.md`.
+
+Read the body, the comments and the pages that they link, and question the issue before you plan the fix.
+An issue often links the precedent or the evidence for its request, so do not call a part of the request unneeded before you have read what it links.
+Before you form your own plan, have two subagents audit the issue:
+
+```
+/audit issue <N> <owner>/<repo> <main checkout>
+```
+
+One asks whether the issue asks for the right thing, the other whether the fix would solve the problem.
+They only read, so check a finding in the code before you act on it.
+Skip the audit only for an issue whose change is fixed by its text and touches no design: a typo, a wording, a one-line bug whose fix the issue names.
+Say that you skip it and why.
+
+Then question it yourself.
+Is the request reasonable?
+Does it propose the right kind of fix, in the right place?
+An issue or a page asking for something does not make it needed: ask who reads it and what they would do without it.
+
+Then act on what you and the audit found.
+A finding that changes the request is a concern, or a reason to depart, as below; name the finding in the question or in the PR body.
+A finding you disagree with needs no word.
+
+
+- **No concerns, and a plan you are confident in:** go ahead without asking.
+- **A good reason to depart from what the issue proposes:** depart without asking.
+  Name the departure and its reason in the PR body, as `/pr` describes, so that the review can weigh it.
+  A departure that makes the change cost more than the issue assumed, such as code of the repo's own in place of a tool the issue proposes, is a concern about the issue instead: put its gain and the new cost to the user before building it.
+- **A concern about the issue, or no clear way to proceed:** stop and ask **one** concrete question, not a list, and wait for the reply.
+  Unclear scope, missing context and several approaches that seem equally good are such cases.
+  If the question is about your plan, first describe the plan in a few plain sentences: what the code will store, where it stores it, and what reads it.
+{% endblock %}
+
+{% block setup %}
+## 3. Set up the work env
+
+Skip this step if you resumed an env in step 1, or took over an existing branch.
+
+Pick a branch name, which is also the env's id: `<N>-<word>[-<word>]`, derived from the issue title, with no generic filler (`fix`, `bug`, `update`).
+Examples: `42-proxy-timeout`, `219-admin-users`.
+The name is deliberate: keep it even if `/commit`'s settings would rename a branch.
+
+```
+/work create <ID>
+/work add <ID> <repo> <ID>            # base is the default branch
+/work add <ID> <repo> <ID> <BASE>     # another base from step 1
+```
+
+The script fetches, and branches from the base on `origin`, so leave the main checkout as it is.
+{% if project.integration_branches %}
+The guide from step 1 says what else another base needs.
+{% endif %}
+
+**An issue that builds on an unmerged change elsewhere**, such as a sibling issue of the same plan, still gets its own env.
+Get that change into this env the way `/work` describes for a dependency at a branch, never by adding to the env it lives in, which belongs to another session.
+{% include "lang/" + project.language + "/fix/dependency.njk" ignore missing %}
+
+**No push access** to the repo: branch as usual; `/pr` notices the missing access and pushes to your fork, and `/merge` does not apply, since a maintainer lands the PR.
+{% endblock %}
+
+{% block implement %}
+## 4. Implement
+
+If the issue reports a failure and does not show its cause, run `/debug` first.
+
+Make the smallest change that solves the issue.
+Do not add an option, a helper, a test or a clean-up that the issue does not need.
+This limits only what the change covers, not how well it is built.
+Within what the issue needs, follow the `recommendations` rule to choose between a smaller and a sounder design.
+
+When the bug has a repro, write the test that reproduces it before you change the code:
+
+1. Write the test.
+2. Run it on the unfixed code, and watch it fail for the reason that the issue describes.
+3. Fix the code, and run the test again: it passes now.
+
+A test that passes on the unfixed code does not reproduce the bug, so rewrite it until it fails.
+If no test can reach the bug, reproduce it by hand before the fix.
+
+Edit inside the env's worktree.
+Every other file the fix produces (repro scripts, logs, drafts) goes in the env's scratch directory, as "Scratch space" in `/work` says.
+When other code must see the change through an installed build, install it into the env as `/work` describes.
+Iterate as needed; the project's checks run in `/commit`, which refuses to commit through a failure.
+{% include "lang/" + project.language + "/fix/implement.njk" ignore missing %}
+{% if project.ui_check %}
+
+Verify a UI change (templates, CSS, frontend behaviour) in the running app before shipping: {{ project.ui_check }}.
+{% endif %}
+
+### Findings outside the issue
+
+When something outside the issue surfaces mid-fix, such as a pre-existing bug that CI exposes, file an issue for it with `/report` rather than fixing it here.
+
+One exception is a fix this PR needs to pass, in this PR's own repo.
+Keep it here, file the issue, and add `Fixes #<new>` below `Fixes #<N>` in the PR body, so that one merge closes both.
+
+The other exception is the same defect at another place in this PR's own repo.
+The issue names one place, but the defect can sit at others too, such as other calls of the function whose value the fix now checks.
+Before the first commit, search the repo for the function, the generic or the value that the fix changes.
+Have a subagent do a search this wide{% include layer_file("search-subagent.njk") %}, and have it return the files and lines, not their contents.
+Fix each place the same way, with a test, and name them in the PR body as a departure from the issue.
+A different defect, even in the same file, is still a follow-up.
+
+A change the fix needs in another repo has no such exception, however small.
+File the issue in that repo with `/report`, then follow "When another issue blocks the fix" below.
+{% endblock %}
+
+{% block blocked %}
+## When another issue blocks the fix
+
+This applies at any step, as soon as you find that the fix needs the change of another open issue first.
+An order that merely looks tidy does not block the fix.
+
+1. **Link the two issues**, without asking, unless `blockedBy` already lists the blocker:
+
+   ```sh
+   gh issue edit "$N" --add-blocked-by <number, or URL for another repo>
+   ```
+
+   If GitHub refuses the link, tell the user.
+2. **Look for work on the blocker**: an open PR that closes it, or a remote branch that starts with its number.
+3. **Tell the user** which issue blocks the fix and what the fix needs from it, then ask one question and wait:
+   - **Nobody works on the blocker yet:** ask whether to fix it now, in a session of its own.
+     Name the issue and its repo in the question.
+   - **A PR or a branch exists:** ask whether to wait for it or to build on that branch, as step 3 describes for an unmerged change elsewhere.
+   - **The blocker is in a repo that the user does not maintain:** ask whether to wait or to work around it here.
+
+   If a part of the fix does not depend on the blocker, say that you can ship that part now.
+
+After a yes to a session, start it for the blocker as "Offer a session for another issue" below says.
+Give what this issue needs from the blocker as the reason.
+
+This session never fixes the blocker itself.
+The fix goes on once the blocker's PR has merged.
+{% endblock %}
+
+{% block new_session %}
+## Offer a session for another issue
+
+{% include layer_file("new-session.njk") %}
+{% endblock %}
+
+{% block review_change %}
+## 5. Review the change
+
+Once the change is committed, review the whole branch before the PR opens, so that CI runs once, on the change as it stays.
+
+1. **Review it** as [references/review-change.md](references/review-change.md) describes, with the base from step 1.
+2. **Settle the departures**, without waiting to be asked, as [references/departures.md](references/departures.md) describes.
+   Take to the user, one at a time, only those that need their judgement.
+{% endblock %}
+
+{% block ship %}
+## 6. Ship
+
+Run `/pr` from inside the worktree once the user has settled every departure that needs their judgement.
+It opens the PR ready for review, with the departures in its body, and watches CI.
+The `Fixes #<N>` trailer is wired from the branch name.
+
+If CI fails, `/pr` says how to fix it.
+Read the diff of such a fix yourself instead of auditing again, and bring the body's departures up to date if the fix changes them.
+
+Leave the closing link to `/merge`: do not check whether GitHub linked the trailer, and never patch the body when it has not.
+
+Report the PR once CI is green, with the departures in a line.
+{% if project.integration_branches %}
+For a rewrite's PR, the rewrite's guide, read in step 1, says what follows.
+{% endif %}
+Merging is not one of this skill's steps: the user decides on it.
+End the report with one question, "Merge #<PR>?", as the last line, and stop.
+A yes to that question is the user asking to merge this PR: run `/merge <PR>`.
+The `/merge` skill lands the PR, updates the main checkout, and cleans the env with `/work clean` once its last PR has landed.
+{% endblock %}
+
+{% block on_the_branch %}
+## Already on the branch?
+
+If the working directory is already the env's worktree and the PR exists, skip steps 1 to 3.
+If this session did not create that env, ask first, as in step 1.
+{% endblock %}
+
+{% block session_title %}
+{% if titles %}
+## Session title
+
+{% set stage = "Fix <repo>#<issue>: [1/8] exploring" %}
+{% include layer_file("stage.njk") %}
+
+Stage 1 once the issue is resolved, or `scope?` instead when you have to ask the user something before starting.
+Set it to 2 `building` while you implement and review, and to 3 `PR open` once `/pr` has run.
+While a departure waits on the user's judgement, the title is `departures?`.
+The later stages belong to `/pr` and `/merge`{% if project.integration_branches %}, unless the rewrite's guide says otherwise{% endif %}.
+{% endif %}
+{% endblock %}
