@@ -46,7 +46,7 @@
 //   models         the model of each tier in ../models.yml, as
 //                  models.standard. Under Claude Code it is Claude Code's
 //                  alias (sonnet). Under pi it is the model that the
-//                  extension resolved ($AINVIL_MODELS), or "" if there is none.
+//                  extension resolved ($NVL_MODELS), or "" if there is none.
 //                  The user's user.models pins a tier.
 // and one filter: home, which turns a leading ~ into $HOME for shell code.
 //
@@ -209,7 +209,7 @@ async function loadModels() {
   const { loadTiers, TIERS } = await import("./models.mjs");
   const tiers = await loadTiers();
   let resolved = {};
-  try { resolved = JSON.parse(process.env.AINVIL_MODELS || "{}"); } catch { resolved = {}; }
+  try { resolved = JSON.parse(process.env.NVL_MODELS || "{}"); } catch { resolved = {}; }
   const pinned = context.user.models || {};
   return Object.fromEntries(TIERS.map((t) => [t, pinned[t]
     || (context.frontend === "pi" ? resolved[t] || "" : (tiers[t] || {}).claude || "")]));

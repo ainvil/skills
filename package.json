@@ -1,11 +1,11 @@
 {
   "name": "ainvil",
   "private": true,
-  "description": "The ainvil plugin as a pi package: its extension runs the plugin's hooks and renders its skills; the Claude Code plugin lives in plugins/ainvil",
+  "description": "The nvl plugin as a pi package: its extension runs the plugin's hooks and renders its skills; the Claude Code plugin lives in plugins/nvl",
   "type": "module",
   "pi": {
-    "extensions": ["./plugins/ainvil/pi/extension.js"],
-    "skills": ["./plugins/ainvil/skills"]
+    "extensions": ["./plugins/nvl/pi/extension.js"],
+    "skills": ["./plugins/nvl/skills"]
   },
   "dependencies": {
     "nunjucks": "3.2.4",

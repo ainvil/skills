@@ -42,7 +42,7 @@ The agent reads a comment or a deny reason as it reads a skill, so their prose m
 Draft the commit message into a file outside the worktree first, then run:
 
 ```sh
-python3 plugins/ainvil/scripts/gh-prose-check.py --diff . origin/main <message file>
+python3 plugins/nvl/scripts/gh-prose-check.py --diff . origin/main <message file>
 ```
 
 It checks every line that the change adds, committed or not, and the commit message.

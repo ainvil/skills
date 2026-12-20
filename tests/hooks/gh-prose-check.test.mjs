@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const plugin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../plugins/ainvil");
+const plugin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../plugins/nvl");
 const script = path.join(plugin, "scripts/gh-prose-check.py");
 const finding = { habit: "event-actor", sentence: "The upload's failure removes the draft.", rewrite: "If the upload fails, the chat removes the draft." };
 const verdict = (...findings) => ({ is_error: false, structured_output: { findings } });
@@ -22,7 +22,7 @@ const comment = 'gh issue comment 3 --body "The parser now reads empty files."';
 // this answer. The field judged is the text that the judge got, and posted
 // what the fake gh got, each null if it did not run.
 function run(command, answer = verdict(), { files = {} } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ainvil-prose-test-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nvl-prose-test-"));
   const read = (name) => (fs.existsSync(path.join(dir, name)) ? fs.readFileSync(path.join(dir, name), "utf8") : null);
   fs.writeFileSync(path.join(dir, "answer"), JSON.stringify(answer));
   fs.writeFileSync(path.join(dir, "claude"), `#!/bin/sh
@@ -206,7 +206,7 @@ test("the draft check exits 2 on a file that it cannot read, and does not read s
 });
 
 test("the SessionStart hook puts the stand-in first on PATH once", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ainvil-prose-path-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nvl-prose-path-"));
   const envFile = path.join(dir, "env.sh");
   for (let i = 0; i < 2; i++) spawnSync("python3", [script, "--path"], { env: { ...process.env, CLAUDE_ENV_FILE: envFile } });
   const r = spawnSync("bash", ["-c", `. '${envFile}'; . '${envFile}'; printf '%s' "$PATH"`], { encoding: "utf8" });
@@ -216,7 +216,7 @@ test("the SessionStart hook puts the stand-in first on PATH once", () => {
 });
 
 test("the real gh runs if PATH holds the stand-ins of two copies of the plugin", () => {
-  const copy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ainvil-prose-copy-")), "ainvil");
+  const copy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "nvl-prose-copy-")), "nvl");
   fs.cpSync(plugin, copy, { recursive: true, filter: (f) => path.basename(f) !== "node_modules" });
   // Without a timeout, two stand-ins that call each other would hang the test.
   const r = run(`PATH='${copy}/shims':"$PATH" timeout 20 ${comment}`);
@@ -225,7 +225,7 @@ test("the real gh runs if PATH holds the stand-ins of two copies of the plugin",
 });
 
 test("the diff check stops before the judge when the case check finds something", () => {
-  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "ainvil-prose-diff-"));
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "nvl-prose-diff-"));
   const git = (...a) => spawnSync("git", ["-C", repo, ...a], { encoding: "utf8" });
   git("init", "-q");
   git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base");
@@ -249,7 +249,7 @@ function runDiff(text, ...answers) {
 // Does the same in the mode that the caller gives, --diff or
 // --diff-mechanical. In --diff mode the caller can also give a commit message.
 function runCheck({ mode = "--diff", message }, text, ...answers) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ainvil-prose-diff-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nvl-prose-diff-"));
   const repo = path.join(dir, "repo");
   const git = (...args) => spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" });
   fs.mkdirSync(repo);
