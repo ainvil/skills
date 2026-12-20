@@ -222,4 +222,4 @@ contribute:
     clone:
       type: path
       default: ~/.cache/claude-skills/<repo>
-      description: The clone of the skills' source repo that /contribute works in, with <repo> for owner-name. It is made on first use and kept; each change gets a worktree of its own. A plugin linked in from a clone, or a marketplace added from a folder, works in that folder instead.
+      description: The clone of the skills' source repo that /contribute works in, with <repo> for owner-name. It is made on first use and kept; each change gets a task env of its own, with a worktree of this clone. If the user links in the plugin from a clone, or adds the marketplace from a folder, /contribute works in that folder instead.

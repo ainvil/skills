@@ -1,13 +1,14 @@
 #!/bin/bash
-# Adds a worktree for a change to the skills' source repo, for an open issue.
+# Makes a task env for a change to the skills' source repo, for an open issue.
 # Usage: worktree.sh <repo> <clone> <issue> <descriptor>
 # <repo> and <clone> are the values that source.sh prints. Makes the clone if
-# it is absent, fetches, and adds <clone>.worktrees/<issue>-<descriptor> on a
-# new branch of that name, from the repo's default branch. The checkout in
-# <clone> is never touched. Prints `worktree: <path>`, `branch: <name>` and
-# `base: origin/<default branch>`.
+# it is absent and fetches. Then the work skill's work.py creates the env
+# <issue>-<descriptor>, without a language, and adds a worktree of the clone
+# to it on a new branch of that name, from the repo's default branch. The
+# manifest records the clone, wherever it is. The checkout in <clone> is never
+# touched. Prints `env:`, `worktree:`, `scratch:`, `branch:` and `base:`.
 # Exits 1, with the reason on stderr, without an open issue, and makes nothing.
-# It also exits 1 if the branch or the worktree exists, and leaves both alone.
+# It also exits 1 if the env or the branch exists, and leaves both alone.
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
 usage="Usage: worktree.sh <repo> <clone> <issue> <descriptor>"
@@ -47,9 +48,21 @@ git rev-parse --resolve-git-dir "$clone/.git" >/dev/null 2>&1 ||
 git -C "$clone" fetch --quiet origin || die "Could not fetch origin in $clone."
 git -C "$clone" rev-parse --verify --quiet "refs/remotes/origin/$default" >/dev/null ||
   die "$clone has no origin/$default after a fetch. An earlier run may have stopped while it cloned."
-worktree="$clone.worktrees/$branch"
-git -C "$clone" worktree add --quiet --no-track -b "$branch" "$worktree" "origin/$default" ||
-  die "Could not add the worktree $worktree on a new branch $branch. If the branch or the worktree exists, an earlier run or another session made it, and this run has not changed it."
-echo "worktree: $worktree"
+
+# The work skill's script, found through the real path of this script. A skill
+# linked in from a clone reaches this script through a symlink.
+work="$(dirname "$(realpath "$0")")/../../work/scripts/work.py"
+git -C "$clone" show-ref --verify --quiet "refs/heads/$branch" &&
+  die "The branch $branch exists in $clone. An earlier run or another session made it, and this run has not changed it."
+created=$(python3 "$work" create "$branch") || exit 1
+env=${created##* created at }
+if ! added=$(python3 "$work" add "$branch" "${repo##*/}" "$branch" --clone "$clone"); then
+  # The env is this run's own, and empty.
+  rm -rf "$env"
+  die "Could not add a worktree of $clone to the env $branch, so the env is removed again."
+fi
+echo "env: $env"
+echo "worktree: $env/worktrees/${repo##*/}"
+echo "scratch: $env/scratch"
 echo "branch: $branch"
-echo "base: origin/$default"
+echo "base: $(printf '%s\n' "$added" | sed -n "s/.*, from '\(.*\)'\$/\1/p")"
