@@ -27,7 +27,7 @@ Every subcommand runs one script, `python3 {{ skill_dir }}/scripts/work.py{{ lan
 {% block layout %}
 ## Layout
 
-The workspace root is `~/projects` (the script reads `$WORK_WORKSPACE` when set).
+The workspace root, `<workspace>` below, is `{{ workspace }}`.
 It holds each repo's main checkout at `<workspace>/<repo>/`, and each env at `.tasks/<id>/`:
 
 ```

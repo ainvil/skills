@@ -1,14 +1,14 @@
 ## Where to run
 
-Run R **from the task root**, `{{ project.task_envs | home }}/$ID`, never from inside the worktree.
+Run R **from the task root**, `{{ task_envs | home }}/$ID`, never from inside the worktree.
 The task `.Rprofile` and `.Renviron` only load at the root: the first puts the task library first in `.libPaths()`, the second keeps R's temp files in the env's `scratch/`.
 From the worktree, R falls back to the global library, tests and lints run against stale installs, and temp files land in `/tmp`.
-When a result surprises you, check that `.libPaths()[1]` is `{{ project.task_envs }}/$ID/library`.
+When a result surprises you, check that `.libPaths()[1]` is `{{ task_envs }}/$ID/library`.
 
 The task library has to hold current sources for anything that resolves the package's symbols (`R CMD check`, dependent packages, lintr's `object_usage_linter`); reinstall after substantive changes:
 
 ```sh
 R CMD INSTALL --no-multiarch \
-  --library="{{ project.task_envs | home }}/$ID/library" \
-  "{{ project.task_envs | home }}/$ID/worktrees/$PKG"
+  --library="{{ task_envs | home }}/$ID/library" \
+  "{{ task_envs | home }}/$ID/worktrees/$PKG"
 ```

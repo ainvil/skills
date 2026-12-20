@@ -8,7 +8,7 @@ commands:
 
 # Task envs: stay inside your own
 
-A task env is a directory `{{ project.task_envs }}/<id>/` that `/work` creates for one task.
+A task env is a directory `{{ task_envs }}/<id>/` that `/work` creates for one task.
 Each one belongs to one task in flight and may hold uncommitted edits, unpushed commits, or a branch tip that has moved away from origin.
 You cannot tell from outside, so do not look.
 

@@ -1,7 +1,7 @@
 ## The gates
 
 ```sh
-cd "{{ project.task_envs | home }}/$ID"
+cd "{{ task_envs | home }}/$ID"
 export WT="worktrees/$PKG"
 GATES="{{ skill_dir }}/scripts/run-gates.sh"
 "$GATES" scratch/gates tests 'Rscript -e "testthat::test_local(Sys.getenv(\"WT\"))"'

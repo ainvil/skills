@@ -40,11 +40,6 @@ repos:
       default: []
       description: Clones that are there only to read, such as a dependency's source; a root cause there is filed upstream with /report.
 
-task_envs:
-  type: path
-  default: ~/projects/.tasks
-  description: The directory that holds /work's task envs, one per id.
-
 language:
   type: enum
   values: [r, other]

@@ -47,7 +47,9 @@ const settings = args.map((d) => path.resolve(d));
 // The variants besides each project's settings: the defaults in each front
 // end (for pi, with the environment that its extension gives the renderer),
 // and one profile per language layer, with a user config that names a
-// stage command, so that every layer renders at least once.
+// stage command, so that every layer renders at least once. The workspace
+// variant sets $WORK_WORKSPACE, and the check fails if a rendered text still
+// names the default root, ~/projects.
 const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "check-templates-")));
 const userConfig = path.join(tmpRoot, "user.yml");
 fs.writeFileSync(userConfig, "stage_command: ~/bin/session-stage\n");
@@ -60,6 +62,7 @@ const variants = [
   { name: "desktop", entry: "claude-desktop" },
   { name: "pi", entry: "", pi: true },
   ...[...new Set(langs)].map((l) => ({ name: `lang-${l}`, entry: "cli", profile: `language: ${l}\n`, user: userConfig })),
+  { name: "workspace", entry: "cli", profile: "language: r\n", workspace: "/srv/code" },
   ...settings.map((dir, i) => ({ name: `project-${i + 1}-${dir.split(path.sep).filter((c) => !["", "skill-config", ".claude", "claude", "files"].includes(c)).pop()}`, entry: "cli", dir })),
 ];
 const allSkills = fs.readdirSync(path.join(root, "plugins")).flatMap((p) => {
@@ -79,14 +82,15 @@ const references = (sk) => {
 
 const rulePlugins = fs.readdirSync(path.join(root, "plugins")).filter((p) => fs.existsSync(path.join(root, "plugins", p, "rules")));
 
+const defaultRoot = /(~|\$HOME)\/projects\b/;
 let failed = 0;
 const tmp = tmpRoot;
-for (const { name: variant, entry, profile, user, dir, pi } of variants) {
+for (const { name: variant, entry, profile, user, dir, pi, workspace } of variants) {
   const cwd = path.join(tmp, variant);
   fs.mkdirSync(path.join(cwd, ".claude"), { recursive: true });
   if (dir && !fs.existsSync(path.join(cwd, ".claude", "skill-config"))) fs.symlinkSync(dir, path.join(cwd, ".claude", "skill-config"));
   if (profile) { fs.mkdirSync(path.join(cwd, ".claude", "skill-config"), { recursive: true }); fs.writeFileSync(path.join(cwd, ".claude", "skill-config", "project.yml"), profile); }
-  const env = { ...process.env, CLAUDE_SKILLS_CEILING_DIR: tmpRoot, CLAUDE_CODE_ENTRYPOINT: entry, CLAUDE_SKILLS_USER_CONFIG: user || path.join(tmp, "no-user.yml"),
+  const env = { ...process.env, CLAUDE_SKILLS_CEILING_DIR: tmpRoot, CLAUDE_CODE_ENTRYPOINT: entry, WORK_WORKSPACE: workspace || "", CLAUDE_SKILLS_USER_CONFIG: user || path.join(tmp, "no-user.yml"),
     ...(pi ? { PI_CODING_AGENT: "true", NVL_MODELS: JSON.stringify({ light: "openai/gpt-6.1-terra", standard: "openai/gpt-6.2-sol", strong: "openai/gpt-6.2-astra" }) } : { PI_CODING_AGENT: "" }) };
   // The templates stay out of the copy: their rendered text goes in below.
   if (outDir) for (const sk of allSkills) fs.cpSync(sk, outSkill(variant, sk), { recursive: true, filter: (f) => !f.endsWith(".njk") });
@@ -111,6 +115,7 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
       problems.push("missing pi title tool or initial stage");
     }
     if (/RENDER FAILED|could not run|unrendered|renderer failed|template failed|failed to render|has no reference/.test(out)) problems.push("renderer did not run");
+    if (workspace && defaultRoot.test(out)) problems.push("names ~/projects, not the workspace root");
     if (/were not applied/.test(out)) problems.push(out.split("\n")[0].slice(0, 200));
     if (/^> \*\*ERROR/m.test(out)) problems.push("above the size limit");
     const profileNote = out.match(/^> The project profile, .*has problems.*\n((?:> - .*\n)+)/);
@@ -205,6 +210,7 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
       [...text.matchAll(/^(?:Project rule|Rule) `([^`]+)`/gm)].forEach((m) => commandSeen.add(m[1]));
       if (text.length >= 10000) problems.push(`command rules for ${command} have ${text.length} characters, at or above the cap of 10000`);
       if (!project && /\{%|%\}|\{\{|\}\}/.test(text)) problems.push(`command rules for ${command} have leftover template tags`);
+      if (workspace && defaultRoot.test(text)) problems.push(`command rules for ${command} name ~/projects, not the workspace root`);
     }
     const unseenCommand = commandRules.filter((r) => !commandSeen.has(r));
     if (unseenCommand.length) problems.push(`command rules never injected for a probe command: ${unseenCommand.join(" ")}`);

@@ -17,7 +17,7 @@ The issue asks for a short "Checks" section in the agent file that names the com
 Run the gates from the worktree, through the script:
 
 ```sh
-cd "{{ project.task_envs | home }}/$ID/worktrees/$PKG"
+cd "{{ task_envs | home }}/$ID/worktrees/$PKG"
 GATES="{{ skill_dir }}/scripts/run-gates.sh"
 "$GATES" ../../scratch/gates tests 'pytest -q --tb=short' lint 'ruff check .'
 ```

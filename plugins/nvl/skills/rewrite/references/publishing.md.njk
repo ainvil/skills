@@ -12,7 +12,7 @@ To land it is to merge the PR, or to queue it if the repo has a merge queue, aft
 
 ```sh
 ENV=rewrite-<ID with dashes>   # the env, as in Starting
-SCRATCH={{ project.task_envs | home }}/$ENV/scratch
+SCRATCH={{ task_envs | home }}/$ENV/scratch
 REPO={{ v.pages }}
 PAGES="$SCRATCH/${REPO#*/}"
 [ -d "$PAGES" ] || git clone -q "https://github.com/$REPO.git" "$PAGES"
@@ -54,7 +54,7 @@ A wiki's own repo does not take pull requests, so the commit lands directly.
 
 ```sh
 ENV=rewrite-<ID with dashes>   # the env, as in Starting
-SCRATCH={{ project.task_envs | home }}/$ENV/scratch
+SCRATCH={{ task_envs | home }}/$ENV/scratch
 REPO={{ v.pages }}
 PAGES="$SCRATCH/${REPO#*/}"
 [ -d "$PAGES" ] || git clone -q "https://github.com/$REPO.git" "$PAGES"

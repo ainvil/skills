@@ -85,7 +85,8 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
   the session's title. The renderer also gives templates `frontend`
   (desktop, cli, pi or other, from `$CLAUDE_CODE_ENTRYPOINT` or
   `$PI_CODING_AGENT` unless the user config names one), `setup_dir`,
-  `setup_file(rel)`, `titles` and `models`.
+  `setup_file(rel)`, `titles` and `models`, and the directories `workspace` and
+  `task_envs`, which follow `$WORK_WORKSPACE`.
 
 - **Check before committing:** `node tools/check-templates.mjs
   [<skill-config dir>...]` renders every templated skill with the defaults

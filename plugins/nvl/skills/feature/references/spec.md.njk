@@ -1,6 +1,6 @@
 {% set specs = project.specs.repo or "<owner>/<repo>" %}
 {% set category = project.specs.category %}
-{% set scratch = (project.task_envs | home) + "/<id>/scratch" %}
+{% set scratch = (task_envs | home) + "/<id>/scratch" %}
 # Specs
 
 A spec is the body of one discussion in the `{{ category }}` category of `{{ specs }}`'s Discussions.
