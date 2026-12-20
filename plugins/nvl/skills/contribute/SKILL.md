@@ -2,7 +2,7 @@
 name: contribute
 description: Use when a skill, rule, hook or habit catalogue of these plugins should change for every project, as in "fix the commit skill", "the pr skill should also …", "make this a change to the skills" or "send this upstream to the skills repo"; when the `audit` or `writing` skill hands over an addition to its general catalogue; or for `/contribute`.
 argument-hint: "[what to change]"
-allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/source.sh" *)
+allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/source.sh" *), Bash("${CLAUDE_SKILL_DIR}/scripts/worktree.sh" *)
 ---
 
 # Contribute
@@ -33,6 +33,7 @@ So check two things before you change anything:
   An idea that a skill could be better, with no failure behind it, does not.
 - **Nobody has proposed the idea before.**
   Search the source repo's open and closed issues and PRs for it, with `gh search issues --repo <repo> "<keywords>"` and `gh search prs --repo <repo> "<keywords>"`.
+  An open issue that covers the change is the one that step 2 uses.
   An issue closed as "not planned" holds an idea that was turned down, and its comments give the reason.
   Do not propose that idea again unless the failure is new, and then say what changed.
 
@@ -50,7 +51,22 @@ The test is the "What goes where" section of the source repo's `CLAUDE.md`: no p
 A difference between projects that is a value but has no profile key yet is a change here: the new key, with its default, goes to the source repo, and the project's value to its profile.
 If the change could go either way, ask the user.
 
-## 2. Hand the change to a subagent
+## 2. File the issue
+
+Every change needs an open issue in the source repo before the work on it starts, also when you make the change yourself in step 3.
+The script that adds the worktree stops without one.
+If the search above found an issue, use it, and post what it lacks as a comment.
+Otherwise file one.
+Follow the `report` skill for either post.
+The issue holds these parts:
+
+- The failure: what ran, what the skill, rule or hook did, and what was expected instead
+- What it should do instead, with any wording that the user agreed to, word for word
+- The skill, rule, hook or file that the change concerns, as far as you know it
+
+The source repo is public, so describe the failure in general terms, without the project's name, data or links.
+
+## 3. Hand the change to a subagent
 
 The edit, the checks and the PR fill the context of whoever makes them, so a fresh subagent does that work.
 Make the change yourself, by following [references/making-the-change.md](references/making-the-change.md), in two cases only:
@@ -61,15 +77,10 @@ Make the change yourself, by following [references/making-the-change.md](referen
 Otherwise do not read that file.
 Write a brief with these parts:
 
-- The failure: what ran, what the skill, rule or hook did, and what was expected instead
-- What it should do instead
-- The skill, rule, hook or file that the change concerns, as far as you know it
-- Any wording that the user agreed to, word for word
-- The number of the issue in the source repo, if there is one
+- The number of the issue
+- Anything that the subagent needs and the issue does not say
 - The `repo:` and `clone:` lines above
 - The project's settings directory, if the change touches a template that the project overrides or a profile key that it sets
-
-The source repo is public, so describe the failure in general terms, without the project's name, data or links.
 
 Start a `general-purpose` subagent with the Agent tool.
 Its prompt is the brief, and before it this sentence: "Read `${CLAUDE_SKILL_DIR}/references/making-the-change.md` in full, and follow it to make the change below."
@@ -79,10 +90,10 @@ The subagent cannot ask the user, and it does not run the code audit.
 It stops and returns to you in either case:
 
 - **It has a question:** ask the user, and continue the subagent with the answer.
-- **The change holds code:** run `/audit change <diff> <worktree> <repo> [<issue>]` with the diff and the worktree that it names, and continue the subagent with the findings, or with the word that there are none.
+- **The change holds code:** run `/audit change <diff> <worktree> <repo> <issue>` with the diff and the worktree that it names, and continue the subagent with the findings, or with the word that there are none.
   If the audit names a question in `failed`, pass that on too.
 
-## 3. Report the PR
+## 4. Report the PR
 
 Tell the user the PR's link, the review that each part of the change got, and each finding that the subagent left, with its reason.
 Say that the change reaches the project with its next plugin update once the PR is merged.
