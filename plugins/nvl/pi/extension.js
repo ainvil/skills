@@ -32,9 +32,10 @@
 //
 // Under pi-claude-bridge's provider, a Claude Code process answers the
 // model's calls, and the plugin's own SessionStart hooks in that process
-// inject the same rules. So the extension leaves the rules out of its
-// system-prompt section while the session's model comes from the bridge. The hooks still run, for their
-// other effects, such as the gh stand-in's line in CLAUDE_ENV_FILE. The
+// inject the same rules, if Claude Code's user settings enable the plugin.
+// So in that case the extension leaves the rules out of its system-prompt
+// section while the session's model comes from the bridge. The hooks still
+// run, for their other effects, such as the gh stand-in's line in CLAUDE_ENV_FILE. The
 // bridge's process gets pi's tools under mcp__ names. Its tool hooks'
 // matchers do not name these tools, and pi compacts by itself. So the
 // other hooks run only in this extension.
@@ -49,6 +50,18 @@ import { TOOLS } from "./tools.mjs";
 const SKILLS_DIR = path.join(pluginRoot, "skills");
 // The provider id of pi-claude-bridge.
 const BRIDGE_PROVIDER = "claude-bridge";
+
+// Whether Claude Code's user settings enable this plugin, from any
+// marketplace. The bridge's Claude Code process reads only the user's
+// settings, so only then do its hooks inject the rules.
+function claudeLoadsPlugin() {
+  try {
+    const dir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
+    const name = JSON.parse(fs.readFileSync(path.join(pluginRoot, ".claude-plugin", "plugin.json"), "utf8")).name;
+    const enabled = JSON.parse(fs.readFileSync(path.join(dir, "settings.json"), "utf8")).enabledPlugins || {};
+    return Object.entries(enabled).some(([key, on]) => on === true && key.startsWith(`${name}@`));
+  } catch { return false; }
+}
 
 function loadHooks() {
   try { return JSON.parse(fs.readFileSync(path.join(pluginRoot, "hooks", "hooks.json"), "utf8")).hooks || {}; }
@@ -222,7 +235,7 @@ export default function nvl(pi) {
   // switches the model, the next run uses the new one.
   pi.on("before_agent_start", (event, ctx) => {
     const sections = event.systemPromptOptions.sections;
-    if (ctx?.model?.provider === BRIDGE_PROVIDER) delete sections["nvl-plugin"];
+    if (ctx?.model?.provider === BRIDGE_PROVIDER && claudeLoadsPlugin()) delete sections["nvl-plugin"];
     else if (state.context) sections["nvl-plugin"] = state.context;
   });
 
