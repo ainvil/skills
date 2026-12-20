@@ -265,6 +265,26 @@ test("each bash call runs the lines that SessionStart hooks write to CLAUDE_ENV_
   assert.equal(blocked.input.command, "git push --force origin x");
 });
 
+// Under pi-claude-bridge, the bridge's Claude Code process injects the rules
+// with its own SessionStart hooks, so the section must not repeat them.
+test("under pi-claude-bridge's provider the section leaves out the rules, and the hooks still run", async () => {
+  const { emit, ctx } = fakePi({ provider: "claude-bridge" });
+  await emit("session_start", { reason: "startup" });
+  const section = async () => {
+    const event = { systemPromptOptions: { sections: {} } };
+    await emit("before_agent_start", event);
+    return event.systemPromptOptions.sections["wf-plugin"] || "";
+  };
+  assert.equal(await section(), "", "no rule text under the bridge");
+  const call = { toolName: "bash", toolCallId: "bridge-1", input: { command: "gh pr view 3" } };
+  await emit("tool_call", call);
+  assert.match(call.input.command, /plugins\/wf\/shims/, "the SessionStart hooks ran: the gh stand-in is on PATH");
+  ctx.model = { provider: "openai", id: "gpt-6.2-sol" };
+  assert.match(await section(), /Rule `writing`/, "the extension adds the rules again after a switch to another provider");
+  ctx.model = { provider: "claude-bridge", id: "claude-opus" };
+  assert.equal(await section(), "", "the extension leaves the rules out again after a switch back");
+});
+
 test("under pi the prose check judges with pi -p and the standard tier", async () => {
   const { spawnSync } = await import("node:child_process");
   const fake = path.join(scratch, "fake-pi");

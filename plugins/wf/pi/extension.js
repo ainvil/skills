@@ -29,6 +29,15 @@
 // renderer pick the pi harness. WF_MODELS holds the model of each tier
 // for the subagents, which run on another provider than the session's if
 // the user has one (see subagentModels in ../scripts/models.mjs).
+//
+// Under pi-claude-bridge's provider, a Claude Code process answers the
+// model's calls, and the plugin's own SessionStart hooks in that process
+// inject the same rules. So the extension leaves the rules out of its
+// system-prompt section while the session's model comes from the bridge. The hooks still run, for their
+// other effects, such as the gh stand-in's line in CLAUDE_ENV_FILE. The
+// bridge's process gets pi's tools under mcp__ names. Its tool hooks'
+// matchers do not name these tools, and pi compacts by itself. So the
+// other hooks run only in this extension.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -38,6 +47,8 @@ import { loadUserConfig, pluginRoot, subagentModels } from "../scripts/models.mj
 import { TOOLS } from "./tools.mjs";
 
 const SKILLS_DIR = path.join(pluginRoot, "skills");
+// The provider id of pi-claude-bridge.
+const BRIDGE_PROVIDER = "claude-bridge";
 
 function loadHooks() {
   try { return JSON.parse(fs.readFileSync(path.join(pluginRoot, "hooks", "hooks.json"), "utf8")).hooks || {}; }
@@ -207,8 +218,12 @@ export default function wf(pi) {
   pi.on("session_compact", (_event, ctx) => sessionStart("compact", ctx));
   pi.on("model_select", (_event, ctx) => resolveModels(ctx));
 
-  pi.on("before_agent_start", (event) => {
-    if (state.context) event.systemPromptOptions.sections["wf-plugin"] = state.context;
+  // The extension reads the model at the start of each run. After the user
+  // switches the model, the next run uses the new one.
+  pi.on("before_agent_start", (event, ctx) => {
+    const sections = event.systemPromptOptions.sections;
+    if (ctx?.model?.provider === BRIDGE_PROVIDER) delete sections["wf-plugin"];
+    else if (state.context) sections["wf-plugin"] = state.context;
   });
 
   pi.on("input", async (event, ctx) => {

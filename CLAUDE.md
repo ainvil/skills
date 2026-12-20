@@ -191,6 +191,13 @@ package. Nothing exists twice:
 
   A new hook works in pi without a change, as long as its matcher is
   `Bash`, `Read`, `Edit` or `Write`.
+  - Under pi-claude-bridge's provider, `claude-bridge`, the bridge's
+    Claude Code process injects the rules with the plugin's own
+    SessionStart hooks. The extension still runs those hooks, but leaves
+    their text out of the system prompt while the run's model is the
+    bridge's. The bridge's process gets pi's tools under `mcp__` names,
+    so the tool hooks in that process never fire. Pi compacts by itself. The
+    process renders without `WF_MODELS`, so a rule never uses `models`.
 - **Skills:** when the user types `/skill:<name>` or the model reads a
   SKILL.md, the extension does what Claude Code does with a skill. It
   strips the frontmatter, substitutes `${CLAUDE_SKILL_DIR}` and the
