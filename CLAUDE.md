@@ -85,8 +85,8 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
   the session's title. The renderer also gives templates `harness`,
   `frontend`, `layer_file(rel)`, `layer_has(rel)`, `titles` and `models`.
   The harness is claude or pi, from `$PI_CODING_AGENT`. The frontend is
-  claude, cli, zed or other, from `$CLAUDE_CODE_ENTRYPOINT`. The user
-  config can name either one.
+  claude, cli, herdr, zed or other, from `$HC_TERMINAL_SOCKET` or
+  `$CLAUDE_CODE_ENTRYPOINT`. The user config can name either one.
 
 - **Check before committing:** `node tools/check-templates.mjs
   [<skill-config dir>...]` renders every templated skill with the defaults
@@ -97,6 +97,9 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
   and its margin below the limit, and renders each skill's references the
   same way. It renders the rules as the hooks do, too, and
   fails on a part at the cap or a part without a hook entry.
+  The test `tests/render/pairs.test.mjs` renders every skill and rule
+  for each pair of harness and frontend, and fails on a tool or a command
+  that the pair does not have.
 - **Evals:** `plugins/wf/evals/<skill>/<case>/` holds cases in the format
   of `claude plugin eval`: a `prompt.md` and `graders/*.md`. Claude Code
   runs them with `claude plugin eval .` from `plugins/wf`, and pi with

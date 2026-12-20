@@ -37,10 +37,10 @@
 //                  tools: claude (Claude Code) or pi (the pi harness, whose
 //                  extension sets $PI_CODING_AGENT), or the one that
 //                  user.harness names
-//   frontend       where the person reads the session: claude (the Claude
-//                  desktop app, from $CLAUDE_CODE_ENTRYPOINT), cli, zed
-//                  (only from the user config) or other, unless
-//                  user.frontend names one
+//   frontend       where the person reads the session: herdr (from
+//                  $HC_TERMINAL_SOCKET), claude (the Claude desktop app, from
+//                  $CLAUDE_CODE_ENTRYPOINT), cli, zed (only from the user
+//                  config) or other, unless user.frontend names one
 //   layer_file(rel) the partial rel from the frontend's layer
 //                  (frontend/<frontend>/), else the harness's
 //                  (harness/<harness>/), else default/, as
@@ -216,7 +216,11 @@ function legacyUser(values) {
 }
 const detectHarness = () => process.env.PI_CODING_AGENT === "true" ? "pi" : "claude";
 const FRONTENDS = { "claude-desktop": "claude", cli: "cli" };
-const detectFrontend = () => FRONTENDS[process.env.CLAUDE_CODE_ENTRYPOINT] || "other";
+// Herdr runs any harness in its terminals, the Claude Code CLI included.
+// So the renderer detects herdr from its socket before it reads the
+// entrypoint.
+const detectFrontend = () => process.env.HC_TERMINAL_SOCKET ? "herdr"
+  : FRONTENDS[process.env.CLAUDE_CODE_ENTRYPOINT] || "other";
 const named = (v) => v && v !== "auto" ? v : "";
 // Each tier's model. Under Claude Code it is Claude Code's alias; under pi
 // it is the model that the extension resolved for the session's provider.

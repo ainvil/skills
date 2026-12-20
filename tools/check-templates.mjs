@@ -59,6 +59,7 @@ const variants = [
   { name: "defaults", entry: "cli" },
   { name: "desktop", entry: "claude-desktop" },
   { name: "pi", entry: "", pi: true },
+  { name: "pi-herdr", entry: "", pi: true, herdr: true },
   ...[...new Set(langs)].map((l) => ({ name: `lang-${l}`, entry: "cli", profile: `language: ${l}\n`, user: userConfig })),
   ...settings.map((dir, i) => ({ name: `project-${i + 1}-${dir.split(path.sep).filter((c) => !["", "skill-config", ".claude", "claude", "files"].includes(c)).pop()}`, entry: "cli", dir })),
 ];
@@ -81,12 +82,13 @@ const rulePlugins = fs.readdirSync(path.join(root, "plugins")).filter((p) => fs.
 
 let failed = 0;
 const tmp = tmpRoot;
-for (const { name: variant, entry, profile, user, dir, pi } of variants) {
+for (const { name: variant, entry, profile, user, dir, pi, herdr } of variants) {
   const cwd = path.join(tmp, variant);
   fs.mkdirSync(path.join(cwd, ".claude"), { recursive: true });
   if (dir && !fs.existsSync(path.join(cwd, ".claude", "skill-config"))) fs.symlinkSync(dir, path.join(cwd, ".claude", "skill-config"));
   if (profile) { fs.mkdirSync(path.join(cwd, ".claude", "skill-config"), { recursive: true }); fs.writeFileSync(path.join(cwd, ".claude", "skill-config", "project.yml"), profile); }
   const env = { ...process.env, CLAUDE_SKILLS_CEILING_DIR: tmpRoot, CLAUDE_CODE_ENTRYPOINT: entry, CLAUDE_SKILLS_USER_CONFIG: user || path.join(tmp, "no-user.yml"),
+    HC_TERMINAL_SOCKET: herdr ? path.join(tmp, "herdr.sock") : "",
     ...(pi ? { PI_CODING_AGENT: "true", WF_MODELS: JSON.stringify({ light: "openai/gpt-6.1-terra", standard: "openai/gpt-6.2-sol", strong: "openai/gpt-6.2-astra" }) } : { PI_CODING_AGENT: "" }) };
   // The templates stay out of the copy: their rendered text goes in below.
   if (outDir) for (const sk of allSkills) fs.cpSync(sk, outSkill(variant, sk), { recursive: true, filter: (f) => !f.endsWith(".njk") });
@@ -138,6 +140,8 @@ for (const { name: variant, entry, profile, user, dir, pi } of variants) {
     // The session-titles rule renders only when the session can set its title.
     const titles = entry === "claude-desktop" || Boolean(pi) || Boolean(user);
     if (plugin === "wf" && !project && /\bsession-titles\b/.test(summary) !== titles) problems.push(`session-titles rule ${titles ? "missing" : "present without a way to set the title"}`);
+    // The sessions rule renders only in a frontend that can reach other sessions.
+    if (plugin === "wf" && !project && /\bsessions\b/.test(summary) !== Boolean(herdr)) problems.push(`sessions rule ${herdr ? "missing" : "present without a way to reach other sessions"}`);
     const parts = summary.split("\n").filter((l) => /^part \d+:/.test(l));
     const pathParts = summary.split("\n").filter((l) => /^path part \d+:/.test(l));
     const hooks = JSON.parse(fs.readFileSync(path.join(root, "plugins", plugin, "hooks", "hooks.json"), "utf8")).hooks;

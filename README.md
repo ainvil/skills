@@ -87,7 +87,7 @@ What differs by language, release target, harness or frontend lives in `plugins/
 | `lang/<language>/` | `language` in the profile | the task env's provisioning (`env.R` for R's task library), the `check` gates, the language's parts of `work`, `fix`, `merge`, `review` and `rewrite`, and its path-scoped rules |
 | `release/<target>/` | `release.target` in the profile | the target's body of each `release` phase, its checklist and references |
 | `harness/<harness>/` | the harness, `claude` (Claude Code) or `pi`, detected from `$PI_CODING_AGENT` | for pi, how the session sets its title, and the tools that stand in for Claude Code's |
-| `frontend/<frontend>/` | the frontend, `claude` (the Claude desktop app), `cli`, `zed` or `other`, detected from `$CLAUDE_CODE_ENTRYPOINT` | how the session sets its title, links a file and starts a session for the user |
+| `frontend/<frontend>/` | the frontend, `claude` (the Claude desktop app), `cli`, `herdr`, `zed` or `other`, detected from `$HC_TERMINAL_SOCKET` for herdr and from `$CLAUDE_CODE_ENTRYPOINT` | how the session sets its title, links a file, starts a session for the user, and reaches the other sessions |
 | `default/` | a spot without a file in the frontend's layer or the harness's layer | the text for Claude Code outside the Claude desktop app |
 
 Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.schema.yml`](plugins/wf/user.schema.yml) for the available settings. Set `harness` or `frontend` if automatic detection gets it wrong. Under Zed, set `frontend: zed`. Set `models` to choose a model for a tier. Under pi, set `subagents.providers` to choose the providers that the subagents run on. Use `stage_command` to set the session title when you use neither the Claude desktop app nor pi.
@@ -101,6 +101,7 @@ The `wf` plugin also carries rules on these topics:
 - What proof a claim of done needs
 - How to watch CI
 - How to title a session by its stage
+- How to list, read and message the other sessions, in herdr
 - When to re-check for duplicate issues
 - What may go into public text
 - How to stay inside one's own task env

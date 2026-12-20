@@ -1,7 +1,7 @@
 # Glossary
 
 **Frontend**:
-Where the person reads a session and answers it, such as the Claude desktop app, a terminal or zed.
+Where the person reads a session and answers it, such as the Claude desktop app, a terminal, herdr or zed.
 The renderer's value `frontend` names it, and the renderer takes the layer `frontend/<frontend>/` for it.
 _Avoid_: front end, client
 

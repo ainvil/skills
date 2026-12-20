@@ -1,7 +1,7 @@
 // The test renders every skill, reference and rule of the wf plugin for each
 // pair of harness and frontend. It checks that the text names only the
 // mechanisms of the pair. Claude Code and pi never name each other's tools,
-// and only the Claude desktop app names its own tools.
+// only herdr names `hc`, and only the Claude desktop app names its own tools.
 // It also checks how a user config of each era names the pair.
 // The test needs the renderer's packages: run `npm ci` in plugins/wf first.
 // Then run `node --test tests/render/pairs.test.mjs`.
@@ -27,9 +27,11 @@ const TOOLS = {
   pi: [/SubagentWorkflow/, /`process` tool/, /`process (?:stop|list)`/, /notify\.onKilled/, /(?<!_)set_session_title/],
 };
 // The mechanisms of a frontend that has its own: the Claude desktop app's
-// tools.
+// tools, and herdr's commands. The commands of herdr reach every session in
+// herdr, whichever harness runs the session.
 const FRONTEND_TOOLS = {
   claude: [/mcp__ccd_/],
+  herdr: [/`hc (?:ls|read|send|wait)\b/],
 };
 const PI_MODELS = JSON.stringify({ light: "openai/l", standard: "openai/s", strong: "openai/x" });
 // Each pair, with the environment and the user config that give it.
@@ -38,6 +40,8 @@ const PAIRS = {
   "claude × cli": { env: { CLAUDE_CODE_ENTRYPOINT: "cli" } },
   "claude × zed": { env: { CLAUDE_CODE_ENTRYPOINT: "sdk-ts" }, user: "frontend: zed\nstage_command: ~/bin/session-stage\n" },
   "pi × other": { env: { PI_CODING_AGENT: "true", WF_MODELS: PI_MODELS } },
+  "pi × herdr": { env: { PI_CODING_AGENT: "true", WF_MODELS: PI_MODELS, HC_TERMINAL_SOCKET: "/run/herdr.sock" } },
+  "claude × herdr": { env: { CLAUDE_CODE_ENTRYPOINT: "cli", HC_TERMINAL_SOCKET: "/run/herdr.sock" } },
 };
 
 const skills = fs.readdirSync(path.join(plugin, "skills")).map((s) => path.join(plugin, "skills", s))
@@ -100,6 +104,17 @@ for (const name of Object.keys(PAIRS)) {
     const other = Object.entries(FRONTEND_TOOLS).filter(([f]) => f !== frontend).flatMap(([, res]) => res);
     assert.deepEqual(named(texts, other), []);
     for (const re of FRONTEND_TOOLS[frontend] || []) assert.ok(named(texts, [re]).length, `${re} names the frontend's own tool`);
+  });
+  const herdr = frontend === "herdr";
+  test(`${name} ${herdr ? "lists, reads and messages sessions with hc" : "has no sessions rule"}`, async () => {
+    const texts = await rendered(name);
+    const rules = Object.entries(texts).filter(([k]) => k.startsWith("rules part")).map(([, t]) => t).join("\n");
+    if (herdr) {
+      assert.match(rules, /Rule `sessions`/);
+      for (const c of ["ls", "read", "send", "wait"]) assert.match(rules, new RegExp(`\`hc ${c}\\b`));
+    } else {
+      assert.doesNotMatch(rules, /Rule `sessions`/);
+    }
   });
 }
 
