@@ -84,7 +84,7 @@ The procedure of `/audit run <id> <repo> [path]`.
    A candidate with no such input is not a finding, unless its habit's entry asks for other evidence.
    The script returns the findings that at least two subtasks report as `agreed`, the findings that only one reports as `once`, and what each subtask read as `coverage`.
 
-{% include setup_file("audit/run.njk") %}
+{% include layer_file("audit/run.njk") %}
 6. **Report.**
    Fetch the branch, and diff the base against the tip for the files that the findings cite:
 
@@ -130,4 +130,4 @@ The procedure of `/audit run <id> <repo> [path]`.
 
 ## Offer a session for each issue
 
-{% include setup_file("new-session.njk") %}
+{% include layer_file("new-session.njk") %}

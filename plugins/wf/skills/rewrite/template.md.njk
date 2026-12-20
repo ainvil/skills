@@ -249,7 +249,7 @@ The index script checks a stage word against the page and prints the title, as `
 ```
 
 {% set stage = "<the title it prints>" %}
-{% include setup_file("stage.njk") %}
+{% include layer_file("stage.njk") %}
 
 The words are `drafting` while you write, `questions?` while a question waits on the user, the page's state once the page shows it on the default branch, and a state with `?` while you ask the user for that move: `settled?`, `implementing?`, `closed?`, `done?` or `dropped?`.
 A page in review waits on the user without one.

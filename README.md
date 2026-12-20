@@ -1,6 +1,8 @@
 # skills
 
-A Claude Code plugin, `wf`, for working on code with an agent: a git and GitHub workflow, with what differs by language, release target and front end in layers that config picks, and two catalogues of habits that agents fall into, one for code and one for prose.
+The `wf` plugin is a Claude Code plugin for working on code with an agent.
+It holds a git and GitHub workflow, and two catalogues of habits that agents fall into, one for code and one for prose.
+What differs by language, release target, harness and frontend sits in layers that config picks.
 The plugin also runs in pi.
 
 | Skills | |
@@ -78,15 +80,17 @@ Without settings, each skill uses defaults that detect what they can from the re
 
 ## Layers
 
-What differs by language, release target or front end lives in `plugins/wf/layers/`, as partials that the skills' templates include:
+What differs by language, release target, harness or frontend lives in `plugins/wf/layers/`, as partials that the skills' templates include:
 
 | Layer | Picked by | Holds |
 |---|---|---|
 | `lang/<language>/` | `language` in the profile | the task env's provisioning (`env.R` for R's task library), the `check` gates, the language's parts of `work`, `fix`, `merge`, `review` and `rewrite`, and its path-scoped rules |
 | `release/<target>/` | `release.target` in the profile | the target's body of each `release` phase, its checklist and references |
-| `setup/<frontend>/` | the front end, detected from `$CLAUDE_CODE_ENTRYPOINT`, or pi | how the session sets its title and links a file, and for pi the tools that stand in for Claude Code's; `setup/default/` serves a front end without its own |
+| `harness/<harness>/` | the harness, `claude` (Claude Code) or `pi`, detected from `$PI_CODING_AGENT` | for pi, how the session sets its title, and the tools that stand in for Claude Code's |
+| `frontend/<frontend>/` | the frontend, `claude` (the Claude desktop app), `cli`, `zed` or `other`, detected from `$CLAUDE_CODE_ENTRYPOINT` | how the session sets its title, links a file and starts a session for the user |
+| `default/` | a spot without a file in the frontend's layer or the harness's layer | the text for Claude Code outside the Claude desktop app |
 
-Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.schema.yml`](plugins/wf/user.schema.yml) for the available settings. Set `frontend` if automatic detection gets it wrong, `models` to choose a model for a tier, and under pi `subagents.providers` to choose the providers that the subagents run on. Use `stage_command` to set the session title when you use neither the desktop app nor pi.
+Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.schema.yml`](plugins/wf/user.schema.yml) for the available settings. Set `harness` or `frontend` if automatic detection gets it wrong. Under Zed, set `frontend: zed`. Set `models` to choose a model for a tier. Under pi, set `subagents.providers` to choose the providers that the subagents run on. Use `stage_command` to set the session title when you use neither the Claude desktop app nor pi.
 
 ## Rules
 
@@ -157,7 +161,8 @@ plugins/wf/
   skills/<skill>/SKILL.md         one skill per directory
   skills/<skill>/references/      loaded on demand
   skills/<skill>/scripts/         deterministic helpers, called via ${CLAUDE_SKILL_DIR}
-  layers/<kind>/<name>/           partials and files of a language, release target or front end
+  layers/<kind>/<name>/           partials and files of a language, release target, harness or frontend
+  layers/default/                 the partial for each spot that no harness or frontend layer has
   rules/<name>.md.njk             rules, loaded by the plugin's hooks
   hooks/hooks.json                the hooks (rules, guards, compaction, the PATH for gh's stand-in)
   shims/gh                        the prose check's stand-in for gh, first on PATH

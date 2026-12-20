@@ -130,7 +130,7 @@ Name the issues that would rank high but wait on a blocker, with the blocker.
 
 Offer a session for each pick, in the order of step 6.
 
-{% include setup_file("new-session.njk") %}
+{% include layer_file("new-session.njk") %}
 {% endblock %}
 
 {% block session_title %}
@@ -138,7 +138,7 @@ Offer a session for each pick, in the order of step 6.
 ## Session title
 
 {% set stage = "Misc <repo>: triage" %}
-{% include setup_file("stage.njk") %}
+{% include layer_file("stage.njk") %}
 
 Then set the stage to `Misc <repo>: triage decisions?` while the proposals of step 5 wait on the user, and to `Misc <repo>: triage done` once the picks are offered.
 {% endif %}

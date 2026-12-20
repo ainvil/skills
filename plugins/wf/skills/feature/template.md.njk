@@ -160,7 +160,7 @@ Report the filed issues in the order they can land, with their links.
 For each issue that waits on another, name the issue that it waits on, and do not offer a session for it yet.
 Offer a new session for each issue that waits on nothing.
 
-{% include setup_file("new-session.njk") %}
+{% include layer_file("new-session.njk") %}
 {% endblock %}
 
 {% block session_title %}
@@ -168,7 +168,7 @@ Offer a new session for each issue that waits on nothing.
 ## Session title
 
 {% set stage = "Spec <slug>: questions?" %}
-{% include setup_file("stage.njk") %}
+{% include layer_file("stage.njk") %}
 
 That is the stage while the user answers the questions of step 1, with or without a spec.
 Then set the stage to `drafting` while you write a spec, to `draft ready` while the list of issues or the spec's draft waits on the user, and to `filed` once the issues are posted.

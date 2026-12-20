@@ -26,7 +26,7 @@
 //                           runs and is replaced by its output
 //
 // Every command also gets two variables. PI_CODING_AGENT=true makes the
-// renderer pick the pi front end. WF_MODELS holds the model of each tier
+// renderer pick the pi harness. WF_MODELS holds the model of each tier
 // for the subagents, which run on another provider than the session's if
 // the user has one (see subagentModels in ../scripts/models.mjs).
 import { spawn } from "node:child_process";

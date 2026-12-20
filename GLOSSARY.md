@@ -1,5 +1,14 @@
 # Glossary
 
+**Frontend**:
+Where the person reads a session and answers it, such as the Claude desktop app, a terminal or zed.
+The renderer's value `frontend` names it, and the renderer takes the layer `frontend/<frontend>/` for it.
+_Avoid_: front end, client
+
+**Harness**:
+The program that runs a session and gives it its tools: Claude Code or pi.
+The renderer's value `harness` names it, and the renderer takes the layer `harness/<harness>/` for it.
+
 **Issue**:
 One change that makes one PR in one repo.
 
@@ -22,6 +31,7 @@ The design document that a **phase** or a feature gets before its **issues** are
 - A **roadmap** holds a few **phases**, and each **phase** is done through its **issues**.
 - A **spec** is not a level between a **phase** and its **issues**: it describes the **phase**.
 - In a rewrite, each **part** becomes a **spec** once it is settled.
+- A session has one **harness** and one **frontend**, written as the pair harness × frontend, as in claude × claude or pi × herdr.
 
 ## Flagged ambiguities
 
@@ -29,3 +39,5 @@ The design document that a **phase** or a feature gets before its **issues** are
   The document is always the **roadmap**.
 - "Phase" also names a step of a release in the `release` skill.
   Outside that skill, it always names a step of a **roadmap**.
+- The value `claude` names Claude Code as a **harness**, and the Claude desktop app as a **frontend**.
+  Under `harness`, `claude` is Claude Code; under `frontend`, it is the Claude desktop app.

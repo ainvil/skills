@@ -33,16 +33,21 @@
 //   user           the user's config, ~/.config/claude-skills/user.yml (or
 //                  $CLAUDE_SKILLS_USER_CONFIG), checked against
 //                  ../user.schema.yml: facts about the machine
-//   frontend       where the session runs: desktop (the Claude desktop app),
-//                  cli (Claude Code in a terminal), pi (the pi harness, whose
-//                  extension sets $PI_CODING_AGENT) or other, from
-//                  $CLAUDE_CODE_ENTRYPOINT unless user.frontend names one
-//   setup_dir      the setup layer for that front end, as "setup/desktop",
-//                  or "setup/default" when it has none of its own
-//   setup_file(rel) the front end's partial rel, as "setup/pi/audit/run.njk",
-//                  or setup/default's when the front end has none of its own
-//   titles         whether the session can set its title: in the desktop
-//                  app, under pi, or with the user's stage_command
+//   harness        the program that runs the session and gives it its
+//                  tools: claude (Claude Code) or pi (the pi harness, whose
+//                  extension sets $PI_CODING_AGENT), or the one that
+//                  user.harness names
+//   frontend       where the person reads the session: claude (the Claude
+//                  desktop app, from $CLAUDE_CODE_ENTRYPOINT), cli, zed
+//                  (only from the user config) or other, unless
+//                  user.frontend names one
+//   layer_file(rel) the partial rel from the frontend's layer
+//                  (frontend/<frontend>/), else the harness's
+//                  (harness/<harness>/), else default/, as
+//                  "harness/pi/audit/run.njk"
+//   layer_has(rel) whether the frontend's or the harness's layer has rel
+//   titles         whether the session can set its title: when a layer has
+//                  title.njk, or with the user's stage_command
 //   models         the model of each tier in ../models.yml, as
 //                  models.standard. Under Claude Code it is Claude Code's
 //                  alias (sonnet). Under pi it is the model that the
@@ -52,9 +57,11 @@
 //
 // Templates include partials from ../layers (on the loader's path, after the
 // skill's directory and before the project's settings): lang/<language>/
-// for a language, release/<target>/ for a release target, setup/<frontend>/
-// for a front end. A layer that has no file for a spot is skipped with
-// `{% include ... ignore missing %}`.
+// for a language, release/<target>/ for a release target, and through
+// layer_file() the frontend's, the harness's or the default layer. A layer
+// that has no file for a spot is skipped with
+// `{% include ... ignore missing %}`; default/ has a file for every spot
+// that layer_file() names.
 //
 // `render.mjs --rules <n>` renders the plugin's rules instead, for its
 // SessionStart hook: every rules/*.md.njk except those the profile turns
@@ -194,14 +201,23 @@ async function loadUser() {
   try { yaml = (await import("yaml")).default; } catch { return {}; }
   const schema = loadYaml(yaml, path.join(pluginRoot, "user.schema.yml"));
   if (!schema) return {};
-  const values = loadYaml(yaml, userFile) || {};
+  const values = legacyUser(loadYaml(yaml, userFile) || {});
   return fill({ type: "map", keys: schema }, values, `user (${userFile})`) || {};
 }
-const FRONTENDS = { "claude-desktop": "desktop", cli: "cli" };
-function detectFrontend() {
-  if (process.env.PI_CODING_AGENT === "true") return "pi";
-  return FRONTENDS[process.env.CLAUDE_CODE_ENTRYPOINT] || "other";
+// In an older user config, frontend pi names the pi harness, and frontend
+// desktop names the Claude desktop app. The renderer reads them as harness
+// pi and frontend claude.
+function legacyUser(values) {
+  if (!values || typeof values !== "object") return values;
+  if (values.frontend === "desktop") return { ...values, frontend: "claude" };
+  if (values.frontend !== "pi") return values;
+  const { frontend, ...rest } = values;
+  return { ...rest, harness: !rest.harness || rest.harness === "auto" ? "pi" : rest.harness };
 }
+const detectHarness = () => process.env.PI_CODING_AGENT === "true" ? "pi" : "claude";
+const FRONTENDS = { "claude-desktop": "claude", cli: "cli" };
+const detectFrontend = () => FRONTENDS[process.env.CLAUDE_CODE_ENTRYPOINT] || "other";
+const named = (v) => v && v !== "auto" ? v : "";
 // Each tier's model. Under Claude Code it is Claude Code's alias; under pi
 // it is the model that the extension resolved for the session's provider.
 // A pin in the user's config wins over both.
@@ -212,15 +228,18 @@ async function loadModels() {
   try { resolved = JSON.parse(process.env.WF_MODELS || "{}"); } catch { resolved = {}; }
   const pinned = context.user.models || {};
   return Object.fromEntries(TIERS.map((t) => [t, pinned[t]
-    || (context.frontend === "pi" ? resolved[t] || "" : (tiers[t] || {}).claude || "")]));
+    || (context.harness === "pi" ? resolved[t] || "" : (tiers[t] || {}).claude || "")]));
 }
 async function loadSetup() {
   context.user = (await loadUser()) || {};
-  const named = context.user.frontend;
-  context.frontend = named && named !== "auto" ? named : detectFrontend();
-  context.setup_dir = fs.existsSync(path.join(layersDir, "setup", context.frontend)) ? `setup/${context.frontend}` : "setup/default";
-  context.setup_file = (rel) => fs.existsSync(path.join(layersDir, context.setup_dir, rel)) ? `${context.setup_dir}/${rel}` : `setup/default/${rel}`;
-  context.titles = ["desktop", "pi"].includes(context.frontend) || Boolean(context.user.stage_command);
+  context.harness = named(context.user.harness) || detectHarness();
+  context.frontend = named(context.user.frontend) || detectFrontend();
+  // The frontend's layer comes first. The frontend's tools reach every
+  // session that the person sees there, whichever harness runs the session.
+  const own = [`frontend/${context.frontend}`, `harness/${context.harness}`];
+  context.layer_has = (rel) => own.some((d) => fs.existsSync(path.join(layersDir, d, rel)));
+  context.layer_file = (rel) => `${own.find((d) => fs.existsSync(path.join(layersDir, d, rel))) || "default"}/${rel}`;
+  context.titles = context.layer_has("title.njk") || Boolean(context.user.stage_command);
   context.models = await loadModels();
 }
 
@@ -363,7 +382,7 @@ async function loadRules() {
       const text = (file.endsWith(".njk") ? env.renderString(body, context) : body).trim();
       return { name, paths, commands, text: text && `${projectRules ? "Project rule" : "Rule"} \`${name}\`:\n\n${text}` };
     })
-    // The renderer leaves out a rule that renders to nothing, such as a rule for a front end that cannot use it.
+    // The renderer leaves out a rule that renders to nothing, such as a rule for a harness or frontend that cannot use it.
     .filter((r) => r.text);
 }
 function pack(rules, label, after = "") {

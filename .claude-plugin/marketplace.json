@@ -4,7 +4,7 @@
     "name": "Nicolas Bennett"
   },
   "metadata": {
-    "description": "Claude Code skills for git and GitHub work, with layers for each language, release target and front end, and habits that agents bring to code and prose",
+    "description": "Claude Code skills for git and GitHub work, with layers for each language, release target, harness and frontend, and habits that agents bring to code and prose",
     "pluginRoot": "./plugins"
   },
   "plugins": [

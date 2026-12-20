@@ -82,14 +82,15 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
 - **The user config**, `~/.config/claude-skills/user.yml`
   (`user.schema.yml`), holds facts about the machine rather than the
   project, which templates read as `user.*`, such as a command that sets
-  the session's title. The renderer also gives templates `frontend`
-  (desktop, cli, pi or other, from `$CLAUDE_CODE_ENTRYPOINT` or
-  `$PI_CODING_AGENT` unless the user config names one), `setup_dir`,
-  `setup_file(rel)`, `titles` and `models`.
+  the session's title. The renderer also gives templates `harness`,
+  `frontend`, `layer_file(rel)`, `layer_has(rel)`, `titles` and `models`.
+  The harness is claude or pi, from `$PI_CODING_AGENT`. The frontend is
+  claude, cli, zed or other, from `$CLAUDE_CODE_ENTRYPOINT`. The user
+  config can name either one.
 
 - **Check before committing:** `node tools/check-templates.mjs
   [<skill-config dir>...]` renders every templated skill with the defaults
-  in each front end, with a profile for each language layer, and with each
+  in each harness and frontend, with a profile for each language layer, and with each
   project's settings, and fails on a profile problem, an
   override that is not applied, an unknown block, a leftover tag, or a
   skill at or above the limit. It prints each skill's size in characters
@@ -135,18 +136,24 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
 - When most of a skill would be overrides, it is a project skill, not a
   shared one.
 
-## Layers: language, release target, front end
+## Layers: language, release target, harness, frontend
 
 A layer in `plugins/wf/layers/` holds what differs by the project's
-language, its release target or the front end that the session runs in,
+language, its release target, or the harness and the frontend of the session,
 and config picks the layer. A layer is neither a plugin of its own nor a
 project override. A plugin is a unit of installation, and every layer is
 written here; what varies between installs is which layer applies.
 
 - The profile's `project.language` picks `lang/<language>/`, its
   `project.release.target` picks `release/<target>/` (`auto` takes the
-  language's default), and the detected front end picks
-  `setup/<frontend>/`, with `setup/default/` for one without its own.
+  language's default). The renderer takes the layer `harness/<harness>/`
+  for the harness, and `frontend/<frontend>/` for the frontend. A template includes such a partial with
+  `layer_file("<spot>.njk")`. The function looks for the file in the
+  frontend's layer, then in the harness's, then in `default/`. The frontend comes first.
+  The frontend's tools reach every session that the person sees there,
+  whichever harness runs the session. Every spot has a file in `default/`, so `default/` lists the
+  spots; `layer_has(rel)` says whether a layer other than the default has
+  one.
 - A skill's template keeps every `##` block, so project overrides work as
   before, and includes the layer's partial for a spot:
   `{% include "lang/" + project.language + "/check/gates.njk" ignore missing %}`.
@@ -159,7 +166,7 @@ written here; what varies between installs is which layer applies.
   path-scoped rules. A layer's references are linked as
   `{{ plugin_root }}/layers/...`.
 - Text that holds whatever the layer stays in the skill; only what one
-  language, target or front end needs goes in its layer. A one-phrase
+  language, target, harness or frontend needs goes in its layer. A one-phrase
   conditional on a value (`"an R package" if ...`) may stay inline.
 - The forge is not a layer: the workflow is written for GitHub and `gh`
   (`project.forge`). Neither are the habit catalogues or a project's
@@ -188,13 +195,16 @@ package. Nothing exists twice:
   SKILL.md, the extension does what Claude Code does with a skill. It
   strips the frontmatter, substitutes `${CLAUDE_SKILL_DIR}` and the
   arguments, and runs the `` !`cmd` `` injections.
-- **Front end:** every command that the extension runs gets
-  `PI_CODING_AGENT=true`, so the renderer picks `frontend` pi. A text that
+- **Harness:** every command that the extension runs gets
+  `PI_CODING_AGENT=true`, so the renderer picks `harness` pi. A text that
   names a Claude Code tool (Workflow, Monitor, `run_in_background`,
-  TaskStop) needs a version for pi. Put a longer text in a partial in both
-  `layers/setup/default/` and `layers/setup/pi/`, and include it with
-  `setup_file("<skill>/<spot>.njk")`. For a phrase, use an inline
-  condition on `frontend == "pi"`. Subagents, workflows and background
+  TaskStop) needs a version for pi. Put it in a partial in both
+  `layers/default/` and `layers/harness/pi/`, a phrase as well as a longer
+  text, and include it with `layer_file("<spot>.njk")`. A partial that
+  sits inside a line ends without a newline. The prose check reads
+  the first word of each file as the start of a sentence. So a phrase that
+  starts with a lower-case word or with code goes in a `{% set %}` of
+  `background/phrases.njk`, and the template imports that file. Subagents, workflows and background
   commands come from the pi packages `@tintinweb/pi-subagents` and
   `@aliou/pi-processes`.
 - **Models:** a step can name a tier of `models.yml` (light, standard,

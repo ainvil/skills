@@ -4,7 +4,7 @@
 Many sessions run at once, and the list of sessions is how the user finds one.
 A title that the app generates names the first prompt and never changes, so every long session looks alike.
 So retitle the session each time its work moves to another stage, whether a skill is loaded or not.
-{% include setup_file("title.njk") %}
+{% include layer_file("title.njk") %}
 
 If setting the title fails, tell the user, and try again at the next stage.
 One failure does not mean that titles do not apply to the session.

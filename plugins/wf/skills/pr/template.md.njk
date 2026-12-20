@@ -195,15 +195,12 @@ It prints one line with the outcome and exits with the outcome's code:
 With `--required`, only a check that the base branch requires can turn the outcome red.
 The script still waits for the other checks, because a required check may start only after they finish.
 
-{% if frontend == "pi" %}
-Start it with the `process` tool, with `notify.onKilled` set to `turn`, so that a killed script wakes the session as an exit does.
-{% else %}
-Run it with Bash `run_in_background`, which notifies you once, when the script exits.
-{% endif %}
+{% include layer_file("background/start.njk") %}
 Do not add polls beside it: among their empty results you would miss the notice that the script was killed.
 
 **A run that did not print a line was killed, and says nothing about CI.**
-Its exit code may be 144, or the notice may say {{ "that the process was killed" if frontend == "pi" else "`status: stopped`" }}.
+{% import layer_file("background/phrases.njk") as bg %}
+Its exit code may be 144, or the notice may say {{ bg.stopped_notice }}.
 Start the script again before you report, as the `ci-monitoring` rule describes.
 Your own `pkill -f "<pattern>"` may have killed it, since the pattern also matches the shell that runs `pkill`.
 Kill a process by the PID that you recorded when you started it.
@@ -250,7 +247,7 @@ Never reply with one bulk top-level comment broken into per-comment sections.
 ## Session title
 
 {% set stage = "Fix <repo>#<issue>/<pr>: [3/8] PR open" %}
-{% include setup_file("stage.njk") %}
+{% include layer_file("stage.njk") %}
 
 Then 4 `CI running` once the watcher is armed, and `CI red` when a verdict comes back failing.
 A green verdict on a PR marked ready is 5 `merge?`, waiting on the user's call to merge, and change requests are 5 `changes`.

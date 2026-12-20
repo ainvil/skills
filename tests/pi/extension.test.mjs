@@ -99,7 +99,7 @@ test("a rule's command is refused once with the rule, then runs", async () => {
   const first = await emit("tool_call", { ...watch, toolCallId: "w1" });
   assert.equal(first?.block, true);
   assert.match(first.reason, /Rule `ci-monitoring`/);
-  assert.match(first.reason, /process` tool/, "the rule renders for the pi front end");
+  assert.match(first.reason, /process` tool/, "the rule renders for the pi harness");
   const again = await emit("tool_call", { ...watch, toolCallId: "w2" });
   assert.equal(again?.block, undefined);
 });

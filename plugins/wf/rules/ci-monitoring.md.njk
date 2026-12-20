@@ -15,14 +15,7 @@ A watcher can die this way late in a session, after the context has dropped the 
 
 # A stopped watcher means the outcome is unknown, not unchanged
 
-{% if frontend == "pi" %}
-A watcher started with the `process` tool dies with the pi session that
-started it. A resumed session learns of it only if `process list` shows
-the watcher as killed, and maybe not at all. That entry{% else %}
-An orphaned watcher does **not** die silently: the harness delivers a
-`<task-notification>` carrying `status: stopped` and "No completion
-record was found for this background shell command from the previous
-session". That notice{% endif %} is not a status update about the task. It says the
+{% include layer_file("background/stopped.njk") %} is not a status update about the task. It says the
 thing the task was watching is now *unobserved*, and since silence and
 "still running" are indistinguishable, it leaves you with less
 information than before rather than the same amount. Reading it as "no
@@ -72,8 +65,8 @@ and neither is a state that is still in progress.
 Arming afresh does not breach "one wait, one watcher" below, because the
 watcher it replaces is one you cannot confirm is alive — that rule bars
 piling pollers *beside* a working watcher, not replacing an
-unverifiable one. To keep it exactly one, {{ "`process stop` the previous process" if frontend == "pi" else "`TaskStop` the previous task
-id" }} first; on an already-dead watcher that is a harmless no-op, and it
+{% import layer_file("background/phrases.njk") as bg %}
+unverifiable one. To keep it exactly one, {{ bg.stop }} first; on an already-dead watcher that is a harmless no-op, and it
 buys away the ambiguity for one call.
 
 This fires on `stopped` and on `failed`, and deliberately over-triggers:

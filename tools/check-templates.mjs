@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders every templated skill (plugins/*/skills/*/template.md.njk) with the
-// defaults, with a profile for each language layer, in each front end that
-// has a setup layer, and with each project's settings, and fails on what would go wrong
+// defaults, with a profile for each language layer, in each harness and
+// frontend that has a layer, and with each project's settings, and fails on what would go wrong
 // in a session: an override that is not applied, an unknown block, a leftover
 // template tag, a rendered skill at or above the size limit, a renderer that
 // does not run. It prints each skill's size in characters, its SKILL.md and
@@ -44,8 +44,8 @@ if (outAt >= 0 && (!outDir || (fs.existsSync(outDir) && fs.readdirSync(outDir).l
   process.exit(2);
 }
 const settings = args.map((d) => path.resolve(d));
-// The variants besides each project's settings: the defaults in each front
-// end (for pi, with the environment that its extension gives the renderer),
+// The variants besides each project's settings: the defaults in each harness
+// and frontend (for pi, with the environment that its extension gives the renderer),
 // and one profile per language layer, with a user config that names a
 // stage command, so that every layer renders at least once.
 const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "check-templates-")));

@@ -33,7 +33,7 @@ To fix an issue end-to-end use `/fix`; to open a PR on the current branch use `/
    Then **review before posting, gated on who owns the target repo.**
    - **A repo someone else maintains:** show the title and body inline, iterate, and post only on the user's explicit go-ahead; a report to another team is outward-facing and hard to take back.
      Show the body rendered, as it will read on GitHub, set off by horizontal rules and never inside a fenced code block, and link the draft file.
-     {% include setup_file("link.njk") %}
+     {% include layer_file("link.njk") %}
      Do not serve the draft over a web server.
    - **One of the user's own repos:** draft the issue, then go on to steps 6 and 7 without waiting for the user.
      Follow this rule whether the user asked for the issue or you decided on your own that the finding was worth filing.
@@ -89,7 +89,7 @@ If the issue waits on an open issue, name that issue instead, and do not offer a
 Do not offer a session for an issue that you decided on your own to file.
 If another skill filed the issue through this one, leave the offer to that skill.
 
-{% include setup_file("new-session.njk") %}
+{% include layer_file("new-session.njk") %}
 {% endblock %}
 
 {% block whether_to_file %}
@@ -155,7 +155,7 @@ Do not host it on an orphan branch and embed a `raw.githubusercontent.com` URL: 
 ## Session title
 
 {% set stage = "Report <repo>: investigating" %}
-{% include setup_file("stage.njk") %}
+{% include layer_file("stage.njk") %}
 
 Then `draft ready` once the body is written, which waits on the user's review before anything is filed.
 In one of the user's own repos you post at once, so skip that stage.

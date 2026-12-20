@@ -88,12 +88,7 @@ python3 {{ skill_dir }}/scripts/split-diff.py <diff> <scratch>/code.diff
 The script writes the diff of the code files to `code.diff`, and prints the paths of the other files.
 If it writes no code file, run no subtask, and tell the caller that the change holds no code.
 
-{% if frontend == "pi" %}
-Call the SubagentWorkflow tool with `{{ skill_dir }}/scripts/run.js` as `scriptPath`, as an absolute path, and the `args` below.
-{% else %}
-Copy `{{ skill_dir }}/scripts/run.js` into the session's scratchpad directory with `cp`, since the Workflow tool refuses a path in the plugin's directory.
-Then call the Workflow tool with the copy's absolute path as `scriptPath`, and the `args` below.
-{% endif %}
+{% include layer_file("audit/start.njk") %}
 The `args` are `mode`, `issue` or `change`; `repo`; `tree`, the checkout or the head; `issue`, the number; `diff`, for a change the absolute path of `code.diff`; `catalogues`, a list with `{{ skill_dir }}/references`{% if settings_dir %} and, if it exists, `{{ settings_dir }}/audit`{% endif %}; `models`, `{{ models | dump }}`; and `notes` from [Reading notes](#reading-notes), if the project gives any.
 This instruction, and the skill that called it, are the user's opt-in to the tool.
 The run takes a minute or a few, and its notice starts a turn of its own: take nothing further of the calling skill's steps before it, and carry on with them once it comes.
@@ -132,7 +127,7 @@ When `/retro` looks back over a session, or the user asks to add a habit, read `
 ## Session title
 
 {% set stage = "Audit <pkg> <id>: reading" %}
-{% include setup_file("stage.njk") %}
+{% include layer_file("stage.njk") %}
 That is the stage while the subtasks read.
 Then `findings?` once the findings are listed, which waits on the user to pick what to file, and `filed` once the issues are posted.
 {% endif %}
