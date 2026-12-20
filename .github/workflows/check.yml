@@ -34,6 +34,8 @@ jobs:
         run: tools/validate.sh
       - name: Install the plugins and run their skills and hooks
         run: tools/install-check.sh
+      - name: Render every skill and rule for each pair of harness and frontend
+        run: node --test tests/render/pairs.test.mjs
       - name: Run the prose check's tests
         run: node --test tests/hooks/gh-prose-check.test.mjs
       - name: Run the tests of the rule hooks' markers

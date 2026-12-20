@@ -99,7 +99,7 @@ test("a rule's command is refused once with the rule, then runs", async () => {
   const first = await emit("tool_call", { ...watch, toolCallId: "w1" });
   assert.equal(first?.block, true);
   assert.match(first.reason, /Rule `ci-monitoring`/);
-  assert.match(first.reason, /process` tool/, "the rule renders for the pi front end");
+  assert.match(first.reason, /process` tool/, "the rule renders for the pi harness");
   const again = await emit("tool_call", { ...watch, toolCallId: "w2" });
   assert.equal(again?.block, undefined);
 });
@@ -263,6 +263,53 @@ test("each bash call runs the lines that SessionStart hooks write to CLAUDE_ENV_
   const blocked = { toolName: "bash", toolCallId: "env-2", input: { command: "git push --force origin x" } };
   assert.equal((await emit("tool_call", blocked))?.block, true);
   assert.equal(blocked.input.command, "git push --force origin x");
+});
+
+// Under pi-claude-bridge, the bridge's Claude Code process injects the rules
+// with its own SessionStart hooks, if Claude Code's user settings enable the
+// plugin, so the section must not repeat them then.
+const claudeSettings = (enabledPlugins) => {
+  const dir = fs.mkdtempSync(path.join(scratch, "claude-config-"));
+  if (enabledPlugins) fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ enabledPlugins }));
+  return dir;
+};
+const withClaudeConfig = async (dir, f) => {
+  const before = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = dir;
+  try { await f(); } finally {
+    if (before === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = before;
+  }
+};
+
+test("under pi-claude-bridge's provider the extension leaves the rules out of its section, and the hooks still run", () => withClaudeConfig(claudeSettings({ "nvl@ainvil": true }), async () => {
+  const { emit, ctx } = fakePi({ provider: "claude-bridge" });
+  await emit("session_start", { reason: "startup" });
+  const section = async () => {
+    const event = { systemPromptOptions: { sections: {} } };
+    await emit("before_agent_start", event);
+    return event.systemPromptOptions.sections["nvl-plugin"] || "";
+  };
+  assert.equal(await section(), "", "no rule text under the bridge");
+  const call = { toolName: "bash", toolCallId: "bridge-1", input: { command: "gh pr view 3" } };
+  await emit("tool_call", call);
+  assert.match(call.input.command, /plugins\/nvl\/shims/, "the SessionStart hooks ran: the gh stand-in is on PATH");
+  ctx.model = { provider: "openai", id: "gpt-6.2-sol" };
+  assert.match(await section(), /Rule `writing`/, "the extension adds the rules again after a switch to another provider");
+  ctx.model = { provider: "claude-bridge", id: "claude-opus" };
+  assert.equal(await section(), "", "the extension leaves the rules out again after a switch back");
+}));
+
+test("under pi-claude-bridge's provider the extension keeps the rules when Claude Code does not load the plugin", async () => {
+  for (const [label, enabled] of [["no settings", null], ["plugin off", { "nvl@ainvil": false }], ["another plugin", { "other@ainvil": true }]]) {
+    await withClaudeConfig(claudeSettings(enabled), async () => {
+      const { emit } = fakePi({ provider: "claude-bridge" });
+      await emit("session_start", { reason: "startup" });
+      const event = { systemPromptOptions: { sections: {} } };
+      await emit("before_agent_start", event);
+      assert.match(event.systemPromptOptions.sections["nvl-plugin"] || "", /Rule `writing`/, label);
+    });
+  }
 });
 
 test("under pi the prose check judges with pi -p and the standard tier", async () => {

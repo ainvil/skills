@@ -224,7 +224,7 @@ Keep it here, file the issue, and add `Fixes #<new>` below `Fixes #<N>` in the P
 The other exception is the same defect at another place in this PR's own repo.
 The issue names one place, but the defect can sit at others too, such as other calls of the function whose value the fix now checks.
 Before the first commit, search the repo for the function, the generic or the value that the fix changes.
-Have a subagent do a search this wide{% if frontend != "pi" %}, such as Claude Code's `Explore`{% endif %}, and have it return the files and lines, not their contents.
+Have a subagent do a search this wide{% include layer_file("search-subagent.njk") %}, and have it return the files and lines, not their contents.
 Fix each place the same way, with a test, and name them in the PR body as a departure from the issue.
 A different defect, even in the same file, is still a follow-up.
 
@@ -264,7 +264,7 @@ The fix goes on once the blocker's PR has merged.
 {% block new_session %}
 ## Offer a session for another issue
 
-{% include setup_file("new-session.njk") %}
+{% include layer_file("new-session.njk") %}
 {% endblock %}
 
 {% block review_change %}
@@ -311,7 +311,7 @@ If this session did not create that env, ask first, as in step 1.
 ## Session title
 
 {% set stage = "Fix <repo>#<issue>: [1/8] exploring" %}
-{% include setup_file("stage.njk") %}
+{% include layer_file("stage.njk") %}
 
 Stage 1 once the issue is resolved, or `scope?` instead when you have to ask the user something before starting.
 Set it to 2 `building` while you implement and review, and to 3 `PR open` once `/pr` has run.

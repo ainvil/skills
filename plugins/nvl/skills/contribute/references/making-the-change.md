@@ -32,7 +32,9 @@ Before the edit, read two files of the worktree in full:
 Then edit:
 
 - Edit the source, never the installed copy (anything under `~/.claude/plugins`) and never the rendered text of a skill.
-  A templated skill's text is in its `template.md.njk` and in the layers it includes (`layers/lang/<language>/`, `layers/release/<target>/`, `layers/setup/<frontend>/`), a rule's in `rules/<name>.md.njk` or a language layer's `rules/`, a catalogue entry in the skill's `references/`, and a profile key in `profile.schema.yml`.
+  A templated skill's text is in its `template.md.njk` and in the layers that the template includes: `layers/lang/<language>/`, `layers/release/<target>/`, `layers/harness/<harness>/`, `layers/frontend/<frontend>/` and `layers/default/`.
+  A rule's text is in `rules/<name>.md.njk` or in a language layer's `rules/`.
+  A catalogue entry is in the skill's `references/`, and a profile key in `profile.schema.yml`.
 - The repo is public: write examples in general terms, with no name, data or link from the project that the change comes from, as the `public-text` rule says.
   If you have that project's `CLAUDE.md` in your context, take nothing from it into the change, the commit message or the PR.
 

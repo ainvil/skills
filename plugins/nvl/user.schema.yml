@@ -1,19 +1,25 @@
-# The user's config: facts about the machine and the front end, not the
+# The user's config: facts about the machine, the harness and the frontend, not the
 # project, from ~/.config/claude-skills/user.yml (or the file that
 # $CLAUDE_SKILLS_USER_CONFIG names). The renderer reads it as user.*; its
 # types and rules are the profile's (profile.schema.yml). Without the file
 # every key takes its default.
 
+harness:
+  type: enum
+  values: [auto, claude, pi]
+  default: auto
+  description: The program that runs the session. The renderer takes the harness layer (layers/harness/<harness>) for it. With auto, the renderer detects pi from $PI_CODING_AGENT, and takes Claude Code (claude) otherwise.
+
 frontend:
   type: enum
-  values: [auto, desktop, cli, pi, other]
+  values: [auto, claude, herdr, zed]
   default: auto
-  description: Where sessions run, which picks the setup layer (layers/setup/<frontend>). auto detects it from $CLAUDE_CODE_ENTRYPOINT, or from $PI_CODING_AGENT for pi; desktop is the Claude desktop app, cli Claude Code in a terminal, pi the pi harness, other anything else, such as an editor that drives Claude Code.
+  description: The app or terminal where you read the session. The renderer takes the frontend layer (layers/frontend/<frontend>) for it. With auto, the renderer detects herdr from $HC_TERMINAL_SOCKET, and the Claude desktop app (claude) from $CLAUDE_CODE_ENTRYPOINT. If neither matches, the session has no frontend. The renderer never detects zed. Without a frontend, or for a frontend without a layer of its own such as zed, the renderer takes the harness's layer and the default layer. The renderer still accepts the values of older configs. It reads pi as harness pi and desktop as frontend claude, and it reads cli and other as if the config did not set the frontend.
 
 stage_command:
   type: path
   default: ""
-  description: A command such as ~/bin/session-stage that sets the session title. The workflow passes the stage as the command's only argument. Leave stage_command empty if you have no title command. The desktop app and pi use their own tools instead.
+  description: A command such as ~/bin/session-stage that sets the session title. The workflow passes the stage as the command's only argument. Leave stage_command empty if you have no title command. The Claude desktop app and pi use their own tools instead.
 
 models:
   type: map

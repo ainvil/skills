@@ -159,7 +159,7 @@ The checks of the prep as far as the project's CI runs them: the release gate, e
 ## Session title
 
 {% set stage = "Release <pkg> <version>: [1/5] checks running" %}
-{% include setup_file("stage.njk") %}
+{% include layer_file("stage.njk") %}
 
 {% include layer + "stages.njk" ignore missing %}
 {% endif %}

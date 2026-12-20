@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders every templated skill (plugins/*/skills/*/template.md.njk) with the
-// defaults, with a profile for each language layer, in each front end that
-// has a setup layer, and with each project's settings, and fails on what would go wrong
+// defaults, with a profile for each language layer, in each harness, in
+// each frontend that has a layer and without a frontend, and with each project's settings, and fails on what would go wrong
 // in a session: an override that is not applied, an unknown block, a leftover
 // template tag, a rendered skill at or above the size limit, a renderer that
 // does not run. It prints each skill's size in characters, its SKILL.md and
@@ -44,8 +44,8 @@ if (outAt >= 0 && (!outDir || (fs.existsSync(outDir) && fs.readdirSync(outDir).l
   process.exit(2);
 }
 const settings = args.map((d) => path.resolve(d));
-// The variants besides each project's settings: the defaults in each front
-// end (for pi, with the environment that its extension gives the renderer),
+// The variants besides each project's settings: the defaults in each harness
+// and frontend (for pi, with the environment that its extension gives the renderer),
 // and one profile per language layer, with a user config that names a
 // stage command, so that every layer renders at least once. The workspace
 // variant sets $WORK_WORKSPACE, and the check fails if a rendered text still
@@ -58,12 +58,13 @@ const langs = fs.readdirSync(path.join(root, "plugins")).flatMap((p) => {
   return fs.existsSync(d) ? fs.readdirSync(d).filter((l) => l !== "other") : [];
 });
 const variants = [
-  { name: "defaults", entry: "cli" },
+  { name: "defaults", entry: "" },
   { name: "desktop", entry: "claude-desktop" },
   { name: "pi", entry: "", pi: true },
-  ...[...new Set(langs)].map((l) => ({ name: `lang-${l}`, entry: "cli", profile: `language: ${l}\n`, user: userConfig })),
-  { name: "workspace", entry: "cli", profile: "language: r\n", workspace: "/srv/code" },
-  ...settings.map((dir, i) => ({ name: `project-${i + 1}-${dir.split(path.sep).filter((c) => !["", "skill-config", ".claude", "claude", "files"].includes(c)).pop()}`, entry: "cli", dir })),
+  { name: "pi-herdr", entry: "", pi: true, herdr: true },
+  ...[...new Set(langs)].map((l) => ({ name: `lang-${l}`, entry: "", profile: `language: ${l}\n`, user: userConfig })),
+  { name: "workspace", entry: "", profile: "language: r\n", workspace: "/srv/code" },
+  ...settings.map((dir, i) => ({ name: `project-${i + 1}-${dir.split(path.sep).filter((c) => !["", "skill-config", ".claude", "claude", "files"].includes(c)).pop()}`, entry: "", dir })),
 ];
 const allSkills = fs.readdirSync(path.join(root, "plugins")).flatMap((p) => {
   const sk = path.join(root, "plugins", p, "skills");
@@ -93,12 +94,13 @@ for (const f of fs.readdirSync(path.join(root, "plugins"), { recursive: true }))
   failed++;
 }
 const tmp = tmpRoot;
-for (const { name: variant, entry, profile, user, dir, pi, workspace } of variants) {
+for (const { name: variant, entry, profile, user, dir, pi, herdr, workspace } of variants) {
   const cwd = path.join(tmp, variant);
   fs.mkdirSync(path.join(cwd, ".claude"), { recursive: true });
   if (dir && !fs.existsSync(path.join(cwd, ".claude", "skill-config"))) fs.symlinkSync(dir, path.join(cwd, ".claude", "skill-config"));
   if (profile) { fs.mkdirSync(path.join(cwd, ".claude", "skill-config"), { recursive: true }); fs.writeFileSync(path.join(cwd, ".claude", "skill-config", "project.yml"), profile); }
   const env = { ...process.env, CLAUDE_SKILLS_CEILING_DIR: tmpRoot, CLAUDE_CODE_ENTRYPOINT: entry, WORK_WORKSPACE: workspace || "", CLAUDE_SKILLS_USER_CONFIG: user || path.join(tmp, "no-user.yml"),
+    HC_TERMINAL_SOCKET: herdr ? path.join(tmp, "herdr.sock") : "",
     ...(pi ? { PI_CODING_AGENT: "true", NVL_MODELS: JSON.stringify({ light: "openai/gpt-6.1-terra", standard: "openai/gpt-6.2-sol", strong: "openai/gpt-6.2-astra" }) } : { PI_CODING_AGENT: "" }) };
   // The templates stay out of the copy: their rendered text goes in below.
   if (outDir) for (const sk of allSkills) fs.cpSync(sk, outSkill(variant, sk), { recursive: true, filter: (f) => !f.endsWith(".njk") });
@@ -151,6 +153,8 @@ for (const { name: variant, entry, profile, user, dir, pi, workspace } of varian
     // The session-titles rule renders only when the session can set its title.
     const titles = entry === "claude-desktop" || Boolean(pi) || Boolean(user);
     if (plugin === "nvl" && !project && /\bsession-titles\b/.test(summary) !== titles) problems.push(`session-titles rule ${titles ? "missing" : "present without a way to set the title"}`);
+    // The sessions rule renders only in a frontend that can reach other sessions.
+    if (plugin === "nvl" && !project && /\bsessions\b/.test(summary) !== Boolean(herdr)) problems.push(`sessions rule ${herdr ? "missing" : "present without a way to reach other sessions"}`);
     const parts = summary.split("\n").filter((l) => /^part \d+:/.test(l));
     const pathParts = summary.split("\n").filter((l) => /^path part \d+:/.test(l));
     const hooks = JSON.parse(fs.readFileSync(path.join(root, "plugins", plugin, "hooks", "hooks.json"), "utf8")).hooks;

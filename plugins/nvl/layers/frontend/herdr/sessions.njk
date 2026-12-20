@@ -1,0 +1,14 @@
+Each session in herdr runs in a terminal of its own, whichever harness runs it.
+The command `hc` reaches all of them:
+
+- The command `hc ls` lists the live terminals, each with its address, such as `t7`, its agent, its title and its status.
+  Find a session there by its title.
+- The command `hc read <t>` prints the terminal's screen.
+  With `--lines <n>`, it also prints that many lines of history above the screen.
+- The command `hc send <t> "<text>"` pastes the text into the terminal and submits it, as a message to the session there.
+  The command waits while a person has an unfinished draft in that terminal.
+  With `--wait`, it also waits for the turn that the message starts.
+- The command `hc wait <t>` waits until the terminal stops working.
+  Use it instead of `sleep` or a loop of `hc read`.
+
+The command `hc run` starts a bare terminal, not a chat, so do not start a session for the user with it.

@@ -153,7 +153,7 @@ Style nits and naming preferences are fine to include but should not be the bulk
 
 Present the analysis to the user as a plain text response first.
 Point to code with links, so they can click through.
-{% include setup_file("link.njk") %}
+{% include layer_file("link.njk") %}
 Put the screenshots of a UI change next to the findings they show, linked the same way, and give the preview URLs as autolinks, in angle brackets.
 Do not draft API payloads at this stage: the user may want to discuss findings, drop some, add others, before anything goes to GitHub.
 
@@ -281,7 +281,7 @@ An env the session already had open stays, and its own `/work clean` removes the
 ## Session title
 
 {% set stage = "Review <repo>#<pr>: reading" %}
-{% include setup_file("stage.njk") %}
+{% include layer_file("stage.njk") %}
 
 Then `mode?` while the user picks the mode, and `comments drafted` when the payload, or a take-over's comment, is ready for approval: both wait on the user before anything is posted.
 A take-over runs `fixing` and `CI running` in between.
