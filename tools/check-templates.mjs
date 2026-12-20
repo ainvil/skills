@@ -82,8 +82,16 @@ const references = (sk) => {
 
 const rulePlugins = fs.readdirSync(path.join(root, "plugins")).filter((p) => fs.existsSync(path.join(root, "plugins", p, "rules")));
 
-const defaultRoot = /(~|\$HOME)\/projects\b/;
+const defaultRoot = /(?<!WORK_WORKSPACE:-)(~|\$HOME)\/projects\b/;
 let failed = 0;
+// The plain Markdown files are not rendered, so their shell commands read the
+// variable, as ${WORK_WORKSPACE:-$HOME/projects}.
+for (const f of fs.readdirSync(path.join(root, "plugins"), { recursive: true })) {
+  if (!f.endsWith(".md") || f.split(path.sep).includes("node_modules")) continue;
+  if (!defaultRoot.test(fs.readFileSync(path.join(root, "plugins", f), "utf8"))) continue;
+  console.log(`FAIL ${f} names ~/projects, not the workspace root`);
+  failed++;
+}
 const tmp = tmpRoot;
 for (const { name: variant, entry, profile, user, dir, pi, workspace } of variants) {
   const cwd = path.join(tmp, variant);
