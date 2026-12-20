@@ -24,7 +24,7 @@ Run from the main checkout of the repo.
 Read its open issues, its open PRs and its remote branches:
 
 ```sh
-gh issue list --state open --limit 500 --json number,title,body,labels,createdAt,blockedBy,blocking
+gh issue list --state open --limit 500 --json number,title,body,labels,createdAt,blockedBy,blocking,subIssues
 gh pr list --state open --json number,title,headRefName,closingIssuesReferences
 git fetch origin && git branch -r
 ```
@@ -115,6 +115,7 @@ Pick the top n issues to work on next: the number that the user gave, or five.
 Pick only from the issues that can be built now:
 
 - No open issue blocks it.
+- It has no open children (`subIssues`): they are built, not the parent.
 - It is not under way, as step 1 defines it.
 
 Within those, rank first the issues that block others, since each unblocks more work.

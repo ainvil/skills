@@ -55,11 +55,21 @@ Strip a leading `#` and read the issue:
 
 ```sh
 N=<issue-number>
-gh issue view "$N" --json number,title,state,body,url,labels,comments,blockedBy
+gh issue view "$N" --json number,title,state,body,url,labels,comments,blockedBy,parent,subIssues
 ```
 
 **An issue that waits on an open issue** cannot be built yet: its base lacks the change it needs.
 If `blockedBy` lists an issue whose state is `OPEN`, or if the body or a comment says that this issue waits on another open issue, follow "When another issue blocks the fix" below.
+
+**An issue with open children** (`subIssues`) is not built itself: each child is a PR of its own.
+Do not go on with it after these steps:
+
+1. Read what each open child waits on, with `gh issue view <the child's url> --json blockedBy`.
+2. Offer a session for each child that no open issue blocks, as "Offer a session for another issue" below says.
+3. Name the other children, with what each waits on.
+
+**An issue with a `parent`** may rest on decisions that only the parent states.
+Read the parent with `gh issue view <the parent's url> --json body,comments`: its decisions hold for this issue too.
 
 **A session that has already opened a PR for another issue** does not fix this one, even if that PR has merged.
 Offer a new session for this issue, as "Offer a session for another issue" below says, and stop.

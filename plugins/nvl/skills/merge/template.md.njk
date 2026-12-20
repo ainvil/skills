@@ -165,13 +165,22 @@ The state must be `MERGED`; if it is still `OPEN`, stop and surface it, without 
 Check the issues as soon as the merge is confirmed, before any cleanup, so that they are not left open if you stop further down.
 The merge closes an issue only if GitHub linked the PR's `Fixes #<n>` trailer, which it has silently failed to do before, and never on a merge into a branch other than the default.
 
-For each number in `ISSUES`, read the state:
+For each number in `ISSUES`, read the state and the parent:
 
 ```sh
-gh issue view <n> --json state --jq .state
+gh issue view <n> --json state,parent
 ```
 
 Close any that is still `OPEN` by hand, with `gh issue close <n> --reason completed --comment "Fixed by #$PR."`, and say in the report that you did.
+
+GitHub leaves a parent open when its last child closes.
+So for each parent that is still open, count its open children:
+
+```sh
+gh issue view <the parent's url> --json body,subIssues --jq '.body, ([.subIssues.nodes[] | select(.state == "OPEN")] | length)'
+```
+
+If the count is 0 and the children did all that the body asks for, close the parent with `gh issue close <the parent's url> --reason completed`, and say so in the report.
 {% endblock %}
 
 {% block update_checkout %}

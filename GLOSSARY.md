@@ -3,6 +3,10 @@
 **Issue**:
 One change that makes one PR in one repo.
 
+**Parent issue**:
+An issue that states the problem and the decisions that its child **issues** share.
+Each child makes a PR, and the parent does not.
+
 **Part**:
 One repo, or one area of a large repo, in a rewrite.
 
