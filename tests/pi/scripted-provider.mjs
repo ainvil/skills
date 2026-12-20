@@ -1,6 +1,9 @@
 // This test extension registers a scripted provider in pi for session.test.mjs.
 // On each model call, the scripted provider appends the input it received to
 // WF_PI_RECORD and consumes the next response from WF_PI_SCRIPT.
+// Subtasks call the model in no fixed order. A response with a "when" string
+// waits for a call whose messages contain that string. Such a call gets that
+// response before any response without a "when" string.
 import fs from "node:fs";
 import {
   fauxAssistantMessage,
@@ -26,7 +29,10 @@ export default function scriptedProvider(pi) {
       fs.appendFileSync(recordFile, `${JSON.stringify(record)}\n`);
     }
     const steps = scriptFile ? JSON.parse(fs.readFileSync(scriptFile, "utf8")) : [];
-    const step = steps.shift();
+    const input = JSON.stringify(context.messages);
+    let at = steps.findIndex((s) => s.when && input.includes(s.when));
+    if (at < 0) at = steps.findIndex((s) => !s.when);
+    const [step] = at < 0 ? [] : steps.splice(at, 1);
     if (scriptFile) fs.writeFileSync(scriptFile, `${JSON.stringify(steps)}\n`);
     if (!step) throw new Error("The scripted model received an unexpected call.");
     if (step.toolCall) {

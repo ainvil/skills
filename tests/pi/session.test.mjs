@@ -167,6 +167,14 @@ function openSession() {
       if (res.data?.disposition !== "handled") await settled;
       return readNewRecords();
     },
+    // Waits until a model call has received the text and the session is idle.
+    async received(text) {
+      for (;;) {
+        const { data } = await command("get_state");
+        if (!data.isStreaming && fs.readFileSync(recordFile, "utf8").includes(text)) return readNewRecords();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    },
     async compact(customInstructions, summary) {
       queue({ text: summary });
       const res = await command("compact", customInstructions ? { customInstructions } : {});
@@ -340,5 +348,48 @@ test("compaction passes hooks/compact.md to the summary and resets path-scoped r
     );
     assert.match(afterCompact[0].systemPrompt, /Rule `writing`:/);
     assert.match(textOf(lastOfRole(afterCompact[1].messages, "toolResult")), /roxygen/i);
+  });
+});
+
+test("the audit's workflow runs both questions of a change and reports their findings", { timeout: 60_000 }, async () => {
+  await withSession(async (s) => {
+    const skill = path.join(pkg, "plugins", "wf", "skills", "audit");
+    const finding = (id) => ({ id, site: "src/a.js:1", problem: "p", evidence: "e", instead: "i" });
+    const answer = (id) => ({ name: "StructuredOutput", arguments: { findings: [finding(id)] } });
+    await s.prompt(
+      "audit the change",
+      {
+        toolCall: {
+          name: "SubagentWorkflow",
+          arguments: {
+            scriptPath: path.join(skill, "scripts", "run.js"),
+            args: {
+              mode: "change",
+              repo: "owner/pkg",
+              tree: s.cwd,
+              diff: path.join(s.cwd, "code.diff"),
+              catalogues: [path.join(skill, "references")],
+              models: { light: "", standard: "", strong: "" },
+            },
+          },
+        },
+      },
+      { text: "started" },
+      { when: "Your question: Does the change do what its issue asks for", toolCall: answer("scope") },
+      { when: "Your question: What goes wrong with the change?", toolCall: answer("wrong") },
+      // Each subtask ends with a turn of its own after its answer.
+      { when: "Structured output provided successfully", text: "done" },
+      { when: "Structured output provided successfully", text: "done" },
+      { when: "<task-notification>", text: "reported" },
+    );
+    const calls = await s.received("<task-notification>");
+    const notice = textOf(lastOfRole(calls.at(-1).messages, "user"));
+    assert.match(notice, /<status>Done<\/status>/);
+    const result = JSON.parse(notice.match(/<result>([\s\S]*?)<\/result>/)[1]);
+    assert.deepEqual(result.failed, []);
+    assert.deepEqual(result.findings, [
+      { question: "scope", ...finding("scope") },
+      { question: "cases", ...finding("wrong") },
+    ]);
   });
 });
