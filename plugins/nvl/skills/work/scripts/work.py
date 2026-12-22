@@ -5,7 +5,8 @@ list, info, continue, finish and clean; run without one, the script prints
 the usage of each.
 
 The workspace is $WORK_WORKSPACE, else ~/projects; each repo's main checkout
-is <workspace>/<repo>. With --lang, the language layer's env hook
+is <workspace>/<repo>, unless `add --clone` names a clone elsewhere. The
+manifest then records that clone for the later subcommands. With --lang, the language layer's env hook
 (layers/lang/<language>/env.*, if there is one) provisions the env after
 create, describes it in info and continue, and names its own removals in
 clean: `env <setup|describe|clean> <task dir>`, run with Rscript for .R,
@@ -150,6 +151,12 @@ def issue_state(slug, number):
     return out[0] if not status and out else "UNKNOWN"
 
 
+def clone_of(repo, i):
+    """The clone that holds the worktree: the one that `add --clone` recorded,
+    else the main checkout in the workspace."""
+    return i.get("clone") or os.path.join(WORKSPACE, repo)
+
+
 def default_branch(d):
     status, out = git(d, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
     return out[0].removeprefix("origin/") if not status and out else "main"
@@ -197,12 +204,19 @@ def create(args, lang):
 
 
 def add(args, lang):
+    clone = None
+    if "--clone" in args:
+        k = args.index("--clone")
+        if k + 1 >= len(args):
+            die("--clone needs the path of a clone")
+        clone = os.path.abspath(os.path.expanduser(args[k + 1]))
+        args = args[:k] + args[k + 2:]
     if len(args) < 3:
-        die("Usage: work.py add <id> <repo> <branch> [<base>]")
+        die("Usage: work.py add <id> <repo> <branch> [<base>] [--clone <path>]")
     env_id, repo, branch = args[:3]
     base = args[3] if len(args) > 3 else None
     d = existing(env_id)
-    repo_dir = os.path.join(WORKSPACE, repo)
+    repo_dir = clone or os.path.join(WORKSPACE, repo)
     wt = os.path.join(d, "worktrees", repo)
     if not os.path.exists(os.path.join(repo_dir, ".git")):
         die(f"'{repo}' is not a git repo at {repo_dir}")
@@ -222,7 +236,8 @@ def add(args, lang):
     if base is not None:
         git(repo_dir, "config", f"branch.{branch}.gh-merge-base", base)
     m = read_manifest(d)
-    m["packages"][repo] = {"branch": branch, **({"base": base} if base else {})}
+    m["packages"][repo] = {"branch": branch, **({"base": base} if base else {}),
+                           **({"clone": clone} if clone else {})}
     write_manifest(d, m)
     print(f"Added '{repo}' to work environment '{env_id}' on branch '{branch}'"
           + (f", from '{start}', which its PR targets" if base else f", from '{start}'"))
@@ -276,6 +291,8 @@ def info(args, lang):
     print("Repos:")
     for repo, i in m["packages"].items():
         print(f"  {repo}: branch={i['branch']}" + (f" base={i['base']}" if i.get("base") else ""))
+        if i.get("clone"):
+            print(f"    clone: {i['clone']}")
         print(f"    worktree: {os.path.join(d, 'worktrees', repo)}")
 
 
@@ -305,7 +322,7 @@ def resume(args, lang):
         print(f"Next: 'work add {env_id} <repo> <branch>'.")
         return
     for repo, i in m["packages"].items():
-        repo_dir = os.path.join(WORKSPACE, repo)
+        repo_dir = clone_of(repo, i)
         wt = os.path.join(d, "worktrees", repo)
         print(f"--- {repo} (branch: {i['branch']}" + (f", base: {i['base']}" if i.get("base") else "") + ") ---")
         print(f"  worktree: {wt}")
@@ -356,7 +373,7 @@ def finish(args, lang):
         wt = os.path.join(d, "worktrees", repo)
         print(f"--- {repo} (branch: {i['branch']}) ---")
         try:
-            pr = pr_for_branch(repo_slug(os.path.join(WORKSPACE, repo)), i["branch"])
+            pr = pr_for_branch(repo_slug(clone_of(repo, i)), i["branch"])
         except PRUnknown as e:
             print(f"  could not read the PR: {e}")
             unknown.append(repo)
@@ -402,7 +419,7 @@ def clean(args, lang):
     branches = []
     unknown = []
     for repo, i in m["packages"].items():
-        repo_dir = os.path.join(WORKSPACE, repo)
+        repo_dir = clone_of(repo, i)
         wt = os.path.join(d, "worktrees", repo)
         print(f"--- {repo} (branch: {i['branch']}) ---")
         slug = repo_slug(repo_dir)
@@ -460,8 +477,8 @@ def clean(args, lang):
     print("---")
     print("Removal commands:")
     print()
-    for repo in m["packages"]:
-        print(f"  git -C {os.path.join(WORKSPACE, repo)} worktree remove {os.path.join(d, 'worktrees', repo)}")
+    for repo, i in m["packages"].items():
+        print(f"  git -C {clone_of(repo, i)} worktree remove {os.path.join(d, 'worktrees', repo)}")
     # Git refuses to delete a branch that a worktree still holds.
     for repo_dir, branch in branches:
         print(f"  git -C {repo_dir} branch -D {branch}")
@@ -471,7 +488,7 @@ def clean(args, lang):
 
 USAGE = """Usage: python3 work.py [--lang <language>] <subcommand> [args...]
   create <id>
-  add <id> <repo> <branch> [<base>]
+  add <id> <repo> <branch> [<base>] [--clone <path>]
   list
   info <id>
   continue <id>

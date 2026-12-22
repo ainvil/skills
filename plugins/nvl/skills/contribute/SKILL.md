@@ -102,4 +102,4 @@ Until then the session runs the installed copy.
 Continue the same subagent for review fixes.
 If it cannot be continued, start a new one as above, and add the PR's link and the worktree's path to the brief.
 
-Once the PR is merged, remove the worktree with `git -C <clone> worktree remove <worktree>`.
+Once the PR is merged, remove the change's task env with `/work clean <n>-<descriptor>`.

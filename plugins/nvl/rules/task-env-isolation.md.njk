@@ -13,6 +13,7 @@ Each one belongs to one task in flight and may hold uncommitted edits, unpushed 
 You cannot tell from outside, so do not look.
 
 When working on task `<id>`, `.tasks/<id>/` is the only path under `.tasks/` you may touch (read, write, edit, install, build, or run `git` in), and only once this session has created it, or adopted it with explicit operator approval (below).
+A subagent that a session starts works in that session's envs as part of the session.
 Every sibling `.tasks/<other-id>/` is off-limits: no `cd`, no `git pull`, `reset`, `checkout` or `fetch`, no file edits, no installs or builds.
 "Cleaning up" what looks like drift is the most common way this rule gets broken: that drift is someone else's work in progress.
 

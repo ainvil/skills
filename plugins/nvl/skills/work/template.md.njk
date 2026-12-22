@@ -38,7 +38,7 @@ It holds each repo's main checkout at `<workspace>/<repo>/`, and each env at `.t
     <repo>/         # git worktree; only repos this work touches
 ```
 
-- **Source isolation**: `worktrees/<repo>/` are git worktrees of the main checkout at `<workspace>/<repo>/`.
+- **Source isolation**: `worktrees/<repo>/` are git worktrees of the main checkout at `<workspace>/<repo>/`, or of the clone that `add --clone` names.
   Edits happen there, never in the main checkout.
 {% include "lang/" + project.language + "/work/layout.njk" ignore missing %}
 {% endblock %}
@@ -70,13 +70,15 @@ Once the session has opened a PR, it does not create an env for another issue, e
 An env that only holds files, such as the draft of an issue, is still fine then.
 Parallel envs mean the session is branching out, and that is hard to keep track of.
 Work that would need another env, because it belongs to a different issue, is filed as an issue for another session to take up in its own env.
+
+The `contribute` skill is the exception to this section and to "One PR per session": each change that it makes to the skills gets an env and a PR of its own, beside the env that the session has open.
 {% endblock %}
 
 {% block adding_a_package %}
 ## Adding a package
 
 ```bash
-python3 {{ skill_dir }}/scripts/work.py{{ lang }} add <id> <repo> <branch> [<base>]
+python3 {{ skill_dir }}/scripts/work.py{{ lang }} add <id> <repo> <branch> [<base>] [--clone <path>]
 ```
 
 The script fetches `origin`, then creates the branch from `origin/<base>`, in a new worktree.
@@ -88,7 +90,9 @@ If no issue exists yet, file it first.
 For a `<base>` that you name, such as an integration branch, the script records the base in git's config, as `branch.<branch>.gh-merge-base`.
 The PR that `gh pr create` opens then targets that base.
 
-On success the manifest gains `packages[<repo>] = { branch }`, with `base` when one was given.
+With `--clone <path>`, the script takes the clone at that path instead of `<workspace>/<repo>/`, and records the path in the manifest for the other subcommands.
+
+On success the manifest gains `packages[<repo>] = { branch }`, with `base` and `clone` when they were given.
 If the fetch or `git worktree add` fails (no network, existing branch, …), the script exits non-zero and the manifest is unchanged.
 
 **One PR per session.**

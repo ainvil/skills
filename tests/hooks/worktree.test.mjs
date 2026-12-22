@@ -25,7 +25,8 @@ if (what === "issue") {
   const issue = { 1: "OPEN https://github.com/o/r/issues/1", 2: "CLOSED https://github.com/o/r/issues/2", 3: "OPEN https://github.com/o/r/pull/3" }[arg];
   if (!issue) fail("GraphQL: Could not resolve to an issue or pull request with the number of " + arg + ". (repository.issue)");
   console.log(issue);
-} else if (verb === "view") console.log("trunk");
+} else if (what === "pr") console.log("[]");
+else if (verb === "view") console.log("trunk");
 else execFileSync("git", ["clone", "-q", process.env.ORIGIN, rest[0]]);
 `, { mode: 0o755 });
 
@@ -33,12 +34,14 @@ const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, GIT_CONFIG_GLO
 const git = (dir, ...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", env, stdio: "pipe" }).trim();
 
 let runs = 0;
-// A remote o/r with one commit on `trunk`, and the path of a clone to make.
+// A remote o/r with one commit on `trunk`, the path of a clone to make, and a
+// workspace that does not hold the clone.
 function setup() {
   const ws = path.join(tmp, `ws-${runs++}`);
-  const origin = path.join(ws, "o", "r.git");
+  const origin = path.join(ws, "github.com", "o", "r.git");
   execFileSync("git", ["init", "-q", "--bare", "-b", "trunk", origin], { env });
-  const s = { ws, origin, clone: path.join(ws, "clone") };
+  const s = { ws, origin, clone: path.join(ws, "cache", "clone"), workspace: path.join(ws, "projects") };
+  fs.mkdirSync(s.workspace);
   push(s, "a");
   return s;
 }
@@ -51,17 +54,40 @@ function push(s, message) {
   return git(dir, "rev-parse", "HEAD");
 }
 function run(s, ...args) {
-  const r = spawnSync(script, args, { encoding: "utf8", timeout: 60000, env: { ...env, ORIGIN: s.origin } });
+  const r = spawnSync(script, args, { encoding: "utf8", timeout: 60000, env: { ...env, ORIGIN: s.origin, WORK_WORKSPACE: s.workspace } });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+const envOf = (s, id) => path.join(s.workspace, ".tasks", id);
+const worktreeOf = (s, id) => path.join(envOf(s, id), "worktrees", "r");
+function work(s, ...args) {
+  const r = spawnSync("python3", [path.join(root, "plugins", "nvl", "skills", "work", "scripts", "work.py"), ...args], { encoding: "utf8", timeout: 60000, env: { ...env, WORK_WORKSPACE: s.workspace, PYTHONDONTWRITEBYTECODE: "1" } });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
-test("an open issue gets a clone and a worktree on a branch with its number", () => {
+test("an open issue gets a clone and a task env with a worktree on a branch with its number", () => {
   const s = setup();
   const r = run(s, "o/r", s.clone, "#1", "fix-x");
   assert.equal(r.code, 0, r.err);
-  const wt = `${s.clone}.worktrees/1-fix-x`;
-  assert.equal(r.out, `worktree: ${wt}\nbranch: 1-fix-x\nbase: origin/trunk\n`);
+  const d = envOf(s, "1-fix-x");
+  const wt = worktreeOf(s, "1-fix-x");
+  assert.equal(r.out, `env: ${d}\nworktree: ${wt}\nscratch: ${d}/scratch\nbranch: 1-fix-x\nbase: origin/trunk\n`);
   assert.equal(git(wt, "branch", "--show-current"), "1-fix-x");
+  assert.ok(fs.statSync(path.join(d, "scratch")).isDirectory());
+  const manifest = JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8"));
+  assert.equal(manifest.language, null);
+  assert.deepEqual(manifest.packages, { r: { branch: "1-fix-x", clone: s.clone } });
+  assert.ok(!fs.existsSync(`${s.clone}.worktrees`));
+});
+
+test("work list, info and clean find the clone that the manifest records", () => {
+  const s = setup();
+  run(s, "o/r", s.clone, "1", "x");
+  assert.match(work(s, "list").out, /^1-x +active +r$/m);
+  assert.match(work(s, "info", "1-x").out, new RegExp(`^    clone: ${s.clone}$`, "m"));
+  const r = work(s, "clean", "1-x");
+  assert.equal(r.code, 0, r.err);
+  assert.ok(r.out.includes(`  git -C ${s.clone} worktree remove ${worktreeOf(s, "1-x")}\n`), r.out);
+  assert.ok(r.out.includes(`  rm -rf ${envOf(s, "1-x")}\n`), r.out);
 });
 
 test("without an open issue nothing is made, and the message gives the reason", () => {
@@ -80,7 +106,7 @@ test("without an open issue nothing is made, and the message gives the reason", 
     const r = run(s, ...(args.length ? ["o/r", s.clone, ...args] : []));
     assert.equal(r.code, 1);
     assert.match(r.err, reason);
-    assert.ok(!fs.existsSync(s.clone) && !fs.existsSync(`${s.clone}.worktrees`));
+    assert.ok(!fs.existsSync(s.clone) && !fs.existsSync(path.join(s.workspace, ".tasks")));
   }
 });
 
@@ -92,27 +118,59 @@ test("a user's clone keeps its checkout, and the worktree starts at the remote's
   const latest = push(s, "b");
   const r = run(s, "o/r", s.clone, "1", "x");
   assert.equal(r.code, 0, r.err);
-  assert.equal(git(`${s.clone}.worktrees/1-x`, "rev-parse", "HEAD"), latest);
+  assert.equal(git(worktreeOf(s, "1-x"), "rev-parse", "HEAD"), latest);
   assert.equal(git(s.clone, "branch", "--show-current"), "mine");
   assert.equal(git(s.clone, "status", "--porcelain"), "?? edit");
 });
 
-test("a repeated run stops, and keeps the commit and the edit of the first", () => {
+test("a repeated run stops, and keeps the env, the commit and the edit of the first", () => {
   const s = setup();
   run(s, "o/r", s.clone, "1", "x");
-  const wt = `${s.clone}.worktrees/1-x`;
+  const wt = worktreeOf(s, "1-x");
   git(wt, "commit", "-q", "--allow-empty", "-m", "work");
   fs.writeFileSync(path.join(wt, "edit"), "");
   const head = git(wt, "rev-parse", "HEAD");
   const r = run(s, "o/r", s.clone, "1", "x");
   assert.equal(r.code, 1);
-  assert.ok(r.err.includes(`Could not add the worktree ${wt} on a new branch 1-x.`), r.err);
+  assert.match(r.err, /The branch 1-x exists/);
   assert.equal(git(wt, "rev-parse", "HEAD"), head);
   assert.equal(git(wt, "status", "--porcelain"), "?? edit");
-  // The branch survives a run after its worktree is gone, too.
+  // A run stops if the env exists, even when the branch is gone. A run also stops if the branch exists, even when the env is gone.
+  const manifest = fs.readFileSync(path.join(envOf(s, "1-x"), "manifest.json"), "utf8");
   git(s.clone, "worktree", "remove", "--force", wt);
+  git(s.clone, "branch", "-m", "1-x", "kept");
+  assert.match(run(s, "o/r", s.clone, "1", "x").err, /already exists/);
+  assert.equal(fs.readFileSync(path.join(envOf(s, "1-x"), "manifest.json"), "utf8"), manifest);
+  git(s.clone, "branch", "-m", "kept", "1-x");
+  fs.rmSync(envOf(s, "1-x"), { recursive: true });
   assert.equal(run(s, "o/r", s.clone, "1", "x").code, 1);
   assert.equal(git(s.clone, "rev-parse", "1-x"), head);
+  assert.ok(!fs.existsSync(envOf(s, "1-x")));
+});
+
+test("the worktree starts at the default branch that gh names, not at a stale origin/HEAD", () => {
+  const s = setup();
+  execFileSync("git", ["clone", "-q", s.origin, s.clone], { env });
+  git(s.clone, "update-ref", "refs/remotes/origin/old", "HEAD");
+  git(s.clone, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/old");
+  const latest = push(s, "b");
+  const r = run(s, "o/r", s.clone, "1", "x");
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /^base: origin\/trunk$/m);
+  assert.equal(git(worktreeOf(s, "1-x"), "rev-parse", "HEAD"), latest);
+});
+
+test("a run that fails after it created the env removes the env, the worktree and the branch", () => {
+  const s = setup();
+  execFileSync("git", ["clone", "-q", s.origin, s.clone], { env });
+  // A post-checkout hook that fails makes `git worktree add` fail after it made the worktree.
+  fs.writeFileSync(path.join(s.clone, ".git", "hooks", "post-checkout"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const r = run(s, "o/r", s.clone, "1", "x");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /Could not add a worktree/);
+  assert.ok(!fs.existsSync(envOf(s, "1-x")));
+  assert.equal(git(s.clone, "branch", "--list", "1-x"), "");
+  assert.equal(git(s.clone, "worktree", "list").split("\n").length, 1);
 });
 
 test("a broken clone stops the run, also inside another repo", () => {

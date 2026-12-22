@@ -3,24 +3,28 @@
 Make a change to these skills in a worktree of their source repo, and open its PR.
 The `<repo>` and the `<clone>` are those that the `contribute` skill's `repo:` and `clone:` lines name, `<default>` is the repo's default branch, and `<n>` is the number of the issue that the change is for.
 
-## 1. Prepare the clone and a worktree
+## 1. Prepare the clone and a task env
 
 First read the issue in full: `gh issue view <n> --repo <repo> --comments`.
 
 If the brief names a worktree, an earlier subagent made the change there: go on in that worktree, and skip the rest of this step.
 
-1. **Add a worktree for the change**, and work only there:
+1. **Make a task env for the change**, and work only in its worktree:
    `<skill>/scripts/worktree.sh <repo> <clone> <n> <descriptor>`.
    Here `<skill>` is the parent of the directory that holds this file, and `<descriptor>` is a few words joined by hyphens.
-   The script makes the clone if it is absent, fetches, and prints the worktree, its branch `<n>-<descriptor>` and its base, `origin/<default>`.
+   The script makes the clone if it is absent and fetches.
+   Then it creates the task env `<n>-<descriptor>` of the `work` skill, with a worktree of the clone on the branch `<n>-<descriptor>`.
+   It prints the env, the worktree, the env's scratch directory, the branch and its base, `origin/<default>`.
    The clone's own checkout is never touched, so a change runs alongside others and alongside a user who edits the folder.
-   If the script stops, do not add the worktree by hand.
+   If the script stops, do not make the env or the worktree by hand.
    Return its message to the session that started you, or solve it with the user if none did.
-   A worktree that the message names may belong to another session, so do not touch it without the user's word.
+   An env or a branch that the message names may belong to another session, so do not touch either one without the user's word.
+   The env that the script creates belongs to the session that started you, and you work in it as part of that session.
 2. **Without push access**, push to a fork: if `gh repo view <repo> --json viewerPermission --jq .viewerPermission` reports `READ` or `TRIAGE`, run `gh repo fork <repo> --remote=false` and add the fork to the clone as the remote `fork`.
 
 Your working directory stays where it is.
 Address the worktree by absolute path, with `git -C <worktree>` and `(cd <worktree> && <command>)`.
+Write every other file, such as a diff, a draft or a log, to the env's scratch directory, never to `/tmp`.
 
 ## 2. Edit the source
 
@@ -46,7 +50,7 @@ If the change holds code, the code audit comes between the two.
 Run it yourself if you are the session that the user talks to.
 A subagent lacks the workflow tool that the audit needs, so it hands the audit back:
 
-1. Stage the change, and write its diff to a file outside the worktree: `git -C <worktree> diff --cached --merge-base origin/<default> > <file>`.
+1. Stage the change, and write its diff to a file in the scratch directory: `git -C <worktree> diff --cached --merge-base origin/<default> > <file>`.
 2. Stop before the prose check and the commit.
    Return the paths of the diff and the worktree, and say that the change needs the audit.
    The session that started you continues you with the findings.
@@ -72,6 +76,6 @@ Never merge it.
 Then return these to the session that started you, or tell the user if none did, and leave out the edit itself:
 
 - The PR's link
-- The worktree's path and its branch, since review fixes go there
+- The env, the worktree's path and its branch, since review fixes go there
 - The review that each part of the change got
 - Each finding that you left, with the reason
