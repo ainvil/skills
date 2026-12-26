@@ -48,6 +48,8 @@ jobs:
         run: node --test tests/hooks/user-messages.test.mjs
       - name: Run the tests of the script that adds a worktree for an issue
         run: node --test tests/hooks/worktree.test.mjs
+      - name: Run the tests of the scripts that pick the audit's code files
+        run: node --test tests/hooks/audit-files.test.mjs
       - name: Run the pi extension's tests
         run: node --test tests/pi/extension.test.mjs
       - name: Run the pi extension in a real pi session

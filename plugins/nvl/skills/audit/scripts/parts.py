@@ -3,7 +3,8 @@
 
 Usage: parts.py <repo> <ref> <dir>... [--exclude <dir>]... [--ext <ext>]... [--max-kb N] [--tests]
 
-The script lists the code files under each <dir> at <ref>: those with an extension in CODE_EXT, or each one passed to --ext instead.
+The script lists the code files under each <dir> at <ref>: those with an extension in CODE_EXT, and those without an extension whose first line starts with `#!`.
+With --ext, it lists the files with one of the extensions passed, and no others.
 It leaves out tests and their helpers, and each directory passed to --exclude, such as one of build scripts.
 With --tests, it keeps the tests and their helpers alone, for a habit that lives in tests.
 It groups them into parts of at most N KB (200 by default), in path order and in the order of the <dir>s.
@@ -14,6 +15,7 @@ A summary goes to stderr.
 
 import argparse
 import json
+import posixpath
 import re
 import subprocess
 import sys
@@ -24,18 +26,36 @@ TEST = re.compile(r"\.(test|spec)\.|(^|/)(__tests__|tests?|testing|testthat)/|(^
                   r"|(^|/)test_[^/]*\.py$|_test\.(py|go)$")
 
 
-def code_files(repo, ref, root, exclude, tests, code):
+def is_code(path, ext, has_shebang):
+    # The caller's list `ext` replaces the default rule, `#!` included.
+    if path.endswith(tuple("." + e.lstrip(".") for e in ext or CODE_EXT)):
+        return True
+    return not ext and not posixpath.splitext(path)[1] and has_shebang()
+
+
+def blob_has_shebang(cat_file, sha):
+    cat_file.stdin.write(f"{sha}\n".encode())
+    cat_file.stdin.flush()
+    size = int(cat_file.stdout.readline().split()[2])
+    return cat_file.stdout.read(size + 1).startswith(b"#!")
+
+
+def code_files(repo, ref, root, exclude, tests, ext):
     out = subprocess.run(
         ["git", "-C", repo, "ls-tree", "-r", "-l", "-z", ref, "--", root],
         check=True, capture_output=True, text=True,
     ).stdout
-    for record in filter(None, out.split("\0")):
-        info, path = record.split("\t", 1)
-        _, kind, _, size = info.split()
-        if any(path == d or path.startswith(d + "/") for d in exclude):
-            continue
-        if kind == "blob" and code.search(path) and bool(TEST.search(path)) == tests:
-            yield path, int(size)
+    with subprocess.Popen(["git", "-C", repo, "cat-file", "--batch"],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as cat_file:
+        for record in filter(None, out.split("\0")):
+            info, path = record.split("\t", 1)
+            _, kind, sha, size = info.split()
+            if any(path == d or path.startswith(d + "/") for d in exclude):
+                continue
+            if kind != "blob" or bool(TEST.search(path)) != tests:
+                continue
+            if is_code(path, ext, lambda: blob_has_shebang(cat_file, sha)):
+                yield path, int(size)
 
 
 def units(prefix, files, max_bytes):
@@ -77,18 +97,17 @@ def main():
     parser.add_argument("ref")
     parser.add_argument("dirs", nargs="+")
     parser.add_argument("--exclude", action="append", default=[])
-    parser.add_argument("--ext", action="append", help="an extension of code files, as ts; replaces the default list")
+    parser.add_argument("--ext", action="append", help="an extension of code files, as ts; replaces the default list and the `#!` rule")
     parser.add_argument("--max-kb", type=int, default=200)
     parser.add_argument("--tests", action="store_true")
     args = parser.parse_args()
     max_bytes = args.max_kb * 1000
-    code = re.compile(r"\.(" + "|".join(re.escape(e.lstrip(".")) for e in (args.ext or CODE_EXT)) + r")$")
 
     unit_list = []
     for root in args.dirs:
         root = root.rstrip("/")
         exclude = [d.rstrip("/") for d in args.exclude]
-        files = sorted(code_files(args.repo, args.ref, root, exclude, args.tests, code))
+        files = sorted(code_files(args.repo, args.ref, root, exclude, args.tests, args.ext))
         if not files:
             sys.exit(f"parts.py: no code files under {root} at {args.ref}")
         unit_list.extend(units(root + "/", files, max_bytes))

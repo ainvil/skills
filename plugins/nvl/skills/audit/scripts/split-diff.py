@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
 """Split a change's diff into its code and the rest, for `/audit change`.
 
-Usage: split-diff.py <diff> <out> [--ext <ext>]...
+Usage: split-diff.py <diff> <tree> <out> [--ext <ext>]...
 
-The script writes to <out> the diff of each file whose extension is in parts.py's CODE_EXT,
-or each one passed to --ext instead: the code that production runs and the tests, which the audit reads.
+The script writes to <out> the diff of each code file, for the audit to read.
+Tests count as code files too.
+A code file has an extension in parts.py's CODE_EXT, or has no extension and a first line that starts with `#!`.
+The script reads that line in <tree>, the checkout at the change's head, or in the diff if the change deletes the file.
+If <tree> lacks a file without an extension that the change does not delete, the file counts as code.
+With --ext, a code file is one with an extension passed, and no other.
 It prints the paths of the other files, one to a line: docs, prose and metadata, which the `writing` skill checks instead.
 """
 
 import argparse
+import os
 import re
+import stat
 import sys
 
-from parts import CODE_EXT
+from parts import is_code
 
 HEADER = re.compile(r"^diff --git a/(.*) b/(.*)$")
 
@@ -30,13 +36,30 @@ def chunks(lines):
         yield path, chunk
 
 
+def has_shebang(path, chunk, tree):
+    if any(line.startswith("deleted file mode ") for line in chunk[:3]):
+        # The hunk of a deleted file holds the whole file.
+        hunk = next((i for i, line in enumerate(chunk) if line.startswith("@@ ")), None)
+        return hunk is not None and chunk[hunk + 1].startswith("-#!")
+    file = os.path.join(tree, path)
+    try:
+        # A symlink or a submodule is not a script, even if it points at one.
+        if not stat.S_ISREG(os.lstat(file).st_mode):
+            return False
+    except FileNotFoundError:
+        # A tree from GitHub's tarball lacks the paths marked `export-ignore`.
+        return True
+    with open(file, "rb") as f:
+        return f.read(2) == b"#!"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("diff")
+    parser.add_argument("tree")
     parser.add_argument("out")
-    parser.add_argument("--ext", action="append", help="an extension of code files, as ts; replaces the default list")
+    parser.add_argument("--ext", action="append", help="an extension of code files, as ts; replaces the default list and the `#!` rule")
     args = parser.parse_args()
-    code = re.compile(r"\.(" + "|".join(re.escape(e.lstrip(".")) for e in (args.ext or CODE_EXT)) + r")$")
 
     with open(args.diff) as f:
         lines = f.read().splitlines(keepends=True)
@@ -44,7 +67,7 @@ def main():
     for path, chunk in chunks(lines):
         if path is None:
             continue
-        if code.search(path):
+        if is_code(path, args.ext, lambda: has_shebang(path, chunk, args.tree)):
             kept.extend(chunk)
         else:
             other.append(path)
