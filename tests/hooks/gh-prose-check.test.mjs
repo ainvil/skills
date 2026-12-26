@@ -360,3 +360,27 @@ for (const tracked of [true, false]) {
     for (const name of names) assert.ok(r.stdout.includes(`- ${name}: opens on`), `${name} in ${r.stdout}`);
   });
 }
+
+test("the check of a change reads a file whose path is not UTF-8", { skip: process.platform === "darwin" && "macOS refuses such a name" }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nvl-prose-diff-"));
+  const repo = path.join(dir, "repo");
+  const git = (...args) => spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+  const judge = path.join(dir, "judge");
+  fs.mkdirSync(repo);
+  git("init", "-q");
+  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base");
+  fs.writeFileSync(judge, `#!/bin/sh\ncat > /dev/null\necho '${JSON.stringify(verdict())}'\n`, { mode: 0o755 });
+  const env = { ...process.env, GH_PROSE_CLAUDE: judge };
+  delete env.PI_CODING_AGENT;
+  const file = Buffer.concat([Buffer.from(`${repo}/caf`), Buffer.from([0xe9]), Buffer.from(".md")]);
+  const check = () => spawnSync("python3", [script, "--diff", repo, "HEAD"], { encoding: "latin1", env });
+  for (const track of [() => git("reset", "-q"), () => git("add", "-A")]) {
+    fs.writeFileSync(file, "`foo()` reads the file.\n");
+    track();
+    assert.match(check().stdout, /^- caf\xe9\.md: opens on/);
+    fs.writeFileSync(file, "The parser reads the file.\n");
+    track();
+    const r = check();
+    assert.equal(r.stdout, "clean\n", r.stderr);
+  }
+});

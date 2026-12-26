@@ -1,10 +1,6 @@
 """Reads the paths in the headers of a diff, for the scripts that parse one."""
 
 import os
-import re
-
-ESCAPE = re.compile(rb"\\([0-7]{3}|.)")
-CONTROL = {b"a": b"\a", b"b": b"\b", b"t": b"\t", b"n": b"\n", b"v": b"\v", b"f": b"\f", b"r": b"\r"}
 
 
 def unquote(name):
@@ -16,5 +12,5 @@ def unquote(name):
     name = name.rstrip("\t")
     if not name.startswith('"'):
         return name
-    return os.fsdecode(ESCAPE.sub(
-        lambda m: bytes([int(m[1], 8)]) if len(m[1]) == 3 else CONTROL.get(m[1], m[1]), os.fsencode(name[1:-1])))
+    # Git's escapes are a part of Python's. The codec maps each byte to the character of that number, and Latin-1 maps it back.
+    return os.fsdecode(os.fsencode(name[1:-1]).decode("unicode_escape").encode("latin-1"))

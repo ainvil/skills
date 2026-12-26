@@ -12,11 +12,14 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const scripts = path.join(root, "plugins", "nvl", "skills", "audit", "scripts");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nvl-audit-files-"));
 const repo = path.join(tmp, "repo");
-const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" });
-const write = (name, content) => {
-  fs.mkdirSync(path.dirname(path.join(repo, name)), { recursive: true });
-  fs.writeFileSync(path.join(repo, name), content);
-};
+const helpers = (dir) => ({
+  git: (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }),
+  write: (name, content) => {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), content);
+  },
+});
+const { git, write } = helpers(repo);
 // Long enough that a change to the last line gives a hunk without the first one.
 const body = (last) => Array.from({ length: 20 }, (_, i) => `line ${i}\n`).join("") + `${last}\n`;
 
@@ -97,31 +100,27 @@ const quoted = ["é", 'd b/é"', 'q"t', "b\\s", "t\tb", "日本 b"];
 for (const quotePath of ["true", "false"]) {
   test(`split-diff.py reads the paths that Git quotes with core.quotePath=${quotePath}`, () => {
     const dir = path.join(tmp, `quoted-${quotePath}`);
-    const at = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", `core.quotePath=${quotePath}`, ...args], { encoding: "utf8" });
-    const put = (name, content) => {
-      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-      fs.writeFileSync(path.join(dir, name), content);
-    };
+    const { git, write } = helpers(dir);
     fs.mkdirSync(dir);
-    at("init", "-q");
-    put("a.md", "old\n");
-    put("plain.py", body("renamed"));
-    put("ü.py", body("renamed back"));
-    at("add", "-A");
-    at("commit", "-qm", "base");
-    put("a.md", "new\n");
-    at("mv", "plain.py", "ö.py");
-    at("mv", "ü.py", "unquoted.py");
+    git("init", "-q");
+    write("a.md", "old\n");
+    write("plain.py", body("renamed"));
+    write("ü.py", body("renamed back"));
+    git("add", "-A");
+    git("commit", "-qm", "base");
+    write("a.md", "new\n");
+    git("mv", "plain.py", "ö.py");
+    git("mv", "ü.py", "unquoted.py");
     for (const name of quoted) {
-      put(`${name}.py`, "x = 1\n");
-      put(`${name}.md`, "Text.\n");
-      put(name, "#!/bin/sh\n");
-      put(`${name}-data`, "data\n");
+      write(`${name}.py`, "x = 1\n");
+      write(`${name}.md`, "Text.\n");
+      write(name, "#!/bin/sh\n");
+      write(`${name}-data`, "data\n");
     }
-    at("add", "-A");
+    git("add", "-A");
     const change = path.join(tmp, "quoted.diff");
     const out = path.join(tmp, "quoted-code.diff");
-    fs.writeFileSync(change, at("diff", "-M", "--cached"));
+    fs.writeFileSync(change, git("-c", `core.quotePath=${quotePath}`, "diff", "-M", "--cached"));
     const r = run("split-diff.py", change, dir, out);
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(r.stdout.trimEnd().split("\n").sort(), ["a.md", ...quoted.flatMap((n) => [`${n}.md`, `${n}-data`])].sort());

@@ -192,7 +192,8 @@ If there are none, return an empty list.{ANSWER if PI else ""}
         # From an empty directory, so that the model reads no CLAUDE.md that the
         # checked change may add: in CI that change is untrusted.
         with tempfile.TemporaryDirectory() as empty:
-            r = subprocess.run(cmd, input=texts, capture_output=True, text=True, timeout=timeout, cwd=empty, env=env)
+            r = subprocess.run(cmd, input=texts, capture_output=True, text=True, errors="surrogateescape",
+                               timeout=timeout, cwd=empty, env=env)
         if PI:
             # Pi prints the model's answer as text, with the JSON object in it.
             if r.returncode != 0:
@@ -218,7 +219,9 @@ If there are none, return an empty list.{ANSWER if PI else ""}
 
 
 def git(repo, *args):
-    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=True).stdout
+    # A path can hold bytes that are not UTF-8.
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, errors="surrogateescape",
+                          check=True).stdout
 
 
 def added_lines(repo, base):
@@ -252,7 +255,9 @@ def case_check(targets, env=None):
     pair: the name to report it by, and the line numbers to keep, or None for
     all. Returns the findings, and None or the failure that case-audit.py
     reported, with its exit code and its stderr."""
-    r = subprocess.run(["python3", CASE_AUDIT, *targets], capture_output=True, text=True, timeout=60, env=env)
+    env = {**(os.environ if env is None else env), "PYTHONIOENCODING": "utf-8:surrogateescape"}
+    r = subprocess.run(["python3", CASE_AUDIT, *targets], capture_output=True, text=True, errors="surrogateescape",
+                       timeout=60, env=env)
     last = r.stdout.strip().splitlines()[-1:] if r.stdout.strip() else []
     if r.returncode > 1 or not last or not re.fullmatch(r"clean|\d+ candidate\(s\)", last[0]):
         return [], f"case-audit.py exited with {r.returncode}: {r.stderr.strip() or 'no output on stderr'}"
@@ -300,6 +305,7 @@ def letters(text):
 def check_diff(repo, base, message_file=None, mechanical_only=False):
     """Checks the lines that a change adds, and its commit message if one is
     given. With mechanical_only, the judge does not run."""
+    sys.stdout.reconfigure(errors="surrogateescape")
     try:
         added = added_lines(repo, base)
     except (subprocess.CalledProcessError, FileNotFoundError) as e:
