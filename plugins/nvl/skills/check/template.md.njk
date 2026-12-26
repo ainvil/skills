@@ -40,4 +40,8 @@ If a runner has an option that prints less, such as a quiet mode or short traceb
 Show the user each failure with the lines that the script printed for it, and stop.
 A caller such as `/commit` does not go on past a failing gate.
 If those lines do not show the cause, search the gate's log for it with `grep -n`, rather than reading the whole log.
+
+A gate that cannot run because the machine lacks a tool has not failed, although the script prints `FAIL` for it.
+Follow "Missing tools" in the `work` skill for it, and run the gate again if you get the tool.
+If the gate still cannot run, the caller goes on without it.
 {% endblock %}
