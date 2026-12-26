@@ -1,6 +1,10 @@
 ## The gates
 
+{% if languages.other %}
+The language of these repos does not have a layer, so the gates are each repo's own.
+{% else %}
 The project does not name a language that has a layer, so the gates are the repo's own.
+{% endif %}
 Take them from the first of these places that names any, and do not search the README for them:
 
 1. The repo's agent file, `AGENTS.md` or `CLAUDE.md`: the commands that it says to run before a commit.

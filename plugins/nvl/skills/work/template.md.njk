@@ -1,11 +1,13 @@
-{% set lang = " --lang " + project.language if project.language != "other" else "" %}
+{% set lang = " --lang " + lang_arg if lang_arg else "" %}
 {% block intro %}
 Provision isolated environments for work on one or more repos.
 Each env gets its own git worktrees and a scratch directory, so a change can be made and tested without touching the main checkouts; the project's language layer adds what its builds need, such as a package library.
 
 This skill is the **isolation primitive only**.
 It does not create issues, open PRs or otherwise talk to GitHub; companion skills such as `fix` own the issue and PR lifecycle, `work` owns worktrees and what the language layer provisions.
-{% include "lang/" + project.language + "/work/intro.njk" ignore missing %}
+{% for part in lang_parts("work/intro.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 {% endblock %}
 
 {% block subcommand_dispatch %}
@@ -40,7 +42,9 @@ It holds each repo's main checkout at `<workspace>/<repo>/`, and each env at `.t
 
 - **Source isolation**: `worktrees/<repo>/` are git worktrees of the main checkout at `<workspace>/<repo>/`, or of the clone that `add --clone` names.
   Edits happen there, never in the main checkout.
-{% include "lang/" + project.language + "/work/layout.njk" ignore missing %}
+{% for part in lang_parts("work/layout.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 {% endblock %}
 
 {% block scratch_space %}
@@ -51,7 +55,9 @@ Never loose in `/tmp`, never in the home directory, never in the workspace root.
 Removing the env then removes everything the session produced, so a finished session needs no cleanup beyond `/work clean <id>`.
 
 That includes the temp files tools create on their own: point them at the scratch directory, as `TMPDIR="$SCRATCH"` or `mktemp -d -p "$SCRATCH"`, with `SCRATCH=<workspace>/.tasks/<id>/scratch`.
-{% include "lang/" + project.language + "/work/scratch.njk" ignore missing %}
+{% for part in lang_parts("work/scratch.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 
 Related work outside the env's task, such as the draft of a follow-up issue, goes in the open env too, rather than in a new one.
 A session with no env open creates one first.
@@ -107,7 +113,9 @@ When the user asks for one logical fix that spans several repos (an upstream cha
 {% endblock %}
 
 {% block installing %}
-{% include "lang/" + project.language + "/work/installing.njk" ignore missing %}
+{% for part in lang_parts("work/installing.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 {% endblock %}
 
 {% block unmerged_dependencies %}
@@ -115,7 +123,9 @@ When the user asks for one logical fix that spans several repos (an upstream cha
 
 A **dependency you are not editing** that the env needs at an unmerged branch (to build, demo or test against an upstream PR, or because the fix builds on another session's unmerged change) does **not need a worktree**.
 Worktrees are for source you *edit*; a dependency you only need *built* goes into the env the way the language layer below says, never into the env the change lives in, which belongs to another session.
-{% include "lang/" + project.language + "/work/dependencies.njk" ignore missing %}
+{% for part in lang_parts("work/dependencies.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 {% endblock %}
 
 {% block continue %}
@@ -211,5 +221,7 @@ Then:
 - **Two envs modifying the same repo**: each gets its own branch and worktree, which is fine; merge conflicts are the caller's at PR time.
 - **Existing branch**: `work add` uses `git worktree add -b`, which fails if the branch exists.
   Pick a fresh name, or attach to the existing branch by hand with `git worktree add <path> <existing-branch>`.
-{% include "lang/" + project.language + "/work/edge-cases.njk" ignore missing %}
+{% for part in lang_parts("work/edge-cases.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 {% endblock %}

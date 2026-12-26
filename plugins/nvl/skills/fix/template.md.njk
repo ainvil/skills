@@ -180,7 +180,9 @@ The guide from step 1 says what else another base needs.
 
 **An issue that builds on an unmerged change elsewhere**, such as a sibling issue of the same plan, still gets its own env.
 Get that change into this env the way `/work` describes for a dependency at a branch, never by adding to the env it lives in, which belongs to another session.
-{% include "lang/" + project.language + "/fix/dependency.njk" ignore missing %}
+{% for part in lang_parts("fix/dependency.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 
 **No push access** to the repo: branch as usual; `/pr` notices the missing access and pushes to your fork, and `/merge` does not apply, since a maintainer lands the PR.
 {% endblock %}
@@ -208,7 +210,9 @@ Edit inside the env's worktree.
 Every other file the fix produces (repro scripts, logs, drafts) goes in the env's scratch directory, as "Scratch space" in `/work` says.
 When other code must see the change through an installed build, install it into the env as `/work` describes.
 Iterate as needed; the project's checks run in `/commit`, which refuses to commit through a failure.
-{% include "lang/" + project.language + "/fix/implement.njk" ignore missing %}
+{% for part in lang_parts("fix/implement.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 {% if project.ui_check %}
 
 Verify a UI change (templates, CSS, frontend behaviour) in the running app before shipping: {{ project.ui_check }}.

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Renders every templated skill (plugins/*/skills/*/template.md.njk) with the
-// defaults, with a profile for each language layer, in each harness, in
+// defaults, with a profile for each language layer and one with a language
+// per repo, in each harness, in
 // each frontend that has a layer and without a frontend, and with each project's settings, and fails on what would go wrong
 // in a session: an override that is not applied, an unknown block, a leftover
 // template tag, a rendered skill at or above the size limit, a renderer that
@@ -47,7 +48,8 @@ const settings = args.map((d) => path.resolve(d));
 // The variants besides each project's settings: the defaults in each harness
 // and frontend (for pi, with the environment that its extension gives the renderer),
 // and one profile per language layer, with a user config that names a
-// stage command, so that every layer renders at least once. The workspace
+// stage command, so that every layer renders at least once. The languages
+// variant names a language per repo, so its skills hold the text of each. The workspace
 // variant sets $WORK_WORKSPACE, and the check fails if a rendered text still
 // names the default root, ~/projects.
 const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "check-templates-")));
@@ -63,6 +65,7 @@ const variants = [
   { name: "pi", entry: "", pi: true },
   { name: "pi-herdr", entry: "", pi: true, herdr: true },
   ...[...new Set(langs)].map((l) => ({ name: `lang-${l}`, entry: "", profile: `language: ${l}\n`, user: userConfig })),
+  { name: "languages", entry: "claude-desktop", profile: "language:\n  models: r\n  api: other\n" },
   { name: "workspace", entry: "", profile: "language: r\n", workspace: "/srv/code" },
   ...settings.map((dir, i) => ({ name: `project-${i + 1}-${dir.split(path.sep).filter((c) => !["", "skill-config", ".claude", "claude", "files"].includes(c)).pop()}`, entry: "", dir })),
 ];

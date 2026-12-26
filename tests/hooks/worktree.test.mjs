@@ -74,7 +74,7 @@ test("an open issue gets a clone and a task env with a worktree on a branch with
   assert.equal(git(wt, "branch", "--show-current"), "1-fix-x");
   assert.ok(fs.statSync(path.join(d, "scratch")).isDirectory());
   const manifest = JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8"));
-  assert.equal(manifest.language, null);
+  assert.deepEqual(manifest.languages, []);
   assert.deepEqual(manifest.packages, { r: { branch: "1-fix-x", clone: s.clone } });
   assert.ok(!fs.existsSync(`${s.clone}.worktrees`));
 });

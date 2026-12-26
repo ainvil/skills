@@ -22,7 +22,7 @@ A mechanism proven elsewhere beats a new one; link it.
 **Pin behaviour before structure moves.** A part that restructures code has, as its first Work item, tests that pin what the code does today, so that a change in behaviour shows as a failing test.
 Type checks and lint do not pin behaviour.
 
-**Weigh code by who maintains it.** {% include "lang/" + project.language + "/rewrite/maintainers.njk" ignore missing %}
+**Weigh code by who maintains it.** {% for part in lang_parts("rewrite/maintainers.njk") %}{% if part.repos %}For {{ part.repos }}: {% endif %}{% include part.file %}{% endfor %}
 Code that the user maintains is a basis to build on.
 Code that other collaborators maintain shows what the framework must let a package do, but rarely how the core should do it: an extension is often written to ship fast rather than as infrastructure, and a mechanism that does for one extension would not do for the core.
 Cite such code as evidence of a need, never as the pattern a page follows, and check a mechanism there before a page relies on it.

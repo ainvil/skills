@@ -3,6 +3,7 @@
 # description; the renderer and tools/check-templates.mjs reject unknown keys
 # and wrong types. Types: string, path, bool, enum (with values), list (of
 # items), map (of keys). A key that is null or left out takes its default.
+# An enum with per_repo also takes a map from a repo's name to one of its values.
 #
 # Defaults describe a single-repo project without blockr's extras; blockr's
 # workflow is the reference for the text, and its extras are switched on
@@ -43,8 +44,9 @@ repos:
 language:
   type: enum
   values: [r, other]
+  per_repo: true
   default: other
-  description: The packages' language. It picks the language layer (layers/lang/<language>), which work, check, fix, merge, review and release include, and it picks the language's rules. other means a language without a layer, or none; such a project gets every layer's path-scoped rules, and no provisioning or checks from a layer.
+  description: "The packages' language: one for every repo, or a map from a repo's name to its language, as in { api: other, models: r }. A repo that the map does not list has the language other. The repo's name is that of its main checkout's directory. With a map, a skill holds the text of each language, headed by the names of its repos. The language picks the language layer (layers/lang/<language>), which work, check, fix, merge, review and release include, and it picks the language's rules. other means a language without a layer, or none; such a project gets every layer's path-scoped rules, and no provisioning or checks from a layer. A project with a map gets every layer's path-scoped rules too."
 
 forge:
   type: enum
@@ -60,7 +62,7 @@ release:
       type: enum
       values: [auto, cran, none]
       default: auto
-      description: The release target, which picks the release layer (layers/release/<target>). auto takes the language's default, cran for r and none otherwise; none means the project releases another way, and /release says so.
+      description: The release target, which picks the release layer (layers/release/<target>). auto takes the language's default, cran for r and none otherwise. With a map of languages, that target is only for the repos whose language has it. none means the project releases another way, and /release says so.
 
 formatting_gate:
   type: enum

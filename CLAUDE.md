@@ -93,7 +93,8 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
 
 - **Check before committing:** `node tools/check-templates.mjs
   [<skill-config dir>...]` renders every templated skill with the defaults
-  in each harness and frontend, with a profile for each language layer, and with each
+  in each harness and frontend, with a profile for each language layer,
+  with a language per repo, and with each
   project's settings, and fails on a profile problem, an
   override that is not applied, an unknown block, a leftover tag, or a
   skill at or above the limit. It prints each skill's size in characters
@@ -150,7 +151,8 @@ and config picks the layer. A layer is neither a plugin of its own nor a
 project override. A plugin is a unit of installation, and every layer is
 written here; what varies between installs is which layer applies.
 
-- The profile's `project.language` picks `lang/<language>/`, its
+- The profile's `project.language` picks `lang/<language>/`. It is one
+  language, or a map from a repo's name to its language. The profile's
   `project.release.target` picks `release/<target>/` (`auto` takes the
   language's default). The renderer takes the layer `harness/<harness>/`
   for the harness, and `frontend/<frontend>/` for the frontend. A template includes such a partial with
@@ -162,7 +164,10 @@ written here; what varies between installs is which layer applies.
   one.
 - A skill's template keeps every `##` block, so project overrides work as
   before, and includes the layer's partial for a spot:
-  `{% include "lang/" + project.language + "/check/gates.njk" ignore missing %}`.
+  a loop over `lang_parts("check/gates.njk")` that includes each `part.file`
+  after its `part.heading`. If the profile has a map, the loop includes the
+  partial of each language. The working directory does not matter: a session
+  in one repo can load a skill for its work in another.
   The loader searches the skill's directory, then `layers/`, then the
   project's settings. A layer without a file for a spot adds nothing, so
   a phase that a target skips needs no file; `lang/other/` holds the text
@@ -257,7 +262,7 @@ package. Nothing exists twice:
   tests are `tests/hooks/rule-markers.test.mjs`); a SessionStart hook on
   `clear|compact` runs `--path-rules-reset`, so they load again after the
   context lost them. The language layers' rules (`layers/lang/<language>/rules/`)
-  load this way; a project whose `language` has a layer gets only its
+  load this way; a project whose one `language` has a layer gets only its
   rules, any other project all of them.
 - A rule with `commands:` (regular expressions) is left out of the
   SessionStart parts too. A PreToolUse hook on `Bash` runs

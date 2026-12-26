@@ -7,13 +7,18 @@ the usage of each.
 The workspace is $WORK_WORKSPACE, else ~/projects; each repo's main checkout
 is <workspace>/<repo>, unless `add --clone` names a clone elsewhere. The
 manifest then records that clone for the later subcommands. With --lang, the language layer's env hook
-(layers/lang/<language>/env.*, if there is one) provisions the env after
-create, describes it in info and continue, and names its own removals in
+(layers/lang/<language>/env.*, if there is one) provisions the env,
+describes it in info and continue, and names its own removals in
 clean: `env <setup|describe|clean> <task dir>`, run with Rscript for .R,
 python3 for .py and sh for .sh. Its output goes to the user as it is.
-The env records its language in the manifest at create, and the later
-subcommands take it from there over --lang; an env from before that record,
-with an R library or .Renviron, counts as R.
+
+The value of --lang is one language for every repo, or the languages of
+single repos, as in `models=r,api=go`. With one language, create provisions
+the env. The add subcommand provisions it for the language of the added
+repo, unless the env has that language already.
+The manifest records the env's languages, and the later subcommands take them
+from there over --lang. An older manifest records one `language`. An env from
+before that record, with an R library or .Renviron, counts as R.
 
 Only create, add and finish write, and only into the env. The clean
 subcommand prints the removal commands for the caller to run; it removes
@@ -101,13 +106,16 @@ def hook(lang, action, d):
         return 127
 
 
-def env_lang(d, m, lang):
-    """The env's language: the manifest's, else an R env's by its files, else --lang."""
+def env_langs(d, m, lang):
+    """The languages that the env is provisioned for: the manifest's, else an
+    R env's by its files, else --lang if it names one language."""
+    if "languages" in m:
+        return m["languages"]
     if "language" in m:
-        return m["language"]
+        return [m["language"]] if m["language"] else []
     if os.path.isdir(os.path.join(d, "library")) or os.path.isfile(os.path.join(d, ".Renviron")):
-        return "r"
-    return lang
+        return ["r"]
+    return [lang] if isinstance(lang, str) else []
 
 
 def repo_slug(repo_dir):
@@ -189,13 +197,15 @@ def create(args, lang):
     if os.path.isdir(d):
         die(f"Work environment '{env_id}' already exists at {d}. It belongs to the session that "
             "created it: adopting it needs explicit operator approval, so ask the user before touching it.")
+    if isinstance(lang, dict):
+        lang = None  # The env has no repo yet, so add provisions it.
     for sub in ("worktrees", "scratch"):
         os.makedirs(os.path.join(d, sub))
     write_manifest(d, {
         "id": env_id,
         "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "status": "active",
-        "language": lang,
+        "languages": [lang] if lang else [],
         "packages": {},
     })
     print(f"Work environment '{env_id}' created at {d}")
@@ -238,6 +248,12 @@ def add(args, lang):
     m = read_manifest(d)
     m["packages"][repo] = {"branch": branch, **({"base": base} if base else {}),
                            **({"clone": clone} if clone else {})}
+    langs = env_langs(d, m, lang)
+    own = lang.get(repo) if isinstance(lang, dict) else lang
+    new = own if own and own not in langs else None
+    if new:
+        m.pop("language", None)
+        m["languages"] = [*langs, new]
     write_manifest(d, m)
     print(f"Added '{repo}' to work environment '{env_id}' on branch '{branch}'"
           + (f", from '{start}', which its PR targets" if base else f", from '{start}'"))
@@ -250,6 +266,8 @@ def add(args, lang):
               "Then remove the worktree and the branch, and add the repo again under the new name:\n"
               f"  git -C {shlex.quote(repo_dir)} worktree remove {shlex.quote(wt)}\n"
               f"  git -C {shlex.quote(repo_dir)} branch -D {shlex.quote(branch)}")
+    if new and hook(new, "setup", d):
+        die(f"The {new} layer could not provision the env; '{repo}' is added without it.")
 
 
 def list_envs(args, lang):
@@ -269,11 +287,12 @@ def list_envs(args, lang):
         print(f"{r[0]:<{w[0]}}  {r[1]:<{w[1]}}  {r[2]}")
 
 
-def header(m, d, lang):
+def header(m, d, langs):
     print(f"Status:  {m.get('status')}")
     print(f"Created: {m.get('created')}")
     print(f"Scratch: {os.path.join(d, 'scratch')}")
-    hook(lang, "describe", d)
+    for lang in langs:
+        hook(lang, "describe", d)
     print()
 
 
@@ -282,9 +301,9 @@ def info(args, lang):
         die("Usage: work.py info <id>")
     d = existing(args[0])
     m = read_manifest(d)
-    lang = env_lang(d, m, lang)
+    langs = env_langs(d, m, lang)
     print(f"Work:    {m.get('id')}")
-    header(m, d, lang)
+    header(m, d, langs)
     if not m["packages"]:
         print("No repos added yet.")
         return
@@ -314,9 +333,9 @@ def resume(args, lang):
     env_id = args[0]
     d = existing(env_id)
     m = read_manifest(d)
-    lang = env_lang(d, m, lang)
+    langs = env_langs(d, m, lang)
     print(f"Resuming work environment: {m.get('id')}")
-    header(m, d, lang)
+    header(m, d, langs)
     if not m["packages"]:
         print("No repos added yet.")
         print(f"Next: 'work add {env_id} <repo> <branch>'.")
@@ -412,7 +431,7 @@ def clean(args, lang):
     env_id = args[0]
     d = existing(env_id)
     m = read_manifest(d)
-    lang = env_lang(d, m, lang)
+    langs = env_langs(d, m, lang)
     print(f"Work environment: {env_id}")
     print()
     to_close = []
@@ -482,11 +501,12 @@ def clean(args, lang):
     # Git refuses to delete a branch that a worktree still holds.
     for repo_dir, branch in branches:
         print(f"  git -C {repo_dir} branch -D {branch}")
-    hook(lang, "clean", d)
+    for lang in langs:
+        hook(lang, "clean", d)
     print(f"  rm -rf {d}")
 
 
-USAGE = """Usage: python3 work.py [--lang <language>] <subcommand> [args...]
+USAGE = """Usage: python3 work.py [--lang <language>|<repo>=<language>,...] <subcommand> [args...]
   create <id>
   add <id> <repo> <branch> [<base>] [--clone <path>]
   list
@@ -505,6 +525,8 @@ def main(argv):
         if len(argv) < 2:
             die("--lang needs a language")
         lang, argv = argv[1], argv[2:]
+        if "=" in lang:
+            lang = dict(pair.split("=", 1) for pair in lang.split(","))
     if not argv or argv[0] not in COMMANDS:
         die(USAGE)
     COMMANDS[argv[0]](argv[1:], lang)

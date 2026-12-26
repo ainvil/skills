@@ -29,7 +29,18 @@
 //   plugin_root    the plugin's directory, for its scripts
 //   project        the project profile: .claude/skill-config/project.yml,
 //                  checked against ../profile.schema.yml, defaults filled in;
-//                  release.target "auto" is resolved from the language
+//                  release.target "auto" is resolved from the language.
+//                  The key language is one language, or a map from a repo's
+//                  name to its language
+//   languages      the project's languages, each with its repos as text, as
+//                  { r: "`models`", other: "every other repo" }. The text is
+//                  "" if the project has only one language
+//   lang_parts(rel) the partial rel of each of these languages that has it,
+//                  as a list of { file, repos, heading }. The heading names
+//                  the repos, and is "" if the project has only one language
+//   lang_arg       the value of --lang for the work skill's work.py, or ""
+//   release_repos  the repos that release.target is for, as text, or "" if
+//                  it is for every repo
 //   user           the user's config, ~/.config/claude-skills/user.yml (or
 //                  $CLAUDE_SKILLS_USER_CONFIG), checked against
 //                  ../user.schema.yml: facts about the machine
@@ -62,7 +73,7 @@
 //
 // Templates include partials from ../layers (on the loader's path, after the
 // skill's directory and before the project's settings): lang/<language>/
-// for a language, release/<target>/ for a release target, and through
+// for a language through lang_parts(), release/<target>/ for a release target, and through
 // layer_file() the frontend's, the harness's or the default layer. A layer
 // that has no file for a spot is skipped with
 // `{% include ... ignore missing %}`; default/ has a file for every spot
@@ -76,7 +87,7 @@
 //
 // The plugin's rules are rules/*.md.njk and each language layer's
 // layers/lang/<language>/rules/*.md.njk; a project whose profile names a
-// language with a layer gets only that language's, any other project all.
+// single language with a layer gets only that language's, any other project all.
 //
 // A rule whose frontmatter has `paths:` (globs, as in .claude/rules) is
 // path-scoped instead: the SessionStart parts leave it out, and
@@ -156,13 +167,14 @@ function loadYaml(yaml, file) {
   try { return yaml.parse(fs.readFileSync(file, "utf8")); }
   catch (e) { if (e.code !== "ENOENT") profileProblems.push(`${path.basename(file)} does not parse: ${e.message.split("\n")[0]}`); return null; }
 }
+const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 function typeOk(spec, v) {
   switch (typeof spec === "string" ? spec : spec.type) {
     case "string": case "path": return typeof v === "string";
     case "bool": return typeof v === "boolean";
     case "enum": return spec.values.includes(v);
     case "list": return Array.isArray(v);
-    case "map": return v !== null && typeof v === "object" && !Array.isArray(v);
+    case "map": return isMap(v);
     default: return true;
   }
 }
@@ -172,8 +184,12 @@ function fill(spec, v, where) {
     if (spec.type === "map" && spec.keys && spec.default === undefined) return fill(spec, {}, where);
     return spec.default === undefined ? null : spec.default;
   }
+  if (spec.per_repo && isMap(v)) {
+    const { per_repo, ...one } = spec;
+    return Object.fromEntries(Object.entries(v).map(([repo, x]) => [repo, fill(one, x, `${where}.${repo}`)]));
+  }
   if (!typeOk(spec, v)) {
-    profileProblems.push(`${where} should be ${spec.type === "enum" ? "one of " + spec.values.join(", ") : spec.type}; its default is used`);
+    profileProblems.push(`${where} should be ${spec.type === "enum" ? "one of " + spec.values.join(", ") + (spec.per_repo ? ", or a map from a repo to one of these" : "") : spec.type}; its default is used`);
     return spec.default === undefined ? null : spec.default;
   }
   if (spec.type === "map" && spec.keys) {
@@ -189,14 +205,37 @@ function fill(spec, v, where) {
 const RELEASE_TARGETS = { r: "cran" };
 async function loadProfile() {
   let yaml;
-  try { yaml = (await import("yaml")).default; } catch { profileProblems.push("the yaml package is not installed, so the profile is not read"); return {}; }
+  try { yaml = (await import("yaml")).default; } catch { profileProblems.push("the yaml package is not installed, so the profile is not read"); return loadLanguages({}); }
   const schema = loadYaml(yaml, path.join(pluginRoot, "profile.schema.yml"));
-  if (!schema) { profileProblems.push("the plugin's profile.schema.yml is missing or broken, so the profile is not read"); return {}; }
+  if (!schema) { profileProblems.push("the plugin's profile.schema.yml is missing or broken, so the profile is not read"); return loadLanguages({}); }
   const values = settingsDir ? loadYaml(yaml, path.join(settingsDir, "project.yml")) || {} : {};
   const profile = fill({ type: "map", keys: schema }, values, "project") || {};
-  if (profile.release && profile.release.target === "auto") profile.release.target = RELEASE_TARGETS[profile.language] || "none";
+  return loadLanguages(profile);
+}
+// Gives the templates what they read about the project's languages, and
+// returns the profile with its release target resolved. The text of every
+// language goes into a skill, wherever the session's working directory is: a
+// session in one repo can load a skill for its work in another.
+function loadLanguages(profile) {
+  const language = profile.language || "other";
+  const map = isMap(language) ? language : null;
+  const repos = {};
+  for (const [repo, l] of Object.entries(map || {})) if (l !== "other") (repos[l] ||= []).push(`\`${repo}\``);
+  const names = map ? [...Object.keys(repos), "other"] : [language];
+  const text = (l) => names.length === 1 ? "" : l === "other" ? "every other repo" : listed(repos[l]);
+  context.languages = Object.fromEntries(names.map((l) => [l, text(l)]));
+  context.lang_parts = (rel) => names.map((l) => ({ file: `lang/${l}/${rel}`, repos: text(l), heading: text(l) && `\n**For ${text(l)}:**\n\n` }))
+    .filter((p) => fs.existsSync(path.join(layersDir, p.file)));
+  context.lang_arg = map ? Object.entries(map).filter(([, l]) => l !== "other").map((e) => e.join("=")).join(",") : language === "other" ? "" : language;
+  context.release_repos = "";
+  if (!profile.release || profile.release.target !== "auto") return profile;
+  // The release skill holds one target, and only R has a default target.
+  const released = names.find((l) => RELEASE_TARGETS[l]);
+  profile.release.target = RELEASE_TARGETS[released] || "none";
+  context.release_repos = released ? text(released) : "";
   return profile;
 }
+const listed = (xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
 // The user's config: facts about the machine rather than the project. Its
 // problems join the profile's, named by file.
