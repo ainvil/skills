@@ -76,3 +76,16 @@ test("a pattern that does not compile is reported once, naming the rule", () => 
   assert.match(first.permissionDecisionReason, /did not render \(rule bad: pattern git \(commit does not compile/);
   assert.equal(run(), "", "the second call runs");
 });
+
+test("a project loads the path rules of its own language only, and with other all of them", () => {
+  const rules = (language) => {
+    const cwd = path.join(scratch, `lang-${language}`);
+    fs.mkdirSync(path.join(cwd, ".claude", "skill-config"), { recursive: true });
+    fs.writeFileSync(path.join(cwd, ".claude", "skill-config", "project.yml"), `language: ${language}\n`);
+    const input = JSON.stringify({ session_id: `lang-${language}`, tool_input: { file_path: path.join(cwd, "R", "a.R") } });
+    return execFileSync("node", [render, "--path-rules", "1"], { cwd, env, encoding: "utf8", input });
+  };
+  assert.match(rules("r"), /Rule `r-docs-tests`/);
+  assert.match(rules("other"), /Rule `r-docs-tests`/);
+  assert.doesNotMatch(rules("go"), /Rule `r-docs-tests`/);
+});
