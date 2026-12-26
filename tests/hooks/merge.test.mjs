@@ -286,9 +286,26 @@ test("work clean deletes a merged PR's branch after its worktree", () => {
   const r = clean(s, merged);
   assert.equal(r.code, 0, r.err);
   const commands = r.out.split("Removal commands:")[1].trim().split("\n").map((l) => l.trim());
-  assert.deepEqual(commands, [`git -C ${s.main} worktree remove ${s.wt}`, `git -C ${s.main} branch -D topic`, `rm -rf ${path.join(s.ws, ".tasks", "1-x")}`]);
+  assert.deepEqual(commands, [`git -C ${s.main} worktree remove ${s.wt}`, `git -C ${s.main} branch -D topic`, `find ${path.join(s.ws, ".tasks", "1-x")} -type d -exec chmod u+w {} +`, `rm -rf ${path.join(s.ws, ".tasks", "1-x")}`]);
   execFileSync("bash", ["-ec", commands.join("\n")], { env, stdio: "pipe" });
   assert.equal(git(s.main, "branch", "--format=%(refname:short)"), "main");
+});
+
+test("work clean removes an env with a read-only directory, and leaves a linked one alone", () => {
+  const s = setup();
+  land(s);
+  git(s.main, "fetch", "-q", "--prune", "origin");
+  const task = path.join(s.ws, ".tasks", "1-x");
+  const cache = path.join(task, "scratch", "cache", "module");
+  fs.mkdirSync(cache, { recursive: true });
+  fs.writeFileSync(path.join(cache, "file"), "", { mode: 0o444 });
+  const outside = path.join(s.ws, "outside");
+  fs.mkdirSync(outside);
+  fs.symlinkSync(outside, path.join(task, "scratch", "link"));
+  for (const dir of [cache, path.dirname(cache), outside]) fs.chmodSync(dir, 0o555);
+  execFileSync("bash", ["-ec", clean(s, merged).out.split("Removal commands:")[1]], { env, stdio: "pipe" });
+  assert.ok(!fs.existsSync(task));
+  assert.equal(fs.statSync(outside).mode & 0o777, 0o555);
 });
 
 test("work clean keeps a branch with commits that its merged PR lacks, or without a merged PR", () => {
