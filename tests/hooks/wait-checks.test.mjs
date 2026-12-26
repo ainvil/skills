@@ -21,7 +21,8 @@ const fail = (text) => { console.error(text); process.exit(1); };
 if (poll.error) fail(poll.error);
 if (process.argv[3] === "view") { console.log(poll.head + " " + (poll.mergeable || "MERGEABLE") + " main"); process.exit(0); }
 if (process.argv[2] === "api") {
-  const ruleset = process.argv.some((a) => a.endsWith("/rules/branches/main"));
+  if (poll.noRulesets && process.argv.some((a) => a.endsWith("/rules/branches/main"))) fail("gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)");
+  const ruleset = process.argv[3] === "graphql";
   if (poll.apiError && ruleset === (poll.apiFails === "ruleset")) fail(poll.apiError);
   const names = (ruleset ? poll.ruleset : poll.classic) || [];
   if (names.length) console.log(names.join("\\n"));
@@ -87,6 +88,14 @@ test("with --required and no required check, every check counts", () => {
   assert.equal(green.code, 0);
   assert.match(green.out, /none of them required$/);
   assert.equal(wait([on(check("test", "fail"))], "--required").code, 1);
+});
+
+test("with --required, a plan without rulesets does not require any check, so every check counts", () => {
+  const plan = (...checks) => ({ ...on(...checks), noRulesets: true });
+  const green = wait([plan(check("test", "pass"))], "--required");
+  assert.equal(green.code, 0, green.out);
+  assert.match(green.out, /none of them required$/);
+  assert.equal(wait([plan(check("test", "fail"))], "--required").code, 1);
 });
 
 test("with --required, a required check that never starts is missing, not green", () => {

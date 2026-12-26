@@ -46,11 +46,16 @@ checks() {
 
 # Prints the name of each check that the branch $1 requires, one per line, or
 # gh's error. A ruleset and classic branch protection can each require checks.
+# The rulesets come from GraphQL, because REST replies with a 403 on a private
+# repo whose plan has none. GraphQL shows classic protection only to admins.
 required_names() {
   local ruleset classic
-  ruleset=$(gh api --paginate "repos/$REPO/rules/branches/$1" --jq '.[]
-    | select(.type == "required_status_checks")
-    | .parameters.required_status_checks[] | [.context] | @tsv' 2>&1) ||
+  ruleset=$(gh api graphql --paginate -f o="${REPO%/*}" -f r="${REPO#*/}" -f b="refs/heads/$1" \
+    -f query='query($o:String!,$r:String!,$b:String!,$endCursor:String){repository(owner:$o,name:$r){
+      ref(qualifiedName:$b){rules(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{
+        parameters{... on RequiredStatusChecksParameters{requiredStatusChecks{context}}}}}}}}' \
+    --jq '.data.repository.ref.rules.nodes[]
+      | .parameters.requiredStatusChecks[]? | [.context] | @tsv' 2>&1) ||
     { echo "$ruleset"; return 1; }
   classic=$(gh api "repos/$REPO/branches/$1" \
     --jq '.protection.required_status_checks.contexts[]? | [.] | @tsv' 2>&1) ||
