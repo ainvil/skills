@@ -4,15 +4,16 @@ The project does not name a language that has a layer, so the gates are the repo
 Take them from the first of these places that names any, and do not search the README for them:
 
 1. The repo's agent file, `AGENTS.md` or `CLAUDE.md`: the commands that it says to run before a commit.
-2. The steps that CI runs on a pull request, in the repo's workflows: its tests, its linter and its formatter check.
+2. A `check` target in a `Makefile`, a `Taskfile.yml` or a `justfile`.
+3. The steps that CI runs on a pull request, in the repo's workflows: its tests, its linter and its formatter check.
    Skip a step that needs a secret or a long build, and tell the user which steps you skipped.
    If a step needs a service, such as a database, start the service on a free port, and stop it by its process ID or container name after the gates.
-3. The repo's own config: a `Makefile` target, a pre-commit config, or a formatter or linter config.
+4. The repo's own config: another `Makefile` target, a pre-commit config, or a formatter or linter config.
 
 If none of these places names a gate, the repo has no gates to run.
 Never add a linter or formatter config as a side effect of an unrelated change.
 
-If the agent file does not name the gates, file an issue in the repo with `/report`, once in the session.
+If neither the agent file nor a `check` target names the gates, file an issue in the repo with `/report`, once in the session.
 The issue asks for a short "Checks" section in the agent file that names the commands.
 
 Run the gates from the worktree, through the script:

@@ -1,0 +1,28 @@
+
+In Go, a copy of the dependency goes into the scratch directory.
+A `go.work` file at the top of the env points Go to that copy.
+Every worktree of a repo shares its branches, so the main checkout exports the branch without touching the env that it lives in.
+For a branch that is only on GitHub, fetch it there first and export `origin/<branch>`.
+Run this from `<workspace>/.tasks/<id>/`:
+
+```sh
+rm -rf scratch/deps/<dep> && mkdir -p scratch/deps
+git -C "<workspace>/<dep>" archive --prefix=<dep>/ <branch> | tar -x -C scratch/deps
+[ -f go.work ] || go work init
+export GOWORK="$PWD/go.work"
+go work use -r worktrees/<repo>       # once for each Go worktree of the env
+go work use scratch/deps/<dep>        # the directory that holds the dependency's go.mod
+(cd worktrees/<repo> && go list -m -json <module path of the dependency>)
+```
+
+The `Dir` that the last command prints must be the copy's directory.
+Go commands fail in a module of the env that `go.work` does not list, so add a worktree there when the env gains one.
+Export the copy again when the branch moves.
+
+Go finds the file from inside the worktree by itself, unless the repo commits a `go.work` of its own.
+In that case, set `GOWORK` to the env's file in every shell call that runs Go.
+
+The file lies outside the worktree, so it is never committed, and CI builds the version that `go.mod` names.
+If the change needs the dependency's new code, `go.mod` has to name a version that has it before CI can pass.
+Push the dependency's branch, then run `GOWORK=off go get <module path>@<branch>` and `GOWORK=off go mod tidy` in the worktree.
+Once the dependency has merged, run both again with its release or its default branch, before this change merges.
