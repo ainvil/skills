@@ -82,7 +82,7 @@ A change is audited by file: the audit reads its code and tests, and leaves its 
 Split the diff first:
 
 ```sh
-python3 {{ skill_dir }}/scripts/split-diff.py <diff> <scratch>/code.diff
+python3 {{ skill_dir }}/scripts/split-diff.py <diff> <tree> <scratch>/code.diff
 ```
 
 The script writes the diff of the code files to `code.diff`, and prints the paths of the other files.
