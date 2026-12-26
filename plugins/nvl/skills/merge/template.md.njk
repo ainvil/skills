@@ -88,12 +88,16 @@ A push after it, such as a merge of the base after a refused enqueue, can dismis
 Detect a merge queue on the PR's base branch:
 
 ```sh
-HAS_QUEUE=$(gh api "repos/$REPO/rules/branches/$BASE" \
-  --jq '[.[] | select(.type=="merge_queue")] | length > 0')
+HAS_QUEUE=$(gh api graphql -f o="${REPO%/*}" -f r="${REPO#*/}" -f b="$BASE" \
+  -f query='query($o:String!,$r:String!,$b:String!){repository(owner:$o,name:$r){mergeQueue(branch:$b){id} } }' \
+  --jq '.data.repository.mergeQueue != null')
+echo "$HAS_QUEUE"
 ```
 
 - `true`: the queue path, 2a.
 - `false`: the direct path, 2b.
+- Anything else: the call failed, so the answer is unknown.
+  Show the user the error and stop.
 
 **A PR into a branch with a queue merges only through the queue.**
 Never merge it with `gh pr merge --admin` instead, which lands it without the queue's run on the merged result.
