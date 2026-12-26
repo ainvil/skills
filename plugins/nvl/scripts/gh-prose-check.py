@@ -74,6 +74,8 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
+from git_path import unquote
+
 PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGUE = os.path.join(PLUGIN, "skills/writing/references")
 CASE_AUDIT = os.path.join(PLUGIN, "scripts/case-audit.py")
@@ -190,7 +192,8 @@ If there are none, return an empty list.{ANSWER if PI else ""}
         # From an empty directory, so that the model reads no CLAUDE.md that the
         # checked change may add: in CI that change is untrusted.
         with tempfile.TemporaryDirectory() as empty:
-            r = subprocess.run(cmd, input=texts, capture_output=True, text=True, timeout=timeout, cwd=empty, env=env)
+            r = subprocess.run(cmd, input=texts, capture_output=True, text=True, errors="surrogateescape",
+                               timeout=timeout, cwd=empty, env=env)
         if PI:
             # Pi prints the model's answer as text, with the JSON object in it.
             if r.returncode != 0:
@@ -216,7 +219,9 @@ If there are none, return an empty list.{ANSWER if PI else ""}
 
 
 def git(repo, *args):
-    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=True).stdout
+    # A path can hold bytes that are not UTF-8.
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, errors="surrogateescape",
+                          check=True).stdout
 
 
 def added_lines(repo, base):
@@ -226,13 +231,14 @@ def added_lines(repo, base):
     added, path, n = {}, None, 0
     for line in git(repo, "diff", "-U0", "--no-color", "--no-ext-diff", since).splitlines():
         if line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None
+            path = unquote(line[4:])
+            path = path[2:] if path.startswith("b/") else None
         elif line.startswith("@@ "):
             n = int(re.match(r"@@ -\S+ \+(\d+)", line).group(1))
         elif line.startswith("+") and path:
             added.setdefault(path, []).append((n, line[1:]))
             n += 1
-    for path in git(repo, "ls-files", "--others", "--exclude-standard").splitlines():
+    for path in git(repo, "ls-files", "--others", "--exclude-standard", "-z").split("\0")[:-1]:
         if os.path.islink(os.path.join(repo, path)):
             continue
         try:
@@ -249,7 +255,9 @@ def case_check(targets, env=None):
     pair: the name to report it by, and the line numbers to keep, or None for
     all. Returns the findings, and None or the failure that case-audit.py
     reported, with its exit code and its stderr."""
-    r = subprocess.run(["python3", CASE_AUDIT, *targets], capture_output=True, text=True, timeout=60, env=env)
+    env = {**(os.environ if env is None else env), "PYTHONIOENCODING": "utf-8:surrogateescape"}
+    r = subprocess.run(["python3", CASE_AUDIT, *targets], capture_output=True, text=True, errors="surrogateescape",
+                       timeout=60, env=env)
     last = r.stdout.strip().splitlines()[-1:] if r.stdout.strip() else []
     if r.returncode > 1 or not last or not re.fullmatch(r"clean|\d+ candidate\(s\)", last[0]):
         return [], f"case-audit.py exited with {r.returncode}: {r.stderr.strip() or 'no output on stderr'}"
@@ -297,6 +305,7 @@ def letters(text):
 def check_diff(repo, base, message_file=None, mechanical_only=False):
     """Checks the lines that a change adds, and its commit message if one is
     given. With mechanical_only, the judge does not run."""
+    sys.stdout.reconfigure(errors="surrogateescape")
     try:
         added = added_lines(repo, base)
     except (subprocess.CalledProcessError, FileNotFoundError) as e:
