@@ -483,6 +483,10 @@ def clean(args, lang):
     for repo_dir, branch in branches:
         print(f"  git -C {repo_dir} branch -D {branch}")
     hook(lang, "clean", d)
+    # Tools leave read-only directories, such as Go's module cache, and `rm`
+    # cannot delete from them. The `find` command does not follow symlinks, so
+    # it does not change anything outside the env.
+    print(f"  find {d} -type d -exec chmod u+w {{}} +")
     print(f"  rm -rf {d}")
 
 
