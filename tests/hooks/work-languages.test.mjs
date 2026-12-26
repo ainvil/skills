@@ -19,7 +19,7 @@ fs.mkdirSync(bin);
 fs.writeFileSync(path.join(bin, "Rscript"), `#!/bin/sh
 [ "$(basename "$1")" = env.R ] || exit 9
 case $2 in
-  setup) mkdir "$3/library" ;;
+  setup) [ -z "$SETUP_FAILS" ] && mkdir "$3/library" ;;
   describe) echo "Library: $3/library" ;;
   clean) echo "  rm /tmp/tk-x" ;;
 esac
@@ -46,9 +46,10 @@ function workspace() {
     assert.equal(r.status, 0, r.stderr);
     return r.stdout;
   };
+  const failing = (lang, ...args) => spawnSync("python3", [script, "--lang", lang, ...args], { encoding: "utf8", timeout: 60000, env: { ...env, WORK_WORKSPACE: ws, SETUP_FAILS: "1" } });
   const dir = path.join(ws, ".tasks", "1-x");
   const file = path.join(dir, "manifest.json");
-  return { work, dir, file, library: () => fs.existsSync(path.join(dir, "library")), manifest: () => JSON.parse(fs.readFileSync(file, "utf8")) };
+  return { work, failing, dir, file, library: () => fs.existsSync(path.join(dir, "library")), manifest: () => JSON.parse(fs.readFileSync(file, "utf8")) };
 }
 const MAP = "models=r,stats=r";
 
@@ -67,6 +68,18 @@ test("with a map, an R repo gives the env its library once, in any order of the 
       assert.equal(/rm \/tmp\/tk-x/.test(w.work(MAP, "clean", "1-x")), r);
     }
   }
+});
+
+test("a setup that fails is tried again when the next repo of its language is added", () => {
+  const w = workspace();
+  w.work(MAP, "create", "1-x");
+  const r = w.failing(MAP, "add", "1-x", "models", "1-x");
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /could not provision the env; 'models' is added without it/);
+  assert.deepEqual([w.manifest().languages, Object.keys(w.manifest().packages)], [[], ["models"]]);
+  w.work(MAP, "add", "1-x", "stats", "1-x");
+  assert.ok(w.library());
+  assert.deepEqual(w.manifest().languages, ["r"]);
 });
 
 test("with one language, create provisions the env, and add does not do it again", () => {

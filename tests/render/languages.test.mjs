@@ -41,6 +41,12 @@ test("a skill holds the text of each language after the names of its repos, from
   }
 });
 
+test("every skill holds the same text from the root and from inside a repo", () => {
+  const ws = workspace(MAP);
+  const names = fs.readdirSync(path.join(plugin, "skills")).filter((s) => fs.existsSync(path.join(plugin, "skills", s, "template.md.njk")));
+  for (const name of names) assert.equal(skill(path.join(ws, "models"), name), skill(ws, name), name);
+});
+
 test("the repos of one language share its text", () => {
   for (const [map, names] of [["{ a: r, b: r }", "`a` and `b`"], ["{ a: r, x: other, b: r, c: r }", "`a`, `b` and `c`"]]) {
     const text = skill(workspace(`language: ${map}\n`), "check");

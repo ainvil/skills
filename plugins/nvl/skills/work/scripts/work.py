@@ -248,12 +248,6 @@ def add(args, lang):
     m = read_manifest(d)
     m["packages"][repo] = {"branch": branch, **({"base": base} if base else {}),
                            **({"clone": clone} if clone else {})}
-    langs = env_langs(d, m, lang)
-    own = lang.get(repo) if isinstance(lang, dict) else lang
-    new = own if own and own not in langs else None
-    if new:
-        m.pop("language", None)
-        m["languages"] = [*langs, new]
     write_manifest(d, m)
     print(f"Added '{repo}' to work environment '{env_id}' on branch '{branch}'"
           + (f", from '{start}', which its PR targets" if base else f", from '{start}'"))
@@ -266,8 +260,16 @@ def add(args, lang):
               "Then remove the worktree and the branch, and add the repo again under the new name:\n"
               f"  git -C {shlex.quote(repo_dir)} worktree remove {shlex.quote(wt)}\n"
               f"  git -C {shlex.quote(repo_dir)} branch -D {shlex.quote(branch)}")
-    if new and hook(new, "setup", d):
-        die(f"The {new} layer could not provision the env; '{repo}' is added without it.")
+    langs = env_langs(d, m, lang)
+    own = lang.get(repo) if isinstance(lang, dict) else lang
+    if not own or own in langs:
+        return
+    # Recorded only once the setup has worked, so that the next add tries it again.
+    if hook(own, "setup", d):
+        die(f"The {own} layer could not provision the env; '{repo}' is added without it.")
+    m.pop("language", None)
+    m["languages"] = [*langs, own]
+    write_manifest(d, m)
 
 
 def list_envs(args, lang):
@@ -503,6 +505,10 @@ def clean(args, lang):
         print(f"  git -C {repo_dir} branch -D {branch}")
     for lang in langs:
         hook(lang, "clean", d)
+    # Tools leave read-only directories, such as Go's module cache, and `rm`
+    # cannot delete from them. The `find` command does not follow symlinks, so
+    # it does not change anything outside the env.
+    print(f"  find {d} -type d -exec chmod u+w {{}} +")
     print(f"  rm -rf {d}")
 
 
