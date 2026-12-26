@@ -74,6 +74,8 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
+from git_path import unquote
+
 PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGUE = os.path.join(PLUGIN, "skills/writing/references")
 CASE_AUDIT = os.path.join(PLUGIN, "scripts/case-audit.py")
@@ -226,13 +228,14 @@ def added_lines(repo, base):
     added, path, n = {}, None, 0
     for line in git(repo, "diff", "-U0", "--no-color", "--no-ext-diff", since).splitlines():
         if line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None
+            path = unquote(line[4:])
+            path = path[2:] if path.startswith("b/") else None
         elif line.startswith("@@ "):
             n = int(re.match(r"@@ -\S+ \+(\d+)", line).group(1))
         elif line.startswith("+") and path:
             added.setdefault(path, []).append((n, line[1:]))
             n += 1
-    for path in git(repo, "ls-files", "--others", "--exclude-standard").splitlines():
+    for path in git(repo, "ls-files", "--others", "--exclude-standard", "-z").split("\0")[:-1]:
         if os.path.islink(os.path.join(repo, path)):
             continue
         try:
