@@ -1,3 +1,6 @@
+## 3. Prepare
+
+Prep is ordinary work: `/work` env, `/commit`, `/pr`.
 Read [prepare.md]({{ plugin_root }}/layers/release/cran/references/prepare.md) before the first edit; it holds the order and the commands.
 In outline:
 
@@ -15,4 +18,9 @@ In outline:
 Only CRAN's acceptance makes the merge possible; green CI does not, and neither does a go-ahead. Even after acceptance, the merge waits until the user asks for that PR.
 So never ask whether to merge: before acceptance the answer is no, and after it section 6 hands the merge to the user.
 Merging early is wrong, not just premature: the branch is what section 4 submits from, and a merge before CRAN answers forfeits the resubmission path that keeps a round trip to one PR.
+
+
+### Release checks in CI
+
+The checks of the prep as far as the project's CI runs them: the release gate, extended platforms and reverse dependencies.
 

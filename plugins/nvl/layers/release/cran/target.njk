@@ -1,3 +1,10 @@
+The layout is the `/work` one: main checkouts at `{{ (project.repos.checkout or (workspace + "/<repo>")) | replace("<repo>", "<pkg>") }}/`, task envs at `{{ task_envs }}/<id>/` with the package in `worktrees/<pkg>`{% if project.language != "other" %}, and the package's tools run as the `check` skill describes{% endif %}.
+
+## 0. Resolve the target
+
+Sections 0 to 2 do not change anything; they read the main checkout, brought up to date first.
+Everything that writes runs in a `/work` env from section 3 on, and stays there through submission and tagging.
+
 ```sh
 PKG=<pkg>   # from the request above, else: basename "$(git rev-parse --show-toplevel)"
 PKG_DIR="{{ workspace | home }}/$PKG"

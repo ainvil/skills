@@ -1,3 +1,5 @@
+A release goes through the same phases whatever its target: pre-flight gates that decide whether it is possible at all, a tracking issue that holds its state, the prep as ordinary work in a `/work` env with a PR, the submission to the target, and the tag and version bump once the target has the release.
+The target's layer fills in each phase below.
 The checklist keeps the phases of `usethis::use_release_issue()` (prepare, submit, wait, follow up), so what you know of the tidyverse flow transfers.
 Prefer it to running `use_release_issue()`, which emits items that do not apply (`revdepcheck::cloud_check()` needs Posit infrastructure, a blog post) and omits every pre-flight gate below.
 
