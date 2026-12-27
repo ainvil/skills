@@ -24,7 +24,7 @@ process.on("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
 // The tools of each harness, as the text names them.
 const TOOLS = {
   claude: [/`Monitor`/, /run_in_background/, /`TaskStop`/, /\bWorkflow tool/, /`Explore`/, /task-notification/],
-  pi: [/SubagentWorkflow/, /`process` tool/, /`process (?:stop|list)`/, /notify\.onKilled/, /(?<!_)set_session_title/],
+  pi: [/SubagentWorkflow/, /`process` tool/, /`process (?:stop|list)`/, /notify\.onKilled/, /(?<!_)set_session_title/, /ask_closing_question/],
 };
 // The mechanisms of a frontend that has its own: the Claude desktop app's
 // tools, and herdr's commands. The commands of herdr reach every session in
@@ -98,6 +98,14 @@ for (const name of Object.keys(PAIRS)) {
     const other = name.split(" × ")[0] === "pi" ? TOOLS.claude : TOOLS.pi;
     assert.deepEqual(named(texts, other), []);
   });
+  if (name.split(" × ")[0] === "pi") {
+    test(`${name} offers answers and the end of the chat with ask_closing_question`, async () => {
+      const rules = Object.entries(await rendered(name)).filter(([k]) => k.startsWith("rules part")).map(([, t]) => t).join("\n");
+      const asking = rules.split("Rule `asking`:")[1].split("\nRule `")[0];
+      assert.match(asking, /If you have the tool `ask_closing_question`/);
+      assert.match(asking, /offer to close the chat/);
+    });
+  }
   const frontend = name.split(" × ")[1];
   test(`${name} does not name another frontend's tools`, async () => {
     const texts = await rendered(name);
