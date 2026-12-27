@@ -42,9 +42,9 @@ repos:
 
 language:
   type: enum
-  values: [r, other]
+  values: [r, go, other]
   default: other
-  description: The packages' language. It picks the language layer (layers/lang/<language>), which work, check, fix, merge, review and release include, and it picks the language's rules. other means a language without a layer, or none; such a project gets every layer's path-scoped rules, and no provisioning or checks from a layer.
+  description: The packages' language. It picks the language layer (layers/lang/<language>) and the language's rules. The skills work, check, fix, merge, review and rewrite include that layer. go checks a repo through its one entry point, and the layer does not set up a task env. other means a language without a layer, or none; such a project gets every layer's path-scoped rules, but does not get provisioning or checks from a layer.
 
 forge:
   type: enum

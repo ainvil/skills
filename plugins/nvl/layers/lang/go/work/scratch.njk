@@ -1,0 +1,4 @@
+
+Go's module cache and build cache are the exception: leave them in their default place, also when you run a temporary copy of Go.
+Never point `GOPATH`, `GOMODCACHE` or `GOCACHE` into an env.
+All sessions can share these caches safely.
