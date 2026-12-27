@@ -154,7 +154,8 @@ written here; what varies between installs is which layer applies.
 - The profile's `project.language` picks `lang/<language>/`. It is one
   language, or a map from a repo's name to its language. The profile's
   `project.release.target` picks `release/<target>/` (`auto` takes the
-  language's default). The renderer takes the layer `harness/<harness>/`
+  language's default). If a map names languages with different default targets,
+  the `release` skill outside a repo only says how to render the steps for one repo. The renderer takes the layer `harness/<harness>/`
   for the harness, and `frontend/<frontend>/` for the frontend. A template includes such a partial with
   `layer_file("<spot>.njk")`. The function looks for the file in the
   frontend's layer, then in the harness's, then in `default/`. The frontend comes first.

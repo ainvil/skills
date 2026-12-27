@@ -1,0 +1,7 @@
+A release of a Go module is a tag on its repo, such as `v1.2.3`, which `go get` fetches.
+There is no upload.
+If the repo ships binaries or images, a workflow in its CI builds them when the tag arrives.
+
+**A pushed tag never moves.**
+The module proxy can keep serving the version that it fetched first, so never delete, move or force-push a version tag.
+The push in section 3 is the one step that you cannot take back.

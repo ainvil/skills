@@ -31,7 +31,9 @@ For `Report`, that is the repo in which the issue is filed.
 The modes are `Fix`, `Review`, `Spec`, `Roadmap`, `Rewrite`, `Release`, `Report`, `Audit` and `Misc`, and a project's own skills may add modes of their own.
 Work without a pipeline of its own is `Misc`, and its free text says what the session does: a question about the code, a one-off refactor, a change to tooling.
 
-A `Fix` title carries the number of its stage out of 8, and a `Release` title out of 5; the other modes do not carry a number.
+A `Fix` title carries the number of its stage out of 8.
+A `Release` title carries it out of the number of stages that the `release` skill names for its target.
+The other modes do not carry a number.
 The number names the stage that the work is at, not its progress, so it can go back.
 When a reviewer requests changes, the fix goes back from 5 to 3.
 When the merge queue ejects a PR, the fix goes back from 6 to 3.

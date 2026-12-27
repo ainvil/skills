@@ -46,6 +46,8 @@ jobs:
         run: node --test tests/hooks/rule-markers.test.mjs
       - name: Run the tests of the script that waits for CI
         run: node --test tests/hooks/wait-checks.test.mjs
+      - name: Run the tests of the scripts that release a Go module
+        run: node --test tests/hooks/release-tag.test.mjs
       - name: Run the tests of the scripts that check and clean up after a merge
         run: node --test tests/hooks/merge.test.mjs
       - name: Run the tests of the script that prints the user's messages

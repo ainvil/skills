@@ -1,0 +1,37 @@
+## 2. Open the tracking issue
+
+A release can run for days, longer than any watcher and usually longer than the session, as when the target reviews it by hand.
+A watcher that dies with its session leaves the outcome unknown.
+So the **issue is the state**: open it before any of the work.
+
+```sh
+gh issue list --repo "$REPO" --state all --search "Release $PKG in:title" --json number,title,state
+```
+
+A second issue for the same release splits its state in two, so pick up an existing one instead (below).
+Otherwise take the body from [checklist.md]({{ plugin_root }}/layers/release/cran/references/checklist.md), keeping the conditional items whose condition holds.
+Compose it as the `report` skill composes an issue: one line per paragraph, and every paragraph and checklist item opening on a capitalised word; audit the body with `python3 {{ plugin_root }}/scripts/case-audit.py /dev/stdin`.
+There is no env to hold a draft yet, since its name comes from the issue number, so pipe the body.
+Title it `Release <pkg> <version>`, never a bare version number, which forces lower case.
+
+```sh
+printf '%s\n' "$BODY" | gh issue create --repo "$REPO" --title "Release $PKG $NEW_VERSION" --body-file -
+```
+
+If the release waits on other open issues, add `--blocked-by` with their numbers or URLs.
+Examples are a fix that the release must carry, and the release of a dependency that the package pins at a development version.
+Add a wait that turns up later with `gh issue edit "$N" --repo "$REPO" --add-blocked-by <issue>`.
+
+Tick items as they land (`gh issue edit`) rather than tracking them in conversation; what is not ticked is what a later session picks up.
+
+**Picking a release back up.** Every handle derives from the issue:
+
+```sh
+N=<tracking issue number>; ID="${N}-release"
+WT="{{ task_envs | home }}/$ID/worktrees/$PKG"
+PR=$(gh pr view "$ID" --repo "$REPO" --json number --jq .number)
+NEW_VERSION=$(gh issue view "$N" --repo "$REPO" --json title --jq .title | sed 's/.* //')
+```
+
+The env belongs to the earlier session, so adopting it needs the user's explicit yes, naming it; do not touch anything in it until then.
+Then `/work continue "$ID"` reports its git state.

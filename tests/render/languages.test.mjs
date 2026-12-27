@@ -137,6 +137,30 @@ test("the default release target is only for the repos whose language has it", (
   assert.match(skill(workspace(`${MAP}release: { target: none }\n`), "release"), /does not name a release target/);
 });
 
+test("languages with different default release targets each get the steps of their own", () => {
+  const CRAN = "## 0. Resolve the target", TAG = "## 3. Push the tag", RENDER = "render-skill.sh";
+  const parts = (text) => [CRAN, TAG, RENDER].map((s) => text.includes(s));
+  // The order of the map does not matter.
+  for (const map of ["{ models: r, api: go }", "{ api: go, models: r }"]) {
+    const ws = workspace(`language: ${map}\n`);
+    const root = skill(ws, "release");
+    assert.deepEqual(parts(root), [false, false, true], map);
+    assert.match(root, /The `cran` target is only for `models`\.\n/);
+    assert.match(root, /The `tag` target is only for `api`\.\n/);
+    assert.deepEqual(parts(skill(path.join(ws, "models"), "release")), [true, false, true], map);
+    assert.deepEqual(parts(skill(path.join(ws, "api"), "release")), [false, true, true], map);
+  }
+  const one = skill(workspace("language: { api: go, web: other }\n"), "release");
+  assert.deepEqual(parts(one), [false, true, false]);
+  assert.match(one, /The `tag` target is only for `api`\.\nNo other repo has a release target/);
+});
+
+test("the tag target holds none of the steps that only CRAN has", () => {
+  const text = skill(workspace("language: go\n"), "release");
+  assert.match(text, /Every package here goes to the `tag` target/);
+  assert.doesNotMatch(text, /CRAN|tracking issue|prep PR|`\/work`|upload(?!\.)|\/5\]/);
+});
+
 test("a map gets the path-scoped rules of every language that it names", () => {
   const rStyle = /^path part \d+: .*\br-style\b/m;
   const rules = (map) => node(workspace(`language: ${map}\n`), ["--rules", "0"]);

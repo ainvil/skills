@@ -1,6 +1,6 @@
 ---
 commands:
-  - '\b(wait-checks|watch-queue)\.sh\b'
+  - '\b(wait-checks|wait-runs|watch-queue)\.sh\b'
   - '\bgh\s+pr\s+checks\b.*--watch'
   - '\bgh\s+run\s+watch\b'
   - '\bgh\s+pr\s+merge\b'
@@ -8,7 +8,8 @@ commands:
 
 **Wait with the plugin's scripts, never with `gh pr checks --watch`, `gh run watch` or a loop of your own.**
 The `/pr` skill waits for a PR's checks with `wait-checks.sh`, and the `/merge` skill waits for the merge queue with `watch-queue.sh`.
-Both skills describe the outcomes that their script prints.
+For a Go module, the `/release` skill waits for the workflows of a tag with `wait-runs.sh`.
+These skills describe the outcomes that their script prints.
 This rule loads the first time a session starts a watch.
 It covers a watcher that dies before it reports.
 A watcher can die this way late in a session, after the context has dropped the skill's text.

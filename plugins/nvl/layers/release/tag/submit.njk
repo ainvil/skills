@@ -1,0 +1,13 @@
+## 3. Push the tag
+
+The tag is the `prefix` that section 1 printed, if there is one, and then the version, such as `v1.2.3` or `client/v1.2.3`.
+
+```sh
+TAG=<prefix><version>
+git -C "$PKG_DIR" tag -a "$TAG" <commit> -m "$TAG" &&
+  git -C "$PKG_DIR" push origin "refs/tags/$TAG"
+```
+
+If git says that the tag exists already, the checkout holds a tag that was never pushed.
+It may name another commit, so stop, and tell the user which commit it names.
+If `origin` refuses the push, delete the local tag with `git -C "$PKG_DIR" tag -d "$TAG"`, and tell the user why it was refused.

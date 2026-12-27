@@ -60,9 +60,9 @@ release:
   keys:
     target:
       type: enum
-      values: [auto, cran, none]
+      values: [auto, cran, tag, none]
       default: auto
-      description: The release target, which picks the release layer (layers/release/<target>). auto takes the language's default, cran for r and none otherwise. With a map of languages, that target is only for the repos whose language has it. none means the project releases another way, and /release says so.
+      description: The release target, which picks the release layer (layers/release/<target>). cran submits an R package to CRAN. tag releases a Go module by pushing a version tag. auto takes the language's default, which is cran for r, tag for go and none otherwise. With a map of languages, each of these targets is only for the repos of its language. none means the project releases another way, and /release says so.
 
 formatting_gate:
   type: enum

@@ -71,7 +71,7 @@ The key `language` picks the language layer.
 It takes one language for every repo, or a map from a repo's name to its language, such as `{ models: r, api: other }`.
 With a map, a skill that you load inside a repo holds the text of that repo's language.
 At the workspace root, it holds the text of each language, headed by the names of its repos.
-The key `release.target` picks the release target (by default the language's, `cran` for R).
+The key `release.target` picks the release target (by default the language's: `cran` for R, `tag` for Go).
 When a skill loads, a small renderer (Node, nunjucks) fills the skill's template with these values, so the agent reads one skill written for the project.
 A key that is unknown or of the wrong type takes its default, and the skill says so.
 

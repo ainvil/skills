@@ -1,3 +1,8 @@
+## 1. Pre-flight gates
+
+Each decides whether a release is possible at all; any one stops it before anything is written.
+Fixing what the gates surfaced is still worth doing, as ordinary work: land it as a normal PR and tell the maintainer the package is ready.
+
 **The maintainer has to be you** (`maintainer` line).
 CRAN mails a confirmation link to that address and nothing is submitted until it is clicked.
 The same address gets the win-builder results (`check_win_*()` reads it from `DESCRIPTION`), every CRAN check result and every rejection, so "do the prep, hand over the submit" has you running checks whose output you never see.

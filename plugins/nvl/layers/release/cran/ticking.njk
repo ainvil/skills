@@ -1,0 +1,15 @@
+## Ticking, and when to ask
+
+**Tick only what you can show**: you ran it and can point at the output. Three kinds leave the box to the user:
+
+- A verdict that arrives somewhere you cannot read, such as the target's mail to the maintainer. Report that the upload went out, then wait to be told what came back.
+- A sign-off on the maintainer's own writing, such as the release notes or the package's description. Propose the edit and leave the box.
+- A decision rather than a run: whether a note is acceptable, whether to hold for a downstream fix, whether to release at all.
+
+**A checkpoint holds the box, not the work.** Compact the release notes, show the diff, commit it, open and label the PR, then say plainly that the sign-off is outstanding. Stopping the flow to collect an answer you could have surfaced alongside finished work costs a round trip for nothing.
+
+**Everything before the merge and the upload is reversible**, on a branch nothing depends on, in a PR meant to be read before it lands. Exactly two steps leave that safety, `/merge` and the section 4 upload, and both carry their own gate.
+
+**Do not re-confirm a step this skill specifies.** Opening the PR, pushing, labelling and running checks are section 3's own instructions, so `/release` authorises them. If a request is ambiguous, take this skill's reading for the current phase: "tag the release branch" during prep means the `release` label, since the `v<version>` tag does not exist until section 6.
+
+**Never count an unticked box as done.** Every summary names what is outstanding and who it waits on, a person or a machine.

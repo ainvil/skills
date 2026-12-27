@@ -1,0 +1,31 @@
+## 1. Read the state of the module
+
+```sh
+PKG=<repo>   # from the request above, else the main checkout that you are in
+PKG_DIR="{{ (project.repos.checkout or (workspace + "/<repo>")) | home | replace("<repo>", "$PKG") }}"
+"{{ plugin_root }}/layers/release/tag/preflight.sh" "$PKG_DIR"   # then the module's directory, if the repo has several
+```
+
+The script fetches, and prints the facts that the next steps use, one per line.
+It reads the default branch on `origin`, so it leaves the main checkout as it is.
+If it prints an `error` line instead, stop and tell the user what the line says.
+If the repo has several modules and the user did not name one, ask which one to release.
+
+**Settle the version:**
+
+- If the user named a version, take it.
+- If the user named a bump, apply it to `last`.
+- If the user named neither, read `git -C "$PKG_DIR" log <prefix><last>..<commit>` and propose a version.
+  A change that breaks callers is a major bump, or a minor one below `v1`.
+  A new feature is a minor bump, and anything else a patch.
+  Ask, and wait for the answer.
+- If `last` is `none`, or is below the major version that the module's path names, there is no version to bump.
+  Then propose the first one: `v0.1.0`, or `v2.0.0` for a path that ends in `/v2`.
+
+**Stop before the tag** and tell the user if one of these holds:
+
+- The version is not above `last`.
+- The count in `changes` is 0, so there is nothing to release.
+- The version's major version is not one that `major` allows.
+  From version 2 on, a module's path ends in its major version, such as `/v2`.
+  Changing the path in `go.mod` and in the module's own imports is a PR of its own, which has to merge first.
