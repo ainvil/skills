@@ -1,4 +1,4 @@
-// Tests of the check for how sentences start, on Go files.
+// Tests of the check for how sentences start, on Go and SQL files.
 // Run with `node --test tests/hooks/case-audit.test.mjs`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,12 +10,12 @@ import { fileURLToPath } from "node:url";
 
 const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../plugins/nvl/scripts/case-audit.py");
 
-// The lines that the script reports in a Go file with this text. Each line of
-// the text has a margin that ends in |, so that the script does not read the Go
-// comments as comments of this file.
-function reported(text) {
+// Returns the lines that the script reports for a file with this text and name.
+// Each line of the text has a margin that ends in |, so that the script does not
+// read the text's comments as comments of this file.
+function reported(text, name = "demo.go") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nvl-case-audit-"));
-  const file = path.join(dir, "demo.go");
+  const file = path.join(dir, name);
   fs.writeFileSync(file, text.trim().replace(/^ *\|/gm, "") + "\n");
   const r = spawnSync("python3", [script, file], { encoding: "utf8" });
   fs.rmSync(dir, { recursive: true });
@@ -143,4 +143,22 @@ test("a code block in a Go doc comment is not prose", () => {
   |// then it waits.
   |func Run() {}
 `), ["then it waits.", "// then it waits."]);
+});
+
+test("only the comments of a SQL file are prose", () => {
+  assert.deepEqual(reported(`
+  |-- The rows about sessions.
+  |
+  |create table rows (
+  |    id int
+  |);
+  |
+  |-- the index on rows.
+  |create index on rows (id);
+  |
+  |/*
+  | * It drops them. then it ends.
+  | */
+  |drop table rows;
+`, "demo.sql"), ["-- the index on rows.", ". then it ends."]);
 });

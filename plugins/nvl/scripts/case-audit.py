@@ -7,9 +7,10 @@ Fenced code blocks and indented code are skipped.
 
 A code file is read comment-only, by the comment syntax of its type:
 `#` for R, Python, shell, YAML and TOML, `//` and `/* */` for TypeScript,
-JavaScript, JSON, Sass, C, C++ and Go, `/* */` for CSS, docstrings as well for
-Python, `<!-- -->` for HTML, XML and SVG, and `%%` for Mermaid. A file
-without an extension is code by its name, such as a Dockerfile, or by a
+JavaScript, JSON, Sass, C, C++ and Go, `--` and `/* */` for SQL, `/* */` for
+CSS, docstrings as well for Python, `<!-- -->` for HTML, XML and SVG, and `%%`
+for Mermaid.
+A file without an extension is code by its name, such as a Dockerfile, or by a
 shebang. Only a comment that fills its line counts. Within comments,
 example sections (roxygen's `@examples`, JSDoc's `@example`), fenced code
 and directives to tools, such as `# nolint`, are skipped. A Go comment may
@@ -35,6 +36,7 @@ CODE_SPAN = re.compile(r"`[^`]+`")
 # rest of its line, and the pairs that open and close a block comment.
 HASH = (("#",), ())
 SLASH = (("//",), (("/*", "*/"),))
+DASH = (("--",), (("/*", "*/"),))
 STAR = ((), (("/*", "*/"),))
 PYTHON = (("#",), (('"""', '"""'), ("'''", "'''")))
 MARKUP = ((), (("<!--", "-->"),))
@@ -46,6 +48,7 @@ SYNTAX = {
         ".c .h .cc .cpp .hpp .go".split(),
         SLASH,
     ),
+    ".sql": DASH,
     ".css": STAR,
     ".py": PYTHON,
     **dict.fromkeys(".html .xml .svg".split(), MARKUP),
