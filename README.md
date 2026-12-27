@@ -129,7 +129,7 @@ The rules on filing issues, watching CI, public text, line breaks and task envs 
 A rule may have both `paths:` and `commands:`.
 The rule then loads on whichever matches first.
 The language layers' rules work this way: for R, code style, documentation and tests, and roxygen, for `.R`, `.Rd`, `NAMESPACE` and `DESCRIPTION` files.
-A project whose profile names one language gets only that language's rules; any other project gets every layer's.
+A project gets only the rules of the languages that its profile names; a project that names none, or only `other`, gets every layer's.
 
 A project's own rules go in `.claude/skill-config/rules/`, as Markdown (`<name>.md`) or as templates that read the profile (`<name>.md.njk`), with `paths:` or `commands:` if they apply to some files or commands only.
 The `nvl` plugin loads them the same way, so they also hold in a session started in a repo below the project, where Claude Code would not read the project's `.claude/rules/`.

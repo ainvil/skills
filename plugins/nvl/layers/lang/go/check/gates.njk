@@ -1,0 +1,32 @@
+## The gates
+
+Run the repo's one entry point for its checks, whichever files the change touches.
+Take the command from the first of these places that names one:
+
+1. The repo's agent file, `AGENTS.md` or `CLAUDE.md`: what it says to run before a commit.
+2. A `check` target in a `Makefile`, a `Taskfile.yml` or a `justfile`.
+
+```sh
+cd "{{ task_envs | home }}/$ID/worktrees/$PKG"
+GATES="{{ skill_dir }}/scripts/run-gates.sh"
+LOGS="{{ task_envs | home }}/$ID/scratch/gates"
+"$GATES" "$LOGS" check 'make check'
+```
+
+If neither place names a command, run the standard Go commands instead.
+Run them in each directory that `git ls-files 'go.mod' '*/go.mod'` lists, except under `testdata`, since `./...` stops at a nested module.
+Give each module a log directory of its own.
+
+```sh
+"$GATES" "$LOGS" format '! gofmt -d . 2>&1 | grep .' vet 'go vet ./...' \
+  build 'go build -o /dev/null ./...' test 'go test ./...'
+```
+
+- The `format` gate fails on any output, because `gofmt -d` exits 0 on a diff before Go 1.26.
+- The `build` gate names `/dev/null`, because a plain `go build ./...` can leave a binary in the worktree.
+- If the repo has a `.golangci.*` file, add `lint 'golangci-lint run'`.
+- If CI runs one of these commands with other flags, such as `-race` or `-tags`, use CI's flags.
+  Also run any other check of the Go code that CI runs on a pull request.
+
+Then file an issue in the repo with `/report`, once in the session.
+The issue asks for one entry point that runs all of the repo's checks, and for the agent file to name it.

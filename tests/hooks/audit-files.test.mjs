@@ -12,11 +12,14 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const scripts = path.join(root, "plugins", "nvl", "skills", "audit", "scripts");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nvl-audit-files-"));
 const repo = path.join(tmp, "repo");
-const git = (...args) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" });
-const write = (name, content) => {
-  fs.mkdirSync(path.dirname(path.join(repo, name)), { recursive: true });
-  fs.writeFileSync(path.join(repo, name), content);
-};
+const helpers = (dir) => ({
+  git: (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }),
+  write: (name, content) => {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), content);
+  },
+});
+const { git, write } = helpers(repo);
 // Long enough that a change to the last line gives a hunk without the first one.
 const body = (last) => Array.from({ length: 20 }, (_, i) => `line ${i}\n`).join("") + `${last}\n`;
 
@@ -89,6 +92,42 @@ test("split-diff.py counts a file without an extension as code if the tree lacks
   assert.deepEqual(r.code, ["LICENSE", "bin/deleted", "bin/edited", "bin/new", "bin/renamed-to", "src/app.py", "tests/run"]);
   assert.deepEqual(r.other, ["bin/data", "bin/link", "bin/notes.txt"]);
 });
+
+// The names that Git quotes in a diff: a character outside ASCII, a double quote, a backslash and a control character.
+// The directory `d b` puts a second " b/" in the header.
+const quoted = ["é", 'd b/é"', 'q"t', "b\\s", "t\tb", "日本 b"];
+
+for (const quotePath of ["true", "false"]) {
+  test(`split-diff.py reads the paths that Git quotes with core.quotePath=${quotePath}`, () => {
+    const dir = path.join(tmp, `quoted-${quotePath}`);
+    const { git, write } = helpers(dir);
+    fs.mkdirSync(dir);
+    git("init", "-q");
+    write("a.md", "old\n");
+    write("plain.py", body("renamed"));
+    write("ü.py", body("renamed back"));
+    git("add", "-A");
+    git("commit", "-qm", "base");
+    write("a.md", "new\n");
+    git("mv", "plain.py", "ö.py");
+    git("mv", "ü.py", "unquoted.py");
+    for (const name of quoted) {
+      write(`${name}.py`, "x = 1\n");
+      write(`${name}.md`, "Text.\n");
+      write(name, "#!/bin/sh\n");
+      write(`${name}-data`, "data\n");
+    }
+    git("add", "-A");
+    const change = path.join(tmp, "quoted.diff");
+    const out = path.join(tmp, "quoted-code.diff");
+    fs.writeFileSync(change, git("-c", `core.quotePath=${quotePath}`, "diff", "-M", "--cached"));
+    const r = run("split-diff.py", change, dir, out);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(r.stdout.trimEnd().split("\n").sort(), ["a.md", ...quoted.flatMap((n) => [`${n}.md`, `${n}-data`])].sort());
+    assert.match(r.stderr, new RegExp(`^${2 * quoted.length + 2} code files`));
+    assert.equal(fs.readFileSync(out, "utf8").match(/^diff --git /gm).length, 2 * quoted.length + 2);
+  });
+}
 
 test("parts.py lists the scripts without an extension at the ref", () => {
   assert.deepEqual(parts("HEAD", "bin", "src"), ["bin/edited", "bin/new", "bin/renamed-to", "src/app.py"]);

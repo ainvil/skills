@@ -66,7 +66,7 @@ const variants = [
   { name: "pi", entry: "", pi: true },
   { name: "pi-herdr", entry: "", pi: true, herdr: true },
   ...[...new Set(langs)].map((l) => ({ name: `lang-${l}`, entry: "", profile: `language: ${l}\n`, user: userConfig })),
-  ...["", "models", "api"].map((repo) => ({ name: repo ? `languages-${repo}` : "languages", entry: "claude-desktop", profile: "language:\n  models: r\n  api: other\n", repo })),
+  ...["", "models", "api"].map((repo) => ({ name: repo ? `languages-${repo}` : "languages", entry: "claude-desktop", profile: "language:\n  models: r\n  api: go\n", repo })),
   { name: "workspace", entry: "", profile: "language: r\n", workspace: "/srv/code" },
   ...settings.map((dir, i) => ({ name: `project-${i + 1}-${dir.split(path.sep).filter((c) => !["", "skill-config", ".claude", "claude", "files"].includes(c)).pop()}`, entry: "", dir })),
 ];

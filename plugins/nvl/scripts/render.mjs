@@ -88,7 +88,8 @@
 //
 // The plugin's rules are rules/*.md.njk and each language layer's
 // layers/lang/<language>/rules/*.md.njk; a project whose profile names a
-// single language with a layer gets only that language's, any other project all.
+// language, or several in a map, gets only the rules of those, which may be
+// none, and a project that names no language but other gets all.
 //
 // A rule whose frontmatter has `paths:` (globs, as in .claude/rules) is
 // path-scoped instead: the SessionStart parts leave it out, and
@@ -424,7 +425,9 @@ function ruleDirs() {
   if (projectRules) return rulesDir && fs.existsSync(rulesDir) ? [rulesDir] : [];
   const langRoot = path.join(layersDir, "lang");
   const langs = fs.existsSync(langRoot) ? fs.readdirSync(langRoot).filter((l) => fs.existsSync(path.join(langRoot, l, "rules"))) : [];
-  const own = langs.includes(context.project.language) ? [context.project.language] : langs;
+  const { language } = context.project;
+  const named = (isMap(language) ? Object.values(language) : [language]).filter((l) => l && l !== "other");
+  const own = named.length ? langs.filter((l) => named.includes(l)) : langs;
   return [rulesDir, ...own.map((l) => path.join(langRoot, l, "rules"))].filter((d) => fs.existsSync(d));
 }
 async function loadRules() {

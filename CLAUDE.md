@@ -262,8 +262,9 @@ package. Nothing exists twice:
   tests are `tests/hooks/rule-markers.test.mjs`); a SessionStart hook on
   `clear|compact` runs `--path-rules-reset`, so they load again after the
   context lost them. The language layers' rules (`layers/lang/<language>/rules/`)
-  load this way; a project whose one `language` has a layer gets only its
-  rules, any other project all of them.
+  load this way; a project gets only the rules of its `language`, or of the
+  languages that its map names, which may be none. A project that names no
+  language but `other` gets all of them.
 - A rule with `commands:` (regular expressions) is left out of the
   SessionStart parts too. A PreToolUse hook on `Bash` runs
   `render.mjs --command-rules`. The script refuses the first call whose

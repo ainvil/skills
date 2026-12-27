@@ -137,17 +137,27 @@ test("the default release target is only for the repos whose language has it", (
   assert.match(skill(workspace(`${MAP}release: { target: none }\n`), "release"), /does not name a release target/);
 });
 
-test("a map keeps the path-scoped rules of every language", () => {
-  for (const map of [MAP, "language: { api: other }\n"]) {
-    assert.match(node(workspace(map), ["--rules", "0"]), /^path part \d+: .*\br-style\b/m);
-  }
+test("a map gets the path-scoped rules of every language that it names", () => {
+  const rStyle = /^path part \d+: .*\br-style\b/m;
+  const rules = (map) => node(workspace(`language: ${map}\n`), ["--rules", "0"]);
+  for (const map of ["{ models: r, api: other }", "{ models: r, api: go }", "{ api: other }"]) assert.match(rules(map), rStyle, map);
+  assert.doesNotMatch(rules("{ api: go }"), rStyle);
+});
+
+test("a map can name every language layer, and each repo gets the text of its own", () => {
+  const ws = workspace("language: { models: r, api: go }\n");
+  const GO = "Run the repo's one entry point for its checks";
+  const parts = (cwd) => [R, GO, OTHER].map((s) => skill(cwd, "check").includes(s));
+  assert.deepEqual(parts(ws), [true, true, true]);
+  assert.deepEqual(parts(path.join(ws, "models")), [true, false, false]);
+  assert.deepEqual(parts(path.join(ws, "api")), [false, true, false]);
 });
 
 test("a wrong language is reported with its repo, and only that repo takes the default", () => {
   const text = skill(workspace("language: { models: r, api: cobol }\n"), "work");
-  assert.match(text, /project\.language\.api should be one of r, other; its default is used/);
+  assert.match(text, /project\.language\.api should be one of r, go, other; its default is used/);
   assert.match(text, /--lang models=r add/);
   // A repo has one language, so a list is wrong too.
   assert.match(skill(workspace("language: { api: [r, other] }\n"), "work"), /project\.language\.api should be one of/);
-  assert.match(skill(workspace("language: [r, other]\n"), "work"), /project\.language should be one of r, other, or a map from a repo/);
+  assert.match(skill(workspace("language: [r, other]\n"), "work"), /project\.language should be one of r, go, other, or a map from a repo/);
 });

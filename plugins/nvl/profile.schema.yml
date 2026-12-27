@@ -43,10 +43,10 @@ repos:
 
 language:
   type: enum
-  values: [r, other]
+  values: [r, go, other]
   per_repo: true
   default: other
-  description: "The packages' language: one for every repo, or a map from a repo's name to its language, as in { api: other, models: r }. A repo that the map does not list has the language other. The repo's name is that of its main checkout's directory. With a map, a skill that a session loads inside a repo holds the text of that repo's language. Elsewhere, such as at the workspace root, it holds the text of each language, headed by the names of its repos. The language picks the language layer (layers/lang/<language>), which work, check, fix, merge, review and release include, and it picks the language's rules. other means a language without a layer, or none; such a project gets every layer's path-scoped rules, and no provisioning or checks from a layer. A project with a map gets every layer's path-scoped rules too."
+  description: "The packages' language: one for every repo, or a map from a repo's name to its language, as in { api: go, models: r }. A repo that the map does not list has the language other. The repo's name is that of its main checkout's directory. With a map, a skill that a session loads inside a repo holds the text of that repo's language. Elsewhere, such as at the workspace root, it holds the text of each language, headed by the names of its repos. The language picks the language layer (layers/lang/<language>) and the language's rules. The skills work, check, fix, merge, review and rewrite include that layer. go checks a repo through its one entry point, and the layer does not set up a task env. other means a language without a layer, or none; such a project gets every layer's path-scoped rules, but does not get provisioning or checks from a layer. With a map, a session gets the path-scoped rules of every language that the map names."
 
 forge:
   type: enum
