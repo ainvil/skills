@@ -89,6 +89,7 @@ The reviewer reads this, and filler costs their attention.
 
 - **Don't restate what CI reports.** No "Tests / lints" or pass-count sections: CI gates the merge, and its badges are the source of truth.
   The Evidence section holds only what CI does not run.
+  Still name a check that did not run because this machine lacks a tool, as "Missing tools" in `/work` says.
 - **Don't teach the feature.** The vignette, the reference docs and the changelog are the documentation.
   The body says what changed and why, not how to use the result; usage examples belong in the docs.
 - **Lead with the load-bearing reason.** State the bug, constraint or invariant that forced the change; cut size estimates, marketing language and "various improvements".
