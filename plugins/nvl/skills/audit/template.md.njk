@@ -46,11 +46,11 @@ Render it again after a compaction, rather than following it from memory.
 
 The reading subtasks of `run`, `issue` and `change` get the project's notes as `notes`.
 {% block read_notes %}
-{% if project.language == "r" or "<repo>" in project.repos.checkout %}
+{% if "r" in languages or "<repo>" in project.repos.checkout %}
 Give each reading subtask these, with the paths filled in:
 
-{% if project.language == "r" %}
-- Run R from `<env>`, so that R loads the package from the env's library.
+{% if "r" in languages %}
+- {% if languages.r %}For {{ languages.r }}: {% endif %}Run R from `<env>`, so that R loads the package from the env's library.
 {% endif %}
 {% if "<repo>" in project.repos.checkout %}
 - The other repos of the code base sit at `{{ project.repos.checkout }}`.

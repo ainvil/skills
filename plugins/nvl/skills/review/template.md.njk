@@ -101,7 +101,9 @@ Then:
 - Install or refresh dependencies if needed, into the env.
 - Run the project's test suite, or at least the tests the PR touches.
   A failing test on the head branch is the single highest-signal finding you can report.
-{% include "lang/" + project.language + "/review/tests.njk" ignore missing %}
+{% for part in lang_parts("review/tests.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 - To show that a new test catches the bug it claims to, unpack the base commit the same way (into `$SCRATCH/base`), copy the PR's test file in, and run it there: it should fail.
 - For server or library changes with example apps or vignettes, run them.
 

@@ -67,7 +67,11 @@ commit:
 ```
 
 [`profile.schema.yml`](plugins/nvl/profile.schema.yml) lists every key with its type, default and meaning.
-The key `language` picks the language layer, and `release.target` the release target (by default the language's, `cran` for R).
+The key `language` picks the language layer.
+It takes one language for every repo, or a map from a repo's name to its language, such as `{ models: r, api: other }`.
+With a map, a skill that you load inside a repo holds the text of that repo's language.
+At the workspace root, it holds the text of each language, headed by the names of its repos.
+The key `release.target` picks the release target (by default the language's, `cran` for R).
 When a skill loads, a small renderer (Node, nunjucks) fills the skill's template with these values, so the agent reads one skill written for the project.
 A key that is unknown or of the wrong type takes its default, and the skill says so.
 
@@ -125,7 +129,7 @@ The rules on filing issues, watching CI, public text, line breaks and task envs 
 A rule may have both `paths:` and `commands:`.
 The rule then loads on whichever matches first.
 The language layers' rules work this way: for R, code style, documentation and tests, and roxygen, for `.R`, `.Rd`, `NAMESPACE` and `DESCRIPTION` files.
-A project whose profile names a language gets only that language's rules; any other project gets every layer's.
+A project gets only the rules of the languages that its profile names; a project that names none, or only `other`, gets every layer's.
 
 A project's own rules go in `.claude/skill-config/rules/`, as Markdown (`<name>.md`) or as templates that read the profile (`<name>.md.njk`), with `paths:` or `commands:` if they apply to some files or commands only.
 The `nvl` plugin loads them the same way, so they also hold in a session started in a repo below the project, where Claude Code would not read the project's `.claude/rules/`.

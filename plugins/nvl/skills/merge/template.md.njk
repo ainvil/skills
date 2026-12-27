@@ -204,7 +204,9 @@ On a `STOP` line or exit code 2, stop and tell the user what it says.
 The merge has landed, but the main checkout may be behind, so do not install from it.
 If the script prints `checkout: left as it is`, there is nothing to install either.
 {% if project.install_after_merge == "global" %}
-{% include "lang/" + project.language + "/merge/install.njk" ignore missing %}
+{% for part in lang_parts("merge/install.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 {% else %}
 Nothing is installed or rebuilt from the checkout.
 {% endif %}

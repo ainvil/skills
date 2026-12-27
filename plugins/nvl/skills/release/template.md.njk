@@ -12,7 +12,13 @@ The target's layer fills in each phase below.
 **A package released another way** (through GitHub only, say) goes to the skill named here; none of the steps below apply to it.
 
 {% block released_elsewhere %}
+{% if release_repos %}
+The `{{ t }}` target is only for {{ release_repos }}.
+No other repo has a release target.
+If the user names one of those, tell them so and stop.
+{% else %}
 Every package here goes to the `{{ t }}` target.
+{% endif %}
 {% endblock %}
 
 The layout is the `/work` one: main checkouts at `{{ (project.repos.checkout or (workspace + "/<repo>")) | replace("<repo>", "<pkg>") }}/`, task envs at `{{ task_envs }}/<id>/` with the package in `worktrees/<pkg>`{% if project.language != "other" %}, and the package's tools run as the `check` skill describes{% endif %}.

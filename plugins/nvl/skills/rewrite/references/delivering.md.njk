@@ -32,7 +32,9 @@ The default branch is merged into the integration branch to keep it current.
 The integration branch is never rebased onto the default branch, since other branches start from it.
 Nothing is released from it.
 At the switch it merges into the default branch, repo by repo in dependency order.
-{% include "lang/" + project.language + "/rewrite/pins.njk" ignore missing %}
+{% for part in lang_parts("rewrite/pins.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 
 **Document as part of the work, and close what is done.** User-facing documentation, such as guides and migration notes, is Work on the parts it documents, finished before the switch.
 Pages describe a plan, not the system: once a part is built, the code and its documentation are the reference, and its pages close so that nobody takes them for current.

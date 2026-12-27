@@ -10,7 +10,9 @@ Skip all of it only for a doc-only change, one that no code behaviour or symbol 
 {% endblock %}
 
 {% block where_to_run %}
-{% include "lang/" + project.language + "/check/where.njk" ignore missing %}
+{% for part in lang_parts("check/where.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 {% endblock %}
 
 {% block running %}
@@ -31,7 +33,9 @@ If a runner has an option that prints less, such as a quiet mode or short traceb
 {% endblock %}
 
 {% block the_gates %}
-{% include "lang/" + project.language + "/check/gates.njk" ignore missing %}
+{% for part in lang_parts("check/gates.njk") %}
+{{ part.heading }}{% include part.file %}
+{% endfor %}
 {% endblock %}
 
 {% block report %}
