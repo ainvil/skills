@@ -25,5 +25,5 @@ The catalogue covers most of what sessions show by now, so most look-backs find 
 - **The user's call.** Draft the entry and its row in the reply, rendered, and add them only once the user says yes.
 - **Where the files live.** The general catalogue is part of this skill, in `references/` of its source repo; a project's additions are in its settings directory.
   An installed copy of either, such as a plugin cache or a copy that a workspace provisions, is replaced on its next update, so never edit it there.
-  Hand an addition to the general catalogue to the `contribute` skill, which makes it in the source repo and opens a PR.
+  Hand an addition to the general catalogue to the `contribute` skill, which files an issue for it in the source repo and offers a session that adds it.
   Make an addition to the project's in a clone of the repo that holds its settings, pull first, commit and push; if this session has none, give the user the entry to add there.

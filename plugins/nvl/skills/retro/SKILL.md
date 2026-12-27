@@ -9,7 +9,7 @@ allowed-tools: Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/user-messages.py" *)
 
 Look back over this session for what went wrong, and take each lesson to the place where it changes what the next session does: $ARGUMENTS
 
-Hand each lesson to the skill that makes the change, and do not change anything yourself.
+Hand each lesson to the skill that step 3 names, and do not change anything yourself.
 
 ## 1. Read the session
 
@@ -66,12 +66,12 @@ Propose new text only for a mistake that takes judgement to spot.
 |---|---|
 | a habit in code, which the user corrected | the `audit` skill, as its section "Adding a habit" describes |
 | a construction that made a sentence hard to read | `/writing add` |
-| a change to a skill, a rule, a hook, a script or a profile key of these plugins | `/contribute`, which decides whether the change belongs in the plugins or in the project's settings |
+| a change to a skill, a rule, a hook, a script or a profile key of these plugins | `/contribute`, which files an issue if the change belongs in the plugins, and otherwise changes the project's settings |
 | a defect in the project's code, its tools or a tool upstream, or a lint rule or a test that the project lacks | `/report` |
 | a change to the user's own setup, such as their own instructions, editor or machine | the user, with the text to add and where it goes |
 
 Leave it to `/contribute` to decide whether a change belongs in the plugins or in the project.
-Each lesson that goes there becomes one change and one PR, since lessons that do not share a cause do not share a PR.
+Each lesson that goes there becomes one issue, since lessons that do not share a cause do not share an issue.
 
 ## 4. Pick the lessons that need an action
 
@@ -90,6 +90,7 @@ Then decide what you recommend for each lesson:
 - **An issue closed as not planned holds it:** drop the lesson, unless the failure is new.
 - **Nothing covers it:** recommend the skill that the table names, if the fix is worth its cost.
   Drop the lesson if you would not make the change yourself.
+  For a lesson that goes to `/contribute`, recommend an issue, and do not mention a PR.
 
 ## 5. Count how often it happened before
 
@@ -105,7 +106,7 @@ Give it each mistake as what ran and what went wrong, with these instructions:
 For each mistake, it returns the count, the sessions, the number of sessions in which it could have happened, the dates of the oldest and the newest transcript, and the words it searched for.
 Old transcripts are deleted, so a count holds only for those dates.
 
-The count, the number of sessions, the dates and the words go into the issue, the PR or the comment, so that a later count can repeat the search and show whether the change helped.
+The count, the number of sessions, the dates and the words go into the issue or the comment, so that a later count can repeat the search and show whether the change helped.
 Leave out the sessions' names, paths and text, which can hold a project's private details.
 A count of zero does not drop a lesson.
 
@@ -121,5 +122,9 @@ Name the issues and PRs that bear on it, with their state, or say that none does
 Then ask which of the actions to take.
 Take only the actions that the user picks.
 Take each through the skill that the table names, or through `/report` for a comment.
-Pass on what step 5 says goes into the issue, the PR or the comment.
-That skill carries on from there.
+Pass on what step 5 says goes into the issue or the comment.
+
+File all the issues first.
+Then offer a session for each of them.
+Step 3 of `/contribute` says how to offer one for an issue about these plugins.
+The `report` skill's section "Offer a session for the fix" says how to offer one for any other issue.
