@@ -7,13 +7,14 @@ Fenced code blocks and indented code are skipped.
 
 A code file is read comment-only, by the comment syntax of its type:
 `#` for R, Python, shell, YAML and TOML, `//` and `/* */` for TypeScript,
-JavaScript, JSON, Sass, C and C++, `/* */` for CSS, docstrings as well for
+JavaScript, JSON, Sass, C, C++ and Go, `/* */` for CSS, docstrings as well for
 Python, `<!-- -->` for HTML, XML and SVG, and `%%` for Mermaid. A file
 without an extension is code by its name, such as a Dockerfile, or by a
 shebang. Only a comment that fills its line counts. Within comments,
 example sections (roxygen's `@examples`, JSDoc's `@example`), fenced code
-and directives to tools, such as `# nolint`, are skipped. Any other file,
-such as a Markdown draft or /dev/stdin, is prose throughout."""
+and directives to tools, such as `# nolint`, are skipped. A Go comment may
+open with the name that the next line declares, as Go's convention asks. Any
+other file, such as a Markdown draft or /dev/stdin, is prose throughout."""
 
 import os
 import re
@@ -42,7 +43,7 @@ SYNTAX = {
     **dict.fromkeys(".R .r .sh .bash .zsh .bats .yaml .yml .toml".split(), HASH),
     **dict.fromkeys(
         ".ts .tsx .mts .cts .js .jsx .mjs .cjs .json .jsonc .scss .less "
-        ".c .h .cc .cpp .hpp".split(),
+        ".c .h .cc .cpp .hpp .go".split(),
         SLASH,
     ),
     ".css": STAR,
@@ -61,6 +62,17 @@ DIRECTIVE = re.compile(
     r"|pyright:|shellcheck (?:disable|enable|source|shell)=|yaml-language-server:"
     r"|#(?:end)?region\b)"
 )
+# Two kinds of Go comment are not prose. A directive has no space after the
+# slashes. A line of a code block starts with a tab, as gofmt writes it.
+GO_CODE = re.compile(r"^\s*//(?:[a-z0-9]+:[a-z0-9]|(?:line|extern|export) |\t)")
+# The names that a line of Go declares. A line without a keyword or := declares
+# names only in a group: a struct, an interface, or a parenthesized const, var or
+# type.
+GO_NAMES = r"(\w+(?:, \w+)*)"
+GO_DECLARATION = re.compile(r"^(?:func (?:\([^)]*\) )?|(?:const|var|type) )" + GO_NAMES)
+GO_SHORT = re.compile("^" + GO_NAMES + " :=")
+GO_MEMBER = re.compile("^" + GO_NAMES)
+GO_GROUP = re.compile(r"(?:\b(?:struct|interface) ?\{|^(?:const|var|type) \()\s*(?://.*)?$")
 # The tag that opens a section of example code, which runs to the next tag.
 EXAMPLES = re.compile(r"^@examples?(?:If)?\b")
 TAG = re.compile(r"^@\w")
@@ -121,6 +133,52 @@ def comments(lines, syntax):
             if opened:
                 close, kind = opened[0], "string"
             out.append(None)
+    return out
+
+
+def go_names(lines, bodies, n):
+    """The names that line n of a Go file declares."""
+    s = lines[n].strip()
+    m = GO_DECLARATION.match(s) or GO_SHORT.match(s)
+    if not m:
+        # The line that opens the group around line n is the nearest code line
+        # above it with a smaller indent, since gofmt indents by nesting.
+        indent = lambda line: len(line) - len(line.lstrip())
+        opener = next((lines[i].strip() for i in range(n - 1, -1, -1)
+                       if bodies[i] is None and indent(lines[i]) < indent(lines[n])), "")
+        m = GO_GROUP.search(opener) and GO_MEMBER.match(s)
+    return m.group(1).split(", ") if m else []
+
+
+def go_prose(lines, bodies):
+    """The comments of a Go file without those that are not prose. A comment that
+    opens with the name that the next line declares gets a capital there, so that
+    the audit accepts it."""
+    out = list(bodies)
+    first = None  # the line that opens the current run of comment lines
+    code = None  # within /* */, the indent that marks a line of a code block
+    for n, line in enumerate(lines):
+        if code is not None:
+            if line.startswith(code):
+                out[n] = None
+            if "*/" in line:
+                code = None
+        elif bodies[n] is not None:
+            if GO_CODE.match(line):
+                out[n] = None
+            elif line.lstrip().startswith("/*") and "*/" not in line:
+                code = line[:line.index("/*")] + "\t"
+        if not line.strip():
+            first = None
+        elif bodies[n] is not None:
+            if first is None and out[n]:
+                first = n
+        elif first is not None:
+            word = re.match(r"\s*(\w+)(?![\w-])", out[first])
+            if word and word.group(1) in go_names(lines, bodies, n):
+                at = word.start(1)
+                out[first] = out[first][:at] + out[first][at].upper() + out[first][at + 1:]
+            first = None
     return out
 
 
@@ -193,6 +251,8 @@ for path in sys.argv[1:]:
         continue
     syntax = syntax_of(path, lines)
     bodies = without_frontmatter(path, lines) if syntax is None else comments(lines, syntax)
+    if path.endswith(".go"):
+        bodies = go_prose(lines, bodies)
     for n, kind, text in audit(lines, bodies, syntax is not None):
         hits += 1
         print(f"{path}:{n}: [{kind}] {text[:110]}")

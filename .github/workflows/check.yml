@@ -42,6 +42,8 @@ jobs:
         run: node --test tests/render/local-servers.test.mjs
       - name: Run the prose check's tests
         run: node --test tests/hooks/gh-prose-check.test.mjs
+      - name: Run the tests of the check for how sentences start
+        run: node --test tests/hooks/case-audit.test.mjs
       - name: Run the tests of the rule hooks' markers
         run: node --test tests/hooks/rule-markers.test.mjs
       - name: Run the tests of the script that waits for CI
