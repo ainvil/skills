@@ -8,12 +8,13 @@ Run it from a checkout of the PR's repo. Without a number, check takes the
 current branch's PR. Both commands start with the PR's facts, as shell
 assignments that the skill's later commands use.
 
-The check command does not merge the PR or change anything on GitHub. It checks
-that the PR is open, that the user may merge it, that its head holds the
-local branch's commits and that no other open PR rides along. It then says
-whether the PR needs the user's approval, and prints every comment, review
-and unresolved thread for the session to judge. It prints the comments of the
-issues that the PR closes as well.
+The check command does not merge the PR or change anything on GitHub.
+It checks that the PR is open, that the user may merge it, that its head holds
+the local branch's commits, that it does not conflict with its base and that no
+other open PR rides along.
+It then says whether the PR needs the user's approval, and prints every comment,
+review and unresolved thread for the session to judge.
+It prints the comments of the issues that the PR closes as well.
 
 The after command updates the main checkout once the PR has merged. It then
 deletes the PR's local branch, unless a worktree holds the branch or the
@@ -22,7 +23,7 @@ branch has commits that the PR lacks.
 Each check prints a line when it passes, too. The exit codes are:
   0  every read worked, and nothing found stops the merge or its cleanup
   1  a line that starts with STOP says what the session has to settle first
-  2  a call of gh or git failed, so the answer is unknown
+  2  a call of gh or git failed or gave no answer, so the result is unknown
 """
 import json
 import re
@@ -103,7 +104,7 @@ class PR:
     def read(self):
         number = [self.number] if self.number else []
         self.data = gh("pr", "view", *number, "--json",
-                       "number,state,isDraft,baseRefName,headRefName,headRefOid,author,body")
+                       "number,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,author,body")
         self.head = self.data["headRefOid"]
 
     def find_checkouts(self):
@@ -169,6 +170,22 @@ def check_head(pr):
             return True
     print(f"STOP: the PR's head is {pr.head}, and the local branch at {tip} has commits that it lacks.")
     return False
+
+
+def check_conflicts(pr):
+    """Whether the PR merges into its base without a conflict.
+    GitHub works this out only after a request, and answers UNKNOWN until then."""
+    for attempt in range(7):
+        if attempt:
+            time.sleep(5)
+            pr.read()
+        if pr.data["mergeable"] == "CONFLICTING":
+            print(f"STOP: the PR conflicts with its base branch {pr.base}.")
+            return False
+        if pr.data["mergeable"] == "MERGEABLE":
+            print(f"conflicts: none with {pr.base}")
+            return True
+    raise Failed(f"GitHub has not worked out whether the PR conflicts with {pr.base}. Run the check again.")
 
 
 def check_riders(pr):
@@ -250,6 +267,7 @@ def check(number):
         return 1
     print("state: open" + (", still a draft" if pr.data["isDraft"] else ""))
     ok = check_head(pr)
+    ok = check_conflicts(pr) and ok
     ok = check_riders(pr) and ok
     reviews = rest(f"repos/{pr.repo}/pulls/{pr.number}/reviews")
     print_approval(pr, reviews)

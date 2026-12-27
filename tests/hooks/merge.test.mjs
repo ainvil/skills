@@ -15,7 +15,7 @@ const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nvl-merge-"))
 process.on("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
 const bin = path.join(tmp, "bin");
 fs.mkdirSync(bin);
-// A view of the PR takes the next of `heads`, and the last one over and over.
+// A view of the PR takes the next of `heads` and of `mergeable`, and the last one over and over.
 fs.writeFileSync(path.join(bin, "gh"), `#!/usr/bin/env node
 const fs = require("node:fs");
 const gh = JSON.parse(fs.readFileSync(process.env.GH, "utf8"));
@@ -26,8 +26,10 @@ if (gh.fail && call.includes(gh.fail)) { console.error("HTTP 502"); process.exit
 if (call.startsWith("repo view")) say({ nameWithOwner: "o/r", defaultBranchRef: { name: "main" }, viewerPermission: gh.permission || "ADMIN" });
 if (call.startsWith("pr view")) {
   const head = gh.heads[0];
-  if (gh.heads.length > 1) fs.writeFileSync(process.env.GH, JSON.stringify({ ...gh, heads: gh.heads.slice(1) }));
-  say({ number: 1, state: "OPEN", isDraft: false, baseRefName: "main", headRefName: "topic", body: "", author: { login: "me" }, ...gh.pr, headRefOid: head });
+  const mergeable = gh.mergeable || ["MERGEABLE"];
+  const next = (list) => list.length > 1 ? list.slice(1) : list;
+  fs.writeFileSync(process.env.GH, JSON.stringify({ ...gh, heads: next(gh.heads), mergeable: next(mergeable) }));
+  say({ number: 1, state: "OPEN", isDraft: false, baseRefName: "main", headRefName: "topic", body: "", author: { login: "me" }, ...gh.pr, headRefOid: head, mergeable: mergeable[0] });
 }
 if (call.startsWith("pr list")) say([{ number: 1, state: "OPEN", url: "u", body: "", ...gh.pr, headRefOid: gh.heads[0] }]);
 if (call === "api user") say({ login: "me" });
@@ -116,6 +118,27 @@ test("check waits for a push to show, and stops on a commit that was not pushed"
   const r = merge(s, { heads: [s.head, s.head, head] }, "check", "1");
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, new RegExp(`^head: ${head} holds`, "m"));
+});
+
+test("check stops on a conflict with the base, and still prints the discussion", () => {
+  const s = setup();
+  for (const mergeable of [["CONFLICTING"], ["UNKNOWN", "UNKNOWN", "CONFLICTING"]]) {
+    const r = merge(s, { mergeable }, "check", "1");
+    assert.equal(r.code, 1, r.err);
+    assert.deepEqual(r.out.match(/^STOP: .*$/gm), ["STOP: the PR conflicts with its base branch main."]);
+    assert.match(r.out, /^discussion: /m);
+  }
+});
+
+test("check asks again until GitHub knows whether the PR conflicts, and never passes without an answer", () => {
+  const s = setup();
+  const known = merge(s, { mergeable: ["UNKNOWN", "UNKNOWN", "MERGEABLE"] }, "check", "1");
+  assert.equal(known.code, 0, known.err);
+  assert.match(known.out, /^conflicts: none with main$/m);
+  const unknown = merge(s, { mergeable: ["UNKNOWN"] }, "check", "1");
+  assert.equal(unknown.code, 2);
+  assert.match(unknown.err, /^UNKNOWN: GitHub has not worked out whether the PR conflicts with main/m);
+  assert.doesNotMatch(unknown.out, /^conflicts:/m);
 });
 
 test("a local branch behind the PR's head does not stop the check", () => {
