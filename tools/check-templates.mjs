@@ -83,6 +83,9 @@ const references = (sk) => {
 
 const rulePlugins = fs.readdirSync(path.join(root, "plugins")).filter((p) => fs.existsSync(path.join(root, "plugins", p, "rules")));
 
+// These are the notes that render.mjs prints when it cannot render. The check
+// matches how each note starts, because a skill's prose may use the same words.
+const renderError = /^> The (renderer's dependency \(|renderer failed \(|template failed to render \(|reference \S+ failed to render \(|skill "[^"]+" has no reference )/m;
 const defaultRoot = /(?<!WORK_WORKSPACE:-)(~|\$HOME)\/projects\b/;
 let failed = 0;
 // The plain Markdown files are not rendered, so their shell commands read the
@@ -124,9 +127,9 @@ for (const { name: variant, entry, profile, user, dir, pi, herdr, workspace } of
       || !out.includes("starting with `Fix <repo>#<issue>: [1/8] exploring`") || !out.includes("the tool `set_session_title`"))) {
       problems.push("missing pi title tool or initial stage");
     }
-    if (/RENDER FAILED|could not run|unrendered|renderer failed|template failed|failed to render|has no reference/.test(out)) problems.push("renderer did not run");
+    if (out.startsWith("RENDER FAILED") || renderError.test(out)) problems.push("renderer did not run");
     if (workspace && defaultRoot.test(out)) problems.push("names ~/projects, not the workspace root");
-    if (/were not applied/.test(out)) problems.push(out.split("\n")[0].slice(0, 200));
+    if (/^> The project's settings, .* were not applied: /m.test(out)) problems.push(out.split("\n")[0].slice(0, 200));
     if (/^> \*\*ERROR/m.test(out)) problems.push("above the size limit");
     const profileNote = out.match(/^> The project profile, .*has problems.*\n((?:> - .*\n)+)/);
     if (profileNote) problems.push("profile: " + profileNote[1].replace(/^> - /gm, "").trim().split("\n").join("; "));
