@@ -20,6 +20,7 @@ Then it prints one line per check, passed or not, and the discussion on the PR a
 
 - **Exit code 1:** each line that starts with `STOP` names something to settle before the merge.
   If commits of the local branch are missing from the PR, push them or ask the user what they are.
+  If the PR conflicts with its base, merge the base into the branch, run the local checks, push, and run the check again.
   For any other `STOP`, tell the user and stop.
 - **Exit code 2:** a call failed or gave no answer, so the result is unknown.
   Never merge on it: fix the cause and run the check again.
