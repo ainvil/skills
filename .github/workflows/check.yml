@@ -52,6 +52,8 @@ jobs:
         run: node --test tests/hooks/audit-files.test.mjs
       - name: Run the pi extension's tests
         run: node --test tests/pi/extension.test.mjs
+      - name: Run the pi eval runner's tests
+        run: node --test tests/pi/eval.test.mjs
       - name: Run the pi extension in a real pi session
         env:
           PI_PACKAGES: npm:@tintinweb/pi-subagents@0.26.3 npm:@aliou/pi-processes@0.14.0

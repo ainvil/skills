@@ -163,7 +163,7 @@ The `contribute` skill takes an accepted habit to this repo as a PR.
 CONTRIBUTING.md                   how a change is edited, checked and reviewed before its PR
 package.json                      the pi package: the extension and the skills below
 tests/hooks/                      the prose check's tests, against stand-ins for its judge and for gh
-tests/pi/                         the extension's tests, against a stand-in and in a real pi session
+tests/pi/                         the tests of the extension and of the eval runner
 tools/pi-eval.mjs                 runs the eval cases below in pi
 plugins/nvl/
   .claude-plugin/plugin.json      name, description
