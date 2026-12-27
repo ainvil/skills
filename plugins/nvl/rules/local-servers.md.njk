@@ -1,0 +1,53 @@
+---
+commands:
+  - '\bhttp\.server\b'
+  - '\brunApp\b'
+  - '\b(npm|pnpm|yarn|bun)\s+(run\s+)?(dev|start|serve|preview)\b'
+  - '\bvite\b(?!\s+build)'
+  - '\b(uvicorn|gunicorn|runserver)\b'
+  - '\b(flask|streamlit)\s+run\b'
+  - '\b(rails|hugo)\s+s(erver)?\b'
+  - '\b(quarto|jekyll|mkdocs)\s+(preview|serve)\b'
+  - '\s--port\b'
+  - '\b(localhost|127\.0\.0\.1|0\.0\.0\.0):'
+---
+
+# Local servers: a free port, a saved PID, and an address that opens
+
+Several agents can share a machine, and each may run servers at the same time.
+
+**Pick a free port for each launch.**
+Never take a tool's default port or a common one, such as 3000 or 8080, since another agent's app may hold it.
+Ask the system for a free port, and pass it to the server:
+
+```sh
+PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("", 0)); print(s.getsockname()[1])')
+```
+
+If the port is taken when the server starts, pick another one.
+Never stop the process that holds it.
+
+**Save the PID when you start the server, and stop only that PID.**
+Run the bare command in the background and read `$!` right after it:
+
+```sh
+<server command> > server.log 2>&1 & echo $! > server.pid
+kill "$(cat server.pid)"   # later, to stop it
+```
+
+Put a `cd` on a line of its own before the command.
+In `cd app && <server command> &`, `$!` is the PID of a subshell, and the server keeps running after you stop that.
+If you start the server with your harness's tool for background commands instead, stop it with that tool.
+Never look for the process to stop by its port or its name: the match can be another agent's server.
+
+**Give the user an address that opens on their machine.**
+{% if server_url %}
+Here the address is `{{ server_url }}`, with the server's port in place of `<port>`.
+Do not give the address that the server prints, unless it is the same.
+{% else %}
+This machine is remote, and no forwarding address is known for it.
+A `localhost` link opens nothing on the user's machine, so do not give one.
+Tell the user the port, and say that you do not know an address that reaches it.
+Name the setting `server_url` in `~/.config/claude-skills/user.yml`.
+Once the user sets it, later sessions get the address.
+{% endif %}

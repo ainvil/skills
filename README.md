@@ -100,7 +100,7 @@ What differs by language, release target, harness or frontend lives in `plugins/
 | `frontend/<frontend>/` | the frontend, `claude` (the Claude desktop app), `herdr` or `zed`, detected from `$HC_TERMINAL_SOCKET` for herdr and from `$CLAUDE_CODE_ENTRYPOINT` for claude; a session in neither has no frontend layer | how the session sets its title, links a file, starts a session for the user, offers answers as buttons, and reaches the other sessions |
 | `default/` | a spot without a file in the frontend's layer or the harness's layer | the text for Claude Code outside the Claude desktop app |
 
-Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.schema.yml`](plugins/nvl/user.schema.yml) for the available settings. Set `harness` or `frontend` if automatic detection gets it wrong. Under Zed, set `frontend: zed`. Set `models` to choose a model for a tier. Under pi, set `subagents.providers` to choose the providers that the subagents run on. Use `stage_command` to set the session title when you use neither the Claude desktop app nor pi.
+Put machine-specific settings in `~/.config/claude-skills/user.yml`. See [`user.schema.yml`](plugins/nvl/user.schema.yml) for the available settings. Set `harness` or `frontend` if automatic detection gets it wrong. Under Zed, set `frontend: zed`. Set `models` to choose a model for a tier. Under pi, set `subagents.providers` to choose the providers that the subagents run on. Use `stage_command` to set the session title when you use neither the Claude desktop app nor pi. Set `server_url` if agents run on a remote machine that does not set `$VSCODE_PROXY_URI`, so that they can link to the servers they start.
 
 The skills expect each repo's main checkout in `~/projects`, and `/work` puts its task envs in `~/projects/.tasks`. To use another directory, set `WORK_WORKSPACE` to its absolute path in the environment that Claude Code or pi starts in, such as under `env` in `~/.claude/settings.json`.
 
@@ -117,6 +117,7 @@ The `nvl` plugin also carries rules on these topics:
 - When to re-check for duplicate issues
 - What may go into public text
 - How to stay inside one's own task env
+- How to start, stop and link to a local server
 
 Its SessionStart hook loads the rules that apply to every reply into every session, and again after `/clear` and compaction, so they hold outside the skills too.
 They are templates in `plugins/nvl/rules/`, rendered with the project profile; a project turns one off with `rules: {off: [<name>]}`.
@@ -125,7 +126,7 @@ A rule with `paths:` in its frontmatter loads only when a tool first reads or ed
 A rule with `commands:`, a list of regular expressions, loads when a Bash command first matches one of them.
 The plugin refuses that call once and gives the rule as the reason.
 The model then reads the rule before the command runs.
-The rules on filing issues, watching CI, public text, line breaks and task envs load this way, on commands such as `gh issue create`, `wait-checks.sh` and `git commit`, or on a path under `.tasks/`.
+The rules on filing issues, watching CI, public text, line breaks, task envs and local servers load this way, on commands such as `gh issue create`, `wait-checks.sh`, `git commit` and `npm run dev`, or on a path under `.tasks/`.
 A rule may have both `paths:` and `commands:`.
 The rule then loads on whichever matches first.
 The language layers' rules work this way: for R, code style, documentation and tests, and roxygen, for `.R`, `.Rd`, `NAMESPACE` and `DESCRIPTION` files.
