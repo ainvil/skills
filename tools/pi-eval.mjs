@@ -143,10 +143,12 @@ function claudeCall(call, cwd) {
   return skill ? { tool: "Skill", input: { skill: skill[1] } } : { tool: c.name, input: c.input };
 }
 
-// Pi.
+// Pi. The flag --no-session keeps pi from saving a session. If the model comes
+// from pi-claude-bridge, Claude Code runs underneath and saves a transcript of
+// its own, unless CLAUDE_CODE_SKIP_PROMPT_HISTORY is set.
 function runPi(args, { cwd, env, timeout, maxTurns }) {
   return new Promise((resolve) => {
-    const child = spawn("pi", args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("pi", args, { cwd, env: { ...env, CLAUDE_CODE_SKIP_PROMPT_HISTORY: "1" }, stdio: ["ignore", "pipe", "pipe"] });
     const events = [];
     let buf = "", turns = 0, stopped = null, stderr = "";
     const stop = (why) => { if (!stopped) { stopped = why; child.kill("SIGTERM"); } };
