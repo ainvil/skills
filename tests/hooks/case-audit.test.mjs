@@ -162,3 +162,21 @@ test("only the comments of a SQL file are prose", () => {
   |drop table rows;
 `, "demo.sql"), ["-- the index on rows.", ". then it ends."]);
 });
+
+test("a directive to a SQL tool is not prose", () => {
+  assert.deepEqual(reported(`
+  |-- sqlfluff:dialect:postgres
+  |
+  |-- migrate:up
+  |CREATE TABLE rows (id int);
+  |
+  |-- migrate:down
+  |DROP TABLE rows;
+  |
+  |-- name: GetRow :one
+  |SELECT id FROM rows;
+  |
+  |-- name: the column that holds it.
+  |SELECT name FROM rows;
+`, "demo.sql"), ["-- name: the column that holds it."]);
+});

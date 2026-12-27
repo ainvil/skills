@@ -63,6 +63,7 @@ DIRECTIVE = re.compile(
     r"^(?:nolint\b|nocov\b|noqa\b|styler: (?:on|off)\b|eslint-(?:disable|enable)"
     r"|prettier-ignore|(?:istanbul|c8|v8) ignore\b|type: ?ignore\b|pragma:"
     r"|pyright:|shellcheck (?:disable|enable|source|shell)=|yaml-language-server:"
+    r"|sqlfluff:|migrate:(?:up|down)\b|name: \w+ :\w+"
     r"|#(?:end)?region\b)"
 )
 # Two kinds of Go comment are not prose. A directive has no space after the
