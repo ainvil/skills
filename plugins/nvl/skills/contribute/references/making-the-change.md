@@ -73,9 +73,28 @@ Say what prompted the change in general terms, such as "a correction in a projec
 Open the PR yourself rather than through `/pr`, which reads the profile of the project around the working directory, not the source repo's.
 Never merge it.
 
-Then return these to the session that started you, or tell the user if none did, and leave out the edit itself:
+## 5. Wait for CI
+
+Wait for the PR's CI without asking, after you open the PR and after each later push:
+
+```sh
+<skill>/../../scripts/wait-checks.sh <repo> <pr> "$(git -C <worktree> rev-parse HEAD)"
+```
+
+If a session started you, run the script in the foreground, with the longest timeout that the tool allows.
+That session takes the end of your turn as your result.
+If the script did not print a line, start it again.
+
+The `monitor_ci` block of the worktree's `plugins/nvl/skills/pr/template.md.njk` says what each outcome means and what to do about it.
+Read the block, and follow it until CI is green, also for a conflict or for checks that never start.
+Stop before that only if a change on the branch cannot turn CI green, or if the fix would go beyond the issue.
+
+## 6. Return the result
+
+Return these to the session that started you, or tell the user if none did, and leave out the edit itself:
 
 - The PR's link
+- The line that `wait-checks.sh` printed for the last commit that you pushed and, if it is not `green`, the cause and why you could not fix it
 - The env, the worktree's path and its branch, since review fixes go there
 - The review that each part of the change got
 - Each finding that you left, with the reason
