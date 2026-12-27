@@ -59,6 +59,10 @@
 //                  (harness/<harness>/), else default/, as
 //                  "harness/pi/audit/run.njk"
 //   layer_has(rel) whether the frontend's or the harness's layer has rel
+//   server_url     the address at which the user opens a local server, with
+//                  <port> in place of the port: user.server_url, else
+//                  $VSCODE_PROXY_URI, else localhost. It is "" on a remote
+//                  machine that has neither of the first two
 //   titles         whether the session can set its title: when a layer has
 //                  title.njk, or with the user's stage_command
 //   workspace      the directory that holds the main checkouts:
@@ -286,6 +290,12 @@ const detectHarness = () => process.env.PI_CODING_AGENT === "true" ? "pi" : "cla
 // entrypoint.
 const detectFrontend = () => process.env.HC_TERMINAL_SOCKET ? "herdr"
   : process.env.CLAUDE_CODE_ENTRYPOINT === "claude-desktop" ? "claude" : null;
+// An editor in the browser can set $VSCODE_PROXY_URI to a relative path. The
+// user cannot open a relative path, but the variable still shows that the
+// machine is remote. Claude Code sets $CLAUDE_CODE_REMOTE in a cloud session.
+const detectRemote = () => Boolean(process.env.SSH_CONNECTION || process.env.VSCODE_PROXY_URI) || process.env.CLAUDE_CODE_REMOTE === "true";
+const detectServerUrl = () => /^https?:/.test(process.env.VSCODE_PROXY_URI || "") ? process.env.VSCODE_PROXY_URI
+  : detectRemote() ? "" : "http://localhost:{{port}}";
 const named = (v) => v && v !== "auto" ? v : "";
 // Each tier's model. Under Claude Code it is Claude Code's alias; under pi
 // it is the model that the extension resolved for the session's provider.
@@ -309,6 +319,7 @@ async function loadSetup() {
   context.layer_has = (rel) => own.some((d) => fs.existsSync(path.join(layersDir, d, rel)));
   context.layer_file = (rel) => `${own.find((d) => fs.existsSync(path.join(layersDir, d, rel))) || "default"}/${rel}`;
   context.titles = context.layer_has("title.njk") || Boolean(context.user.stage_command);
+  context.server_url = (context.user.server_url || detectServerUrl()).replaceAll("{{port}}", "<port>");
   context.models = await loadModels();
 }
 

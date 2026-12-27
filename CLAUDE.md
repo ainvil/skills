@@ -83,7 +83,7 @@ A skill that varies by project is a Nunjucks template, `template.md.njk`
   (`user.schema.yml`), holds facts about the machine rather than the
   project, which templates read as `user.*`, such as a command that sets
   the session's title. The renderer also gives templates `harness`,
-  `frontend`, `layer_file(rel)`, `layer_has(rel)`, `titles` and `models`.
+  `frontend`, `server_url`, `layer_file(rel)`, `layer_has(rel)`, `titles` and `models`.
   The harness is claude or pi, from `$PI_CODING_AGENT`. The frontend is
   claude, herdr or zed, from `$HC_TERMINAL_SOCKET` or
   `$CLAUDE_CODE_ENTRYPOINT`, and null when neither matches. The user

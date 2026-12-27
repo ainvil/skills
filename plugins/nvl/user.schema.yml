@@ -21,6 +21,11 @@ stage_command:
   default: ""
   description: A command such as ~/bin/session-stage that sets the session title. The workflow passes the stage as the command's only argument. Leave stage_command empty if you have no title command. The Claude desktop app and pi use their own tools instead.
 
+server_url:
+  type: string
+  default: ""
+  description: "The address at which you open a server that an agent starts on this machine, with {{port}} for the port, such as `https://{{port}}--dev.example.com`. If it is empty, the renderer takes $VSCODE_PROXY_URI. If that is not set either, the renderer takes `http://localhost:{{port}}`, or no address if the environment shows that the machine is remote, as $SSH_CONNECTION does in an SSH session. Set the key for a remote machine that the renderer does not recognize. Set `http://localhost:{{port}}` for a remote machine whose ports you forward yourself."
+
 models:
   type: map
   description: "A model for a tier of models.yml, in place of the one the harness picks, such as `standard: openai/gpt-6.2-sol`. Under Claude Code give one of its aliases or model IDs; under pi, provider/id. An empty tier takes the harness's choice."

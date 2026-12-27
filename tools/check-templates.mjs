@@ -36,6 +36,7 @@ const commandProbes = [
   "/plugin/scripts/wait-checks.sh o/r 1 0123",
   "git commit -m message",
   "cd ~/projects/.tasks/1-x/worktrees/repo",
+  "python3 -m http.server 0",
 ];
 const args = process.argv.slice(2);
 const outAt = args.indexOf("--out");

@@ -38,6 +38,8 @@ jobs:
         run: node --test tests/render/pairs.test.mjs
       - name: Render the skills for a project with a language per repo
         run: node --test tests/render/languages.test.mjs
+      - name: The local servers rule gives an address that fits the machine
+        run: node --test tests/render/local-servers.test.mjs
       - name: Run the prose check's tests
         run: node --test tests/hooks/gh-prose-check.test.mjs
       - name: Run the tests of the rule hooks' markers
