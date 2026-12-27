@@ -49,7 +49,8 @@ const settings = args.map((d) => path.resolve(d));
 // and frontend (for pi, with the environment that its extension gives the renderer),
 // and one profile per language layer, with a user config that names a
 // stage command, so that every layer renders at least once. The languages
-// variant names a language per repo, so its skills hold the text of each. The workspace
+// variants name a language per repo: the first renders at the workspace root,
+// where the skills hold the text of each, and the others inside a repo. The workspace
 // variant sets $WORK_WORKSPACE, and the check fails if a rendered text still
 // names the default root, ~/projects.
 const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "check-templates-")));
@@ -65,7 +66,7 @@ const variants = [
   { name: "pi", entry: "", pi: true },
   { name: "pi-herdr", entry: "", pi: true, herdr: true },
   ...[...new Set(langs)].map((l) => ({ name: `lang-${l}`, entry: "", profile: `language: ${l}\n`, user: userConfig })),
-  { name: "languages", entry: "claude-desktop", profile: "language:\n  models: r\n  api: other\n" },
+  ...["", "models", "api"].map((repo) => ({ name: repo ? `languages-${repo}` : "languages", entry: "claude-desktop", profile: "language:\n  models: r\n  api: other\n", repo })),
   { name: "workspace", entry: "", profile: "language: r\n", workspace: "/srv/code" },
   ...settings.map((dir, i) => ({ name: `project-${i + 1}-${dir.split(path.sep).filter((c) => !["", "skill-config", ".claude", "claude", "files"].includes(c)).pop()}`, entry: "", dir })),
 ];
@@ -97,11 +98,13 @@ for (const f of fs.readdirSync(path.join(root, "plugins"), { recursive: true }))
   failed++;
 }
 const tmp = tmpRoot;
-for (const { name: variant, entry, profile, user, dir, pi, herdr, workspace } of variants) {
-  const cwd = path.join(tmp, variant);
-  fs.mkdirSync(path.join(cwd, ".claude"), { recursive: true });
-  if (dir && !fs.existsSync(path.join(cwd, ".claude", "skill-config"))) fs.symlinkSync(dir, path.join(cwd, ".claude", "skill-config"));
-  if (profile) { fs.mkdirSync(path.join(cwd, ".claude", "skill-config"), { recursive: true }); fs.writeFileSync(path.join(cwd, ".claude", "skill-config", "project.yml"), profile); }
+for (const { name: variant, entry, profile, user, dir, pi, herdr, workspace, repo } of variants) {
+  const project = path.join(tmp, variant);
+  const cwd = path.join(project, repo || "");
+  if (repo) fs.mkdirSync(path.join(cwd, ".git"), { recursive: true });
+  fs.mkdirSync(path.join(project, ".claude"), { recursive: true });
+  if (dir && !fs.existsSync(path.join(project, ".claude", "skill-config"))) fs.symlinkSync(dir, path.join(project, ".claude", "skill-config"));
+  if (profile) { fs.mkdirSync(path.join(project, ".claude", "skill-config"), { recursive: true }); fs.writeFileSync(path.join(project, ".claude", "skill-config", "project.yml"), profile); }
   const env = { ...process.env, CLAUDE_SKILLS_CEILING_DIR: tmpRoot, CLAUDE_CODE_ENTRYPOINT: entry, WORK_WORKSPACE: workspace || "", CLAUDE_SKILLS_USER_CONFIG: user || path.join(tmp, "no-user.yml"),
     HC_TERMINAL_SOCKET: herdr ? path.join(tmp, "herdr.sock") : "",
     ...(pi ? { PI_CODING_AGENT: "true", NVL_MODELS: JSON.stringify({ light: "openai/gpt-6.1-terra", standard: "openai/gpt-6.2-sol", strong: "openai/gpt-6.2-astra" }) } : { PI_CODING_AGENT: "" }) };
@@ -137,7 +140,7 @@ for (const { name: variant, entry, profile, user, dir, pi, herdr, workspace } of
     const hasOverride = dir && fs.existsSync(path.join(dir, `${name}.njk`));
     if (hasOverride && !out.replace(/^> The project profile[\s\S]*?\n\n/, "").startsWith("(rendered with ")) problems.push("override exists but was not used");
     const [chars, limit] = size ? [Number(size[1]), Number(size[2])] : [out.length, NaN];
-    const label = `${path.basename(cwd)}/${name}`.padEnd(28);
+    const label = `${variant}/${name}`.padEnd(28);
     console.log(`${problems.length ? "FAIL" : "ok  "} ${label} ${String(chars).padStart(6)} chars, ${String(limit - chars).padStart(6)} below ${limit}${!ref && hasOverride ? "  (override)" : ""}${problems.length ? "  " + problems.join("; ") : ""}`);
     if (problems.length) failed++;
   }
@@ -192,7 +195,7 @@ for (const { name: variant, entry, profile, user, dir, pi, herdr, workspace } of
     const seen = new Set();
     for (const file of probes) {
       for (let n = 1; n <= pathParts.length; n++) {
-        const session = `check-templates-${process.pid}-${path.basename(cwd)}-${file.replace(/\W/g, "_")}-${n}`;
+        const session = `check-templates-${process.pid}-${variant}-${file.replace(/\W/g, "_")}-${n}`;
         let out;
         try { out = execFileSync("node", [render, "--path-rules", String(n), ...flags], { cwd, env, encoding: "utf8", input: JSON.stringify({ session_id: session, tool_input: { file_path: path.join(cwd, file) } }) }); }
         catch (e) { out = `ERROR: ${e.message}`; }
@@ -214,7 +217,7 @@ for (const { name: variant, entry, profile, user, dir, pi, herdr, workspace } of
     if (commandRules.length && !commands(["PreToolUse"]).some((c) => /--command-rules\b/.test(c))) problems.push("command rules, but no PreToolUse --command-rules");
     const commandSeen = new Set();
     for (const command of commandProbes) {
-      const session = `check-templates-${process.pid}-${path.basename(cwd)}-cmd-${command.replace(/\W/g, "_")}`;
+      const session = `check-templates-${process.pid}-${variant}-cmd-${command.replace(/\W/g, "_")}`;
       let out;
       try { out = execFileSync("node", [render, "--command-rules", ...flags], { cwd, env, encoding: "utf8", input: JSON.stringify({ session_id: session, tool_input: { command } }) }); }
       catch (e) { out = `ERROR: ${e.message}`; }
@@ -229,7 +232,7 @@ for (const { name: variant, entry, profile, user, dir, pi, herdr, workspace } of
     }
     const unseenCommand = commandRules.filter((r) => !commandSeen.has(r));
     if (unseenCommand.length) problems.push(`command rules never injected for a probe command: ${unseenCommand.join(" ")}`);
-    const label = `${path.basename(cwd)}/${name}:rules`.padEnd(28);
+    const label = `${variant}/${name}:rules`.padEnd(28);
     console.log(`${problems.length ? "FAIL" : "ok  "} ${label} ${(chars / 1024).toFixed(1).padStart(5)} KB  ${parts.length} parts, ${scoped.length} path rules, ${commandRules.length} command rules${problems.length ? "  " + problems.join("; ") : ""}`);
     if (problems.length) failed++;
   }

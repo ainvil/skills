@@ -2,6 +2,8 @@
 
 {% if languages.other %}
 The language of these repos does not have a layer, so the gates are each repo's own.
+{% elif lang_arg %}
+The repo's language does not have a layer, so the gates are the repo's own.
 {% else %}
 The project does not name a language that has a layer, so the gates are the repo's own.
 {% endif %}

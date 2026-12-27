@@ -32,12 +32,13 @@
 //                  release.target "auto" is resolved from the language.
 //                  The key language is one language, or a map from a repo's
 //                  name to its language
-//   languages      the project's languages, each with its repos as text, as
-//                  { r: "`models`", other: "every other repo" }. The text is
-//                  "" if the project has only one language
+//   languages      the languages that the text is for: inside a repo, that
+//                  repo's, else all of the project's. Each has its repos as
+//                  text, as { r: "`models`", other: "every other repo" }. The
+//                  text is "" if there is only one language
 //   lang_parts(rel) the partial rel of each of these languages that has it,
 //                  as a list of { file, repos, heading }. The heading names
-//                  the repos, and is "" if the project has only one language
+//                  the repos, and is "" if there is only one language
 //   lang_arg       the value of --lang for the work skill's work.py, or ""
 //   release_repos  the repos that release.target is for, as text, or "" if
 //                  it is for every repo
@@ -213,15 +214,16 @@ async function loadProfile() {
   return loadLanguages(profile);
 }
 // Gives the templates what they read about the project's languages, and
-// returns the profile with its release target resolved. The text of every
-// language goes into a skill, wherever the session's working directory is: a
-// session in one repo can load a skill for its work in another.
+// returns the profile with its release target resolved. Inside a repo, a
+// skill holds the text of that repo's language only. Elsewhere, such as at
+// the workspace root, it holds the text of every language in the map.
 function loadLanguages(profile) {
   const language = profile.language || "other";
   const map = isMap(language) ? language : null;
   const repos = {};
   for (const [repo, l] of Object.entries(map || {})) if (l !== "other") (repos[l] ||= []).push(`\`${repo}\``);
-  const names = map ? [...Object.keys(repos), "other"] : [language];
+  const here = map && currentRepo(map);
+  const names = !map ? [language] : here ? [Object.hasOwn(map, here) ? map[here] : "other"] : [...Object.keys(repos), "other"];
   const text = (l) => names.length === 1 ? "" : l === "other" ? "every other repo" : listed(repos[l]);
   context.languages = Object.fromEntries(names.map((l) => [l, text(l)]));
   context.lang_parts = (rel) => names.map((l) => ({ file: `lang/${l}/${rel}`, repos: text(l), heading: text(l) && `\n**For ${text(l)}:**\n\n` }))
@@ -232,8 +234,25 @@ function loadLanguages(profile) {
   // The release skill holds one target, and only R has a default target.
   const released = names.find((l) => RELEASE_TARGETS[l]);
   profile.release.target = RELEASE_TARGETS[released] || "none";
-  context.release_repos = released ? text(released) : "";
+  context.release_repos = listed(repos[released] || []);
   return profile;
+}
+// The name of the repo that holds the working directory: the directory name
+// of its main checkout, also from a worktree, whose .git file names the main
+// checkout's .git. It is empty outside a repo. A workspace root can be a repo
+// itself, which holds the settings directory: it counts only if the map
+// lists it.
+function currentRepo(map) {
+  for (let dir = process.cwd(); ; dir = path.dirname(dir)) {
+    const git = path.join(dir, ".git");
+    if (fs.existsSync(git)) {
+      const link = fs.statSync(git).isFile() && fs.readFileSync(git, "utf8").match(/^gitdir: (.+)\/\.git\/worktrees\/[^/]+$/m);
+      const name = path.basename(link ? path.resolve(dir, link[1]) : dir);
+      const isWorkspace = settingsDir === path.join(dir, ".claude", "skill-config");
+      return isWorkspace && !Object.hasOwn(map, name) ? "" : name;
+    }
+    if (dir === path.dirname(dir) || dir === process.env.CLAUDE_SKILLS_CEILING_DIR) return "";
+  }
 }
 const listed = (xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 

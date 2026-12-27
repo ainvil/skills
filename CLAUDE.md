@@ -166,8 +166,8 @@ written here; what varies between installs is which layer applies.
   before, and includes the layer's partial for a spot:
   a loop over `lang_parts("check/gates.njk")` that includes each `part.file`
   after its `part.heading`. If the profile has a map, the loop includes the
-  partial of each language. The working directory does not matter: a session
-  in one repo can load a skill for its work in another.
+  partial of the language of the repo that holds the working directory.
+  Outside a repo, it includes the partial of each language.
   The loader searches the skill's directory, then `layers/`, then the
   project's settings. A layer without a file for a spot adds nothing, so
   a phase that a target skips needs no file; `lang/other/` holds the text
