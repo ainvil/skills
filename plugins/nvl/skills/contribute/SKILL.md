@@ -95,7 +95,16 @@ It stops and returns to you in either case:
 
 ## 4. Report the PR
 
-Tell the user the PR's link, the review that each part of the change got, and each finding that the subagent left, with its reason.
+The subagent waits for the PR's CI before it returns.
+If CI is not green and the subagent does not say why it could not fix that, continue the subagent with the failure, without asking the user.
+
+Tell the user:
+
+- The PR's link
+- The outcome of its CI and, if CI is not green, the cause
+- The review that each part of the change got
+- Each finding that the subagent left, with its reason
+
 Say that the change reaches the project with its next plugin update once the PR is merged.
 Until then the session runs the installed copy.
 

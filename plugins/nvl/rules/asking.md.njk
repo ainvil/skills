@@ -8,7 +8,7 @@ A step can be undone when a later commit, a click on GitHub or a second run puts
 Examples of such steps:
 
 - Edit, commit, and push a branch of your own without force.
-- Open your own PR, update its body, run its checks and its review, and mark it ready.
+- Open your own PR, update its body, run its local checks and its review, watch its CI to a verdict, fix a red run, and mark it ready.
 - File an issue in one of the user's own repos; the `report` skill says which repos count.
 - Remove your own task env once its work has merged. The `/work clean` command stops by itself on work that is not pushed.
 
@@ -25,7 +25,7 @@ Stop and ask at these points, also inside a skill:
 
 The user passes a stop by starting the skill whose step it is, such as `/merge` for a merge, or by a yes to your question.
 A skill's other steps need no question, since starting the skill approves them.
-Do not ask to confirm a step that the skill or this rule allows.
+Do not ask whether to take a step that the skill or this rule allows, also when it is the next step at the end of a message.
 Do not name such a step as a suggestion either: the step then stays undone.
 
 At a stop, first finish the work that does not wait on the answer.
