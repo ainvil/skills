@@ -3,21 +3,37 @@
 {% block intro %}
 {% if t == "none" %}
 **The project does not name a release target**, so there is nothing for this skill to run: `release.target` in the project profile is `none`, or it is `auto` and the project's language has no default target.
-Tell the user, and name the targets there are (`cran` for an R package to CRAN).
+Tell the user, and name the targets there are (`cran` for an R package to CRAN, `tag` for a Go module).
 {% else %}
 {% include layer + "intro.njk" ignore missing %}
 
-**A package released another way** (through GitHub only, say) goes to the skill named here; none of the steps below apply to it.
+**A package released another way**{% if t == "cran" %} (through GitHub only, say){% endif %} goes to the skill named here; none of the steps below apply to it.
 
 {% block released_elsewhere %}
-{% if release_repos %}
-The `{{ t }}` target is only for {{ release_repos }}.
+{% if release_targets | length %}
+{% for r in release_targets %}
+The `{{ r.target }}` target is only for {{ r.repos }}.
+{% endfor %}
 No other repo has a release target.
 If the user names one of those, tell them so and stop.
 {% else %}
 Every package here goes to the `{{ t }}` target.
 {% endif %}
 {% endblock %}
+{% if release_targets | length > 1 %}
+
+{% if t == "auto" %}
+**This text does not hold the steps**, since each target has its own.
+Render them from the main checkout of the repo that the user names, and follow that text:
+{% else %}
+The steps below are those of the `{{ t }}` target.
+For a repo of another target, render the steps from its main checkout, and follow that text instead:
+{% endif %}
+
+```sh
+cd "{{ (project.repos.checkout or (workspace + "/<repo>")) | home }}" && "{{ skill_dir }}/../../scripts/render-skill.sh" "{{ skill_dir }}"
+```
+{% endif %}
 {% endif %}
 {% endblock %}
 

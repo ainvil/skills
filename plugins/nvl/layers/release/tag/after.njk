@@ -1,0 +1,27 @@
+## 5. Make sure that the GitHub release exists
+
+A workflow that the tag starts may create the GitHub release, or it may only publish an image.
+So look for the release itself:
+
+```sh
+gh release view "$TAG" --repo <repo> --json url,isDraft,tagName
+```
+
+If there is none, create it, with notes that GitHub generates:
+
+```sh
+gh release create "$TAG" --repo <repo> --verify-tag --generate-notes   # and the flags below
+```
+
+- Add `--notes-start-tag <prefix><last>` if there is a last release.
+- Add `--prerelease` if the version has a suffix, such as `-rc.1`.
+
+Then check what the user gets:
+
+```sh
+git -C "$PKG_DIR" ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}"   # the second line is the commit
+gh release view "$TAG" --repo <repo> --json url,isDraft,assets
+```
+
+Report the version and the link to the GitHub release.
+If the release is a draft, say so, and leave it to the user to publish it.

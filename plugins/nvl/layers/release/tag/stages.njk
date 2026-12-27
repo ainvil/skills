@@ -1,0 +1,8 @@
+## Session title
+
+{% set stage = "Release <repo> <version>: [1/3] checks running" %}
+{% include layer_file("stage.njk") %}
+
+While the version waits on the user, the stage is `[1/3] version?`.
+Once the tag is pushed, it is `[2/3] workflow running`, or `[2/3] workflow red` if the user has to decide.
+At the end, it is `[3/3] done`.

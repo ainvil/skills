@@ -30,6 +30,8 @@
 //   project        the project profile: .claude/skill-config/project.yml,
 //                  checked against ../profile.schema.yml, defaults filled in;
 //                  release.target "auto" is resolved from the language.
+//                  It stays "auto" if the text is for languages with
+//                  different targets.
 //                  The key language is one language, or a map from a repo's
 //                  name to its language
 //   languages      the languages that the text is for: inside a repo, that
@@ -40,8 +42,9 @@
 //                  as a list of { file, repos, heading }. The heading names
 //                  the repos, and is "" if there is only one language
 //   lang_arg       the value of --lang for the work skill's work.py, or ""
-//   release_repos  the repos that release.target is for, as text, or "" if
-//                  it is for every repo
+//   release_targets  the repos of each default release target, as a list of
+//                  { target, repos } with the repos as text. It is empty if
+//                  one target is for every repo
 //   user           the user's config, ~/.config/claude-skills/user.yml (or
 //                  $CLAUDE_SKILLS_USER_CONFIG), checked against
 //                  ../user.schema.yml: facts about the machine
@@ -204,7 +207,7 @@ function fill(spec, v, where) {
   return v;
 }
 // A language's default release target, for release.target "auto".
-const RELEASE_TARGETS = { r: "cran" };
+const RELEASE_TARGETS = { r: "cran", go: "tag" };
 async function loadProfile() {
   let yaml;
   try { yaml = (await import("yaml")).default; } catch { profileProblems.push("the yaml package is not installed, so the profile is not read"); return loadLanguages({}); }
@@ -230,12 +233,15 @@ function loadLanguages(profile) {
   context.lang_parts = (rel) => names.map((l) => ({ file: `lang/${l}/${rel}`, repos: text(l), heading: text(l) && `\n**For ${text(l)}:**\n\n` }))
     .filter((p) => fs.existsSync(path.join(layersDir, p.file)));
   context.lang_arg = map ? Object.entries(map).filter(([, l]) => l !== "other").map((e) => e.join("=")).join(",") : language === "other" ? "" : language;
-  context.release_repos = "";
+  context.release_targets = [];
   if (!profile.release || profile.release.target !== "auto") return profile;
-  // The release skill holds one target, and only R has a default target.
-  const released = names.find((l) => RELEASE_TARGETS[l]);
-  profile.release.target = RELEASE_TARGETS[released] || "none";
-  context.release_repos = listed(repos[released] || []);
+  // The release skill holds the steps of one target. If the text is for
+  // languages with different targets, the target stays "auto", and the skill
+  // says how to render the steps for one repo.
+  const targets = new Set(names.map((l) => RELEASE_TARGETS[l]).filter(Boolean));
+  if (targets.size < 2) profile.release.target = [...targets][0] || "none";
+  context.release_targets = Object.entries(repos).filter(([l]) => RELEASE_TARGETS[l])
+    .map(([l, names]) => ({ target: RELEASE_TARGETS[l], repos: listed(names) }));
   return profile;
 }
 // The name of the repo that holds the working directory: the directory name

@@ -1,0 +1,14 @@
+## 2. Check that CI is green on the commit
+
+```sh
+"{{ plugin_root }}/layers/release/tag/wait-runs.sh" <repo> <commit>
+```
+
+{% include layer_file("background/start.njk") %}
+Go on to the tag only if it prints `green`.
+On another outcome, do this:
+
+- On `red`, stop, and name the failed checks.
+- On `none`, tell the user that no CI ran on this commit, and ask whether to release it anyway.
+- On `approval`, tell the user which run waits for their approval.
+- On `API error`, read the error, then start the script again.

@@ -1,0 +1,17 @@
+## 4. Wait for the workflows that the tag starts
+
+Run the script of section 2 again, now with the tag, and wait for it the same way:
+
+```sh
+"{{ plugin_root }}/layers/release/tag/wait-runs.sh" <repo> <commit> "$TAG"
+```
+
+- On `green`, go on.
+- On `none`, read the workflows in `.github/workflows/` at the commit.
+  If a push of this tag should start one of them, find out why it did not run.
+  Otherwise go on.
+- On `red`, read the log.
+  If the failure has nothing to do with the code, such as a network error, run it again with `gh run rerun <run id> --failed`, and wait again.
+  Otherwise the fix is a PR of its own, and the next patch version releases it.
+  Tell the user, and stop.
+- On the other outcomes, do as in section 2.

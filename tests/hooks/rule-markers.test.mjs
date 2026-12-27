@@ -56,7 +56,7 @@ test("a rule with both triggers loads on the path when that comes first", () => 
 });
 
 test("the scripts that wait for CI load the rule on watching it", () => {
-  for (const script of ["scripts/wait-checks.sh", "skills/merge/scripts/watch-queue.sh"]) {
+  for (const script of ["scripts/wait-checks.sh", "layers/release/tag/wait-runs.sh", "skills/merge/scripts/watch-queue.sh"]) {
     assert.ok(loaded({ session_id: script.replace(/\W/g, "-"), tool_input: { command: `"/plugin/${script}" o/r 1 x` } }).includes("ci-monitoring"), script);
   }
 });
