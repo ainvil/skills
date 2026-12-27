@@ -1,0 +1,9 @@
+If you have the tool `ask_closing_question`, offer the answers as buttons too.
+Use it at every stop, even if you cannot go on without the answer: your turn ends there, and a click sends the answer as the user's next message.
+
+With that tool, also offer to close the chat once the whole session is finished, with the answer that closes the chat as the only button.
+The session is finished when its work has landed, such as a merged PR, a filed issue or a posted review, or when the user signs off.
+Do not offer it while anything is running, uncommitted, unpushed or left to follow up: closing the chat stops pi, with its subagents and background processes.
+After a merge, offer it only once `/work clean` has removed the work env.
+Offer it once, and do not repeat the offer if the user goes on typing.
+
