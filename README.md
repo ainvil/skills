@@ -10,7 +10,7 @@ The plugin also runs in pi.
 | Workflow | `fix`, `debug` (which traces a failure back to its cause), `work` (a task env of worktrees and scratch), `commit`, `check` (the package's tests, formatter, linter and spell check), `pr`, `review`, `merge`, `release`, `report`, `feature` (a feature idea planned with the user, and filed as ordered issues, under a parent issue or with a spec if they share a design), `triage` (which goes through a repo's open issues and offers a `/fix` session for each of the next ones), `catchup` (where a session's work stands, read from its live state, and what waits on the user) |
 | Design | `bootstrap` (a new project, or a large addition, taken from an idea to a roadmap of phases and the issues of the next phase), `rewrite` (a change too big for one spec, planned as a tree of pages: a root, parts that each become a spec, and design pages), `glossary` (the project's agreed names for its concepts) |
 | Habits | `audit`, which audits a repo, an issue or a PR's change for habits that assistants bring to code; `writing`, which checks prose against habits that make it hard to read |
-| These skills | `retro`, which looks back over a session for what went wrong and hands each lesson to the skill that makes the change; `contribute`, which takes a change to these skills from any project to this repo as a PR |
+| These skills | `retro`, which looks back over a session for what went wrong and hands each lesson to the skill that files an issue for it or makes the change; `contribute`, which takes a change to these skills from any project to this repo as a PR |
 
 ## Install
 
@@ -159,7 +159,7 @@ Under pi, the judge is `pi -p` with pi's own sign-in, and `GH_PROSE_PI` names a 
 - The `writing` skill ships a catalogue of prose habits in `plugins/nvl/skills/writing/references/`, each grounded in work on clear writing (Williams, Gopen and Swan, Simplified Technical English, the plain language guidelines), with before and after pairs.
 
 Both grow from corrections, which the skill drafts for the user to accept: a new habit, grounded in a known concept, when no habit covers the correction, and for code also a line on what is not a habit.
-The `contribute` skill takes an accepted habit to this repo as a PR.
+The `contribute` skill files an issue in this repo for an accepted habit, and offers a session that adds it.
 
 ## Layout
 

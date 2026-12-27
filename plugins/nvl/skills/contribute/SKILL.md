@@ -7,7 +7,7 @@ allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/source.sh" *), Bash("${CLAUDE_S
 
 # Contribute
 
-Change these skills in their source repo, through a PR: $ARGUMENTS
+Change these skills in their source repo, through an issue and a PR: $ARGUMENTS
 
 An installed plugin is a read-only copy: the cache is replaced on its next update, so a change made there is lost.
 Every change to a skill, a rule, a hook or a catalogue goes to the source repo as a PR, and reaches the projects with their next plugin update once it is merged.
@@ -53,7 +53,7 @@ If the change could go either way, ask the user.
 
 ## 2. File the issue
 
-Every change needs an open issue in the source repo before the work on it starts, also when you make the change yourself in step 3.
+Every change needs an open issue in the source repo before the work on it starts, also when you make the change yourself in step 4.
 The script that adds the worktree stops without one.
 If the search above found an issue, use it, and post what it lacks as a comment.
 Otherwise file one.
@@ -66,7 +66,19 @@ The issue holds these parts:
 
 The source repo is public, so describe the failure in general terms, without the project's name, data or links.
 
-## 3. Hand the change to a subagent
+## 3. Offer a session if another skill handed over the change
+
+If `/retro`, `/audit` or `/writing` handed over the change, do not make it in this session.
+Offer a session for the issue instead, as the `report` skill's section "Offer a session for the fix" describes, and stop.
+The `/fix` skill needs a main checkout of the source repo in the workspace, so the session's prompt depends on whether there is one:
+
+- **There is one:** the prompt is `/fix <n>`.
+- **There is none:** the prompt is `/contribute Make the change of issue <n> in <repo>`, since this skill makes its own clone.
+  Name the `clone:` path in place of the main checkout.
+
+If the user asked for the change directly, or this session was started to make the change of an issue, go on with step 4.
+
+## 4. Hand the change to a subagent
 
 The edit, the checks and the PR fill the context of whoever makes them, so a fresh subagent does that work.
 Make the change yourself, by following [references/making-the-change.md](references/making-the-change.md), in two cases only:
@@ -93,7 +105,7 @@ It stops and returns to you in either case:
 - **The change holds code:** run `/audit change <diff> <worktree> <repo> <issue>` with the diff and the worktree that it names, and continue the subagent with the findings, or with the word that there are none.
   If the audit names a question in `failed`, pass that on too.
 
-## 4. Report the PR
+## 5. Report the PR
 
 The subagent waits for the PR's CI before it returns.
 If CI is not green and the subagent does not say why it could not fix that, continue the subagent with the failure, without asking the user.
