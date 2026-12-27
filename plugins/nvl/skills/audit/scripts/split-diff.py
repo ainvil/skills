@@ -20,7 +20,12 @@ import sys
 
 from parts import is_code
 
-HEADER = re.compile(r"^diff --git a/(.*) b/(.*)$")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../scripts"))
+from git_path import unquote
+
+# Git quotes each of the two paths on its own, so a rename can have one quoted path.
+# A path with a double quote is always quoted.
+HEADER = re.compile(r'^diff --git (?:a/[^"\n]*|"a/.*") (b/[^"\n]*|"b/.*")$')
 
 
 def chunks(lines):
@@ -30,7 +35,7 @@ def chunks(lines):
         if m:
             if chunk:
                 yield path, chunk
-            path, chunk = m.group(2), []
+            path, chunk = unquote(m.group(1)).removeprefix("b/"), []
         chunk.append(line)
     if chunk:
         yield path, chunk
@@ -60,6 +65,8 @@ def main():
     parser.add_argument("out")
     parser.add_argument("--ext", action="append", help="an extension of code files, as ts; replaces the default list and the `#!` rule")
     args = parser.parse_args()
+    # A path can hold bytes that are not UTF-8.
+    sys.stdout.reconfigure(errors="surrogateescape")
 
     with open(args.diff) as f:
         lines = f.read().splitlines(keepends=True)
