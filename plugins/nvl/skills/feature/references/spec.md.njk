@@ -1,9 +1,26 @@
-{% set specs = project.specs.repo or "<owner>/<repo>" %}
-{% set category = project.specs.category %}
+{% import layer_file("planning/vars.njk") as plan with context %}
+{% set specs = plan.repo %}
+{% set category = plan.category %}
 {% set scratch = (task_envs | home) + "/<id>/scratch" %}
 # Specs
 
+{% if plan.copied %}
 A spec is the body of one discussion in the `{{ category }}` category of `{{ specs }}`'s Discussions.
+{% else %}
+A spec is one document, on the wiki of `{{ specs }}` or in the `{{ category }}` category of its Discussions.
+This command says where a new spec goes, and lists the roadmaps and specs that the wiki holds:
+
+```sh
+{{ plan.script }} list {{ specs }} "{{ scratch }}/wiki"
+```
+
+- **It lists a roadmap or a spec:** the new spec is a page on the wiki, `Spec-<Title-with-dashes>.md`.
+  A page `Roadmap` with the status `none` counts only if it is the project's roadmap rather than user docs, so read it.
+- **It lists neither:** the new spec is a discussion.
+- **It fails:** tell the user, and stop.
+
+A spec that exists stays where it is, and the spec of a rewrite's part is always a discussion.
+{% endif %}
 Nothing is written anywhere else.
 
 GitHub may give a spec's URL in the form `github.com/orgs/<owner>/discussions/<n>`, which `gh` cannot open.
@@ -71,6 +88,9 @@ Serve both with density: more facts per sentence, not more sentences.
 - Keep the visible text to about a screen, with implementer-only detail in the notes block.
   If it will not fit, look for a second spec inside it.
 - The prose mechanics of `/report` apply: one line per paragraph, no sentence opening on a case-forced token, identifiers in backticks.
+{% if not plan.copied %}
+  On the wiki, each sentence is on a line of its own instead, and a link to an issue is written in full, since GitHub does not link a bare `#412` there.
+{% endif %}
   The user attaches images in the web UI, since there is no API for it.
 
 Before showing a draft, run `python3 {{ plugin_root }}/scripts/case-audit.py` on it.
@@ -92,6 +112,20 @@ If nothing, cut it.
 3. **Post only when the user calls it ready,** all of it at once.
    Re-run the search from the skill's section "Starting" first, in case someone posted the same spec meanwhile.
 
+{% if not plan.copied %}
+   **On the wiki,** copy the draft to `{{ scratch }}/wiki/Spec-<Title-with-dashes>.md`, with the line `Status: open.` above the first heading.
+   Then push it:
+
+   ```sh
+   {{ plan.script }} push "{{ scratch }}/wiki" Spec-<Title-with-dashes>.md "Add the spec: <title>"
+   ```
+
+   A wiki page does not take comments.
+   If other people should review the spec, post a discussion that says what the spec is about and links the page, and name the discussion on the status line, as `Status: open, discussed in [<owner>/<repo>#12](<URL>).`
+
+   **In Discussions:**
+
+{% endif %}
    ```sh
    gh discussion create -R {{ specs }} --category {{ category }} \
      --title "<title>" --body-file "{{ scratch }}/spec.md"
@@ -103,6 +137,12 @@ Then go on to step 5 of the skill, which files the issues.
 
 ## Revising
 
+{% if not plan.copied %}
+For a spec on the wiki, run the `list` command from the top of this reference, which updates the clone, and read the page there.
+If its status line names a discussion, read that discussion's comments too.
+For a spec in Discussions:
+
+{% endif %}
 ```sh
 gh discussion view <n> -R {{ specs }} --json title,body,closed
 gh discussion view <n> -R {{ specs }} --comments -L 100
@@ -110,7 +150,7 @@ gh discussion view <n> -R {{ specs }} --comments -L 100
 
 - **The issues in the Work list show how far implementation got.**
   Look them up and tell the user where things stand, including when they are all closed.
-- **The body is the current version,** and the comments are where others weigh in.
+- **The {% if not plan.copied %}page or {% endif %}body is the current version,** and the comments are where others weigh in.
   Fold what the thread settled into the body.
 - **Edit through the draft.** Pull the body into the draft file, change it, show the user the change, push it, and read it back to confirm it landed:
 
@@ -121,6 +161,10 @@ gh discussion view <n> -R {{ specs }} --comments -L 100
     --body-file "{{ scratch }}/spec.md"
   ```
 
+{% if not plan.copied %}
+  Edit a page on the wiki in the clone, show the user the change, and push it with the `push` command.
+  If the push reports a conflict, keep both sessions' changes, and ask the user if they contradict each other.
+{% endif %}
 - **When you revise what an open issue asks for,** update that issue too.
 - **Replies on the thread** go up only when the user asks for one.
 
@@ -130,6 +174,14 @@ Closing is the user's call, made in conversation.
 A spec is resolved once its work is done, which usually means every issue in its Work list is closed.
 One that is dropped closes as outdated.
 
+{% if not plan.copied %}
+On the wiki, change the status line to `Status: done on <date>.`, or to `Status: dropped on <date>, because <reason>.`, and push the page.
+Close the discussion that the status line names, if there is one.
+A roadmap closes the same way.
+
+In Discussions:
+
+{% endif %}
 ```sh
 ID=$(gh discussion view <n> -R {{ specs }} --json id --jq .id)
 gh api graphql -f id="$ID" -f query='mutation($id: ID!) {

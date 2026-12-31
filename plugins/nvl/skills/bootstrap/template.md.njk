@@ -1,5 +1,6 @@
-{% set specs = project.specs.repo or "<owner>/<repo>" %}
-{% set category = project.specs.category %}
+{% import layer_file("planning/vars.njk") as plan with context %}
+{% set specs = plan.repo %}
+{% set category = plan.category %}
 {% block intro %}
 The skill takes a project from an idea to the issues of its first phase, and later from each finished phase to the issues of the next.
 
@@ -12,8 +13,15 @@ The skill takes a project from an idea to the issues of its first phase, and lat
 A spec is not a level: it is the document that describes a phase before its issues are filed.
 A bigger project gets more phases and more specs, but no further level.
 
+{% if plan.copied %}
 A roadmap is the body of a discussion in the `{{ category }}` category of `{{ specs }}`'s Discussions.
-Its title starts with `Roadmap:`, which tells it from the specs in the same category.
+The wiki of that repo is a copy that a workflow writes, so a roadmap never goes there.
+{% else %}
+A roadmap is the page `Roadmap` on the wiki of `{{ specs }}`.
+If the repo cannot have a wiki, the roadmap is the body of a discussion in the `{{ category }}` category of its Discussions.
+A roadmap that is a discussion already stays one.
+{% endif %}
+A discussion's title starts with `Roadmap:`, which tells it from the specs in the same category.
 {% if not project.specs.repo %}
 Here `<owner>/<repo>` is the project's repo.
 A project with several repos picks one for its roadmap and specs, and names it in the profile key `specs.repo`.
@@ -28,13 +36,23 @@ Apart from the setup of a new repo, it does not write code: each issue goes to `
 
 - **A roadmap's number or URL,** or a phase that has ended: go to [step 5](#5-update-the-roadmap-when-a-phase-ends).
   If the roadmap's current phase has no issues yet, go to [step 4](#4-plan-the-next-phase) instead.
-  Without a number, find the roadmap:
+  Without a number or URL, find the roadmap{% if not plan.copied %} on the wiki and in Discussions{% endif %}:
 
   ```sh
+{% if not plan.copied %}
+  {{ plan.script }} list {{ specs }}
+{% endif %}
   gh discussion list -R {{ specs }} --category {{ category }} \
     --state all --search "Roadmap in:title" --json number,title,closed \
     --jq '.discussions[]'
   ```
+
+{% if not plan.copied %}
+  The script lists each roadmap and spec on the wiki with its status.
+  If it fails, tell the user and stop, since the roadmap may be there.
+  Read a page `Roadmap` whose status is `none`: someone may have moved a roadmap there by hand, or the page may be part of the user docs.
+  If it is the project's roadmap, add its status line when you next edit it.
+{% endif %}
 
 - **An idea:** check its size before you plan it.
   - An idea that fits in one spec does not need a roadmap: hand it to `/feature`.
@@ -93,7 +111,12 @@ Each risk, with the response to it.
 Each decision, with the phase that needs it.
 ```
 
+{% if plan.copied %}
 The roadmap is prose on GitHub, so each paragraph stays on one line.
+{% else %}
+On the wiki, the roadmap starts with the line `Status: open.`, and each sentence is on a line of its own.
+In a discussion, it has no status line, and each paragraph stays on one line.
+{% endif %}
 {% endblock %}
 
 {% block phases %}
@@ -114,7 +137,7 @@ Show the user the draft, and revise it until they call it ready.
 {% block setup %}
 ## 3. Set up the repo and post the roadmap
 
-An existing project has its repo: check that the category exists, then post.
+An existing project has its repo, so go on to posting the roadmap.
 
 For a new project, ask the user for the repo's owner, name and visibility in one question, then:
 
@@ -122,13 +145,10 @@ For a new project, ask the user for the repo's owner, name and visibility in one
 
    ```sh
    gh repo create <owner>/<repo> --<private|public>
-   gh repo edit <owner>/<repo> --enable-discussions
    gh repo clone <owner>/<repo> <checkout>
    ```
 
-2. Ask the user to add the category `{{ category }}` at `https://github.com/<owner>/<repo>/discussions/categories`, since `gh` cannot create one.
-   If they prefer a category that GitHub made, such as `ideas`, name it in the profile key `specs.category`.
-3. Make the first commit on the default branch, and push it:
+2. Make the first commit on the default branch, and push it:
    - The smallest skeleton on which the project's checks run and pass: its tests, its linter and its formatter.
    - A CI workflow that runs these checks on every pull request and on every push to the default branch.
    - An `AGENTS.md` that says what the project is, with a "Checks" section that names the same commands, and a `CLAUDE.md` that holds the line `@AGENTS.md`.
@@ -137,9 +157,40 @@ For a new project, ask the user for the repo's owner, name and visibility in one
 
    The approach settles the language and its tools.
    Ask the user about a tool that it leaves open.
-4. Read CI's result for that commit, and fix what fails before any issue builds on it.
+3. Read CI's result for that commit, and fix what fails before any issue builds on it.
 
-Then post the roadmap in the category that the user chose, and give them its URL:
+{% if not plan.copied %}
+**Post the roadmap on the wiki.**
+Clone the wiki into the env's scratch directory, and read the first line that the script prints:
+
+```sh
+{{ plan.script }} list {{ specs }} <scratch>/wiki
+```
+
+- **`wiki: pages`:** copy the draft to `<scratch>/wiki/Roadmap.md`.
+  If user docs have that name already, take `Roadmap-<project>.md`.
+  Then push it, and give the user the URL that the script prints:
+
+  ```sh
+  {{ plan.script }} push <scratch>/wiki Roadmap.md "Add the roadmap"
+  ```
+
+- **`wiki: empty`:** GitHub makes the wiki's git repo only once a first page exists.
+  Ask the user to save one at `https://github.com/{{ specs }}/wiki/_new`, with any text, then run the script again.
+- **`wiki: off`:** turn it on with `gh repo edit {{ specs }} --enable-wiki`, then run the script again.
+  In an existing project, ask the user first.
+- **An error:** tell the user, and stop.
+  An error does not mean that the repo has no wiki.
+
+**Post it as a discussion only if the repo cannot have a wiki:** GitHub does not offer one for it, or the user wants it to stay off.
+{% else %}
+**Post the roadmap as a discussion.**
+{% endif %}
+Check that Discussions are on and that the category exists.
+Turn them on with `gh repo edit {{ specs }} --enable-discussions`.
+Ask the user to add the category `{{ category }}` at `https://github.com/{{ specs }}/discussions/categories`, since `gh` cannot create one.
+If they prefer a category that GitHub made, such as `ideas`, name it in the profile key `specs.category`.
+Then post the roadmap, and give the user its URL:
 
 ```sh
 gh discussion create -R {{ specs }} --category {{ category }} \
@@ -162,7 +213,7 @@ Planning each capability by itself would repeat the questions, and would miss an
      A capability gets a spec of its own only if its design does not fit in that one.
      Split all of these specs into issues together, before you file any.
    - The spec's Problem section links the roadmap.
-     Without a spec, each issue ends with the line `Roadmap: <discussion URL>`.
+     Without a spec, each issue ends with the line `Roadmap: <the roadmap's URL>`.
    - Step 5 of `/feature` files the issues and offers a new session for each one that can start now, so do not offer them again.
 3. Link the phase's specs under its heading in the roadmap, or its issues if it has no spec.
 
@@ -177,6 +228,16 @@ Tell the user to come back with `/bootstrap <roadmap>` once the issues are close
    Read it with its comments, and look up the issues of the current phase.
    If some are still open, report them and stop: the phase has not ended.
 
+{% if not plan.copied %}
+   For a roadmap on the wiki, clone the wiki and edit the page in the clone:
+
+   ```sh
+   {{ plan.script }} list {{ specs }} <scratch>/wiki
+   ```
+
+   For a roadmap in Discussions:
+
+{% endif %}
    ```sh
    gh discussion view <n> -R {{ specs }} --json body --jq .body > <scratch>/roadmap.md
    gh discussion view <n> -R {{ specs }} --comments -L 100
@@ -187,9 +248,14 @@ Tell the user to come back with `/bootstrap <roadmap>` once the issues are close
    A line that does not hold needs another issue, or follows what the phase says under "If it fails".
 3. Record what changed: mark the phase as done with the date, and say what it taught.
    Then revise the later phases, the risks and the open decisions, and check again that each item of the first version still missing belongs to exactly one phase.
-4. Show the user the changes, and edit the discussion once they agree:
+4. Show the user the changes, and post them once they agree:
 
    ```sh
+{% if not plan.copied %}
+   # on the wiki:
+   {{ plan.script }} push <scratch>/wiki Roadmap.md "<what changed and why>"
+   # in Discussions:
+{% endif %}
    gh discussion edit <n> -R {{ specs }} --body-file <scratch>/roadmap.md
    ```
 
@@ -208,7 +274,10 @@ Close it as the reference on specs of `/feature` closes a spec.
 
 That is the stage while the user answers questions.
 Then set the stage to `drafting` while you write or update the roadmap, and to `draft ready` while the draft waits on the user.
-Once the roadmap is posted, name it by its number: `Roadmap <repo>#<n>: drafting`.
+Once the roadmap is a discussion, name it by its number: `Roadmap <repo>#<n>: drafting`.
+{% if not plan.copied %}
+A roadmap on the wiki has no number and keeps its slug.
+{% endif %}
 While `/feature` plans a phase, its own stages apply.
 {% endif %}
 {% endblock %}

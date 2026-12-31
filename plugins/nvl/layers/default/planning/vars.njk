@@ -1,0 +1,9 @@
+{# Where roadmaps and specs are kept, for the skills that write or look for them. #}
+{% set r = project.rewrite %}
+{% set repo = project.specs.repo or "<owner>/<repo>" %}
+{% set category = project.specs.category %}
+{% set pages = r.pages | replace(r/\.wiki$/, "") %}
+{% set served = r.wiki or pages %}
+{# A workflow copies the pages of a rewrite to this wiki, so no skill may push to it. #}
+{% set copied = r.view == "wiki" and pages == r.pages and (not served or not project.specs.repo or served == project.specs.repo) %}
+{% set script = "python3 " + plugin_root + "/scripts/planning-wiki.py" %}

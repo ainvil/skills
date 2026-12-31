@@ -1,11 +1,18 @@
-{% set specs = project.specs.repo or "<owner>/<repo>" %}
-{% set category = project.specs.category %}
+{% import layer_file("planning/vars.njk") as plan with context %}
+{% set specs = plan.repo %}
+{% set category = plan.category %}
 {% block intro %}
 Use this before any issue exists.
 The skill takes a feature idea and files issues for it.
 Each issue becomes one PR, and the issues are linked in the order they must land.
 A few decisions that the issues share go into a parent issue, and a larger design into a spec.
+{% if plan.copied %}
 A spec is one document: the body of a discussion in the `{{ category }}` category of `{{ specs }}`'s Discussions.
+{% else %}
+A spec is one document.
+It is a page on the wiki of `{{ specs }}` if that wiki already holds a roadmap or a spec.
+Otherwise it is the body of a discussion in the `{{ category }}` category of the repo's Discussions.
+{% endif %}
 {% if not project.specs.repo %}
 Here `<owner>/<repo>` is the working directory's repo, as `gh repo view --json nameWithOwner --jq .nameWithOwner` prints it.
 {% endif %}
@@ -34,18 +41,25 @@ The argument is an idea, or a spec's number or URL.
   Render the reference on specs (see [step 4](#4-write-the-spec)) and follow its section "Revising".
   To open the spec's issues, go to [step 5](#5-file-the-issues-in-order).
 - **An idea:** look for an existing spec first, and resume it if one matches.
-  A discussion whose title starts with `Roadmap:` is a project's roadmap, not a spec: never resume it here.
+  A discussion whose title starts with `Roadmap:`{% if not plan.copied %}, or a wiki page named `Roadmap`,{% endif %} is a project's roadmap, not a spec: never resume it here.
   If the user names a phase of that roadmap, start with `/bootstrap`, which then runs this skill for the phase.
   If `/bootstrap` already handed you the phase, go on here.
   Search the open issues of the repos it touches as well: an issue that already asks for the change may make the plan unneeded.
 
   ```sh
+{% if not plan.copied %}
+  {{ plan.script }} list {{ specs }}
+{% endif %}
   gh discussion list -R {{ specs }} --category {{ category }} \
     --state all --search "<keywords>" --json number,title,closed \
     --jq '.discussions[]'
   ```
 
-  If the repo has no Discussions, there is no spec to find.
+{% if not plan.copied %}
+  The script lists each roadmap and spec on the wiki with its status.
+  If it fails, tell the user and stop, since a spec may be there.
+{% endif %}
+  If the repo has no Discussions, there is no spec to find in them.
 - **Nothing:** ask what the feature is.
 {% endblock %}
 
@@ -164,7 +178,7 @@ With a spec:
 - Draw each issue's body from the spec, plus whatever in its notes block concerns the issue's repo.
   Name what must not change, if the spec says so.
   If the spec defines a term that the glossary lacks, the first issue that uses the term repeats the definition and says that its PR adds the entry.
-- End the body with the line `Spec: <discussion URL>`, so that whoever picks the issue up can read the reasoning behind it.
+- End the body with the line `Spec: <the spec's URL>`, so that whoever picks the issue up can read the reasoning behind it.
 - Once the issues exist, end each Work item with its issue's ref, and update the spec's body as the reference's section "Revising" describes.
 
 The `fix` skill reads the links between the issues: it stops on an issue whose blocker is still open.
@@ -186,6 +200,9 @@ Offer a new session for each issue that waits on nothing.
 
 That is the stage while the user answers the questions of step 1, with or without a spec.
 Then set the stage to `drafting` while you write a spec, to `draft ready` while the list of issues or the spec's draft waits on the user, and to `filed` once the issues are posted.
-Once a spec is posted, name it by its number: `Spec <repo>#<n>: drafting`.
+Once a spec is a discussion, name it by its number: `Spec <repo>#<n>: drafting`.
+{% if not plan.copied %}
+A spec on the wiki has no number and keeps its slug.
+{% endif %}
 {% endif %}
 {% endblock %}
