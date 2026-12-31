@@ -110,6 +110,41 @@ test("reports a conflict and keeps the other session's text on the wiki", () => 
   assert.match(readFileSync(join(clone, "Roadmap.md"), "utf8"), /Ours/);
 });
 
+test("finishes a push once its conflict is resolved, and never publishes the markers", () => {
+  const { dir, git, run, hub } = machine({ pages: PAGES });
+  const clone = join(dir, "clone");
+  run("list", "acme/app", clone);
+  commit(git, hub, join(dir, "other"), { "Roadmap.md": "Status: open.\n\nTheirs.\n" });
+  writeFileSync(join(clone, "Roadmap.md"), "Status: open.\n\nOurs.\n");
+  run("push", clone, "Roadmap.md", "Change the roadmap");
+  const again = run("push", clone, "Roadmap.md", "Change the roadmap");
+  assert.equal(again.status, 1);
+  assert.match(again.stderr, /conflict markers/);
+  writeFileSync(join(clone, "Roadmap.md"), "Status: open.\n\nTheirs.\nOurs.\n");
+  const out = run("push", clone, "Roadmap.md", "Change the roadmap");
+  assert.equal(out.status, 0, out.stderr);
+  assert.equal(git("-C", hub, "show", "HEAD:Roadmap.md"), "Status: open.\n\nTheirs.\nOurs.\n");
+});
+
+test("lists and pushes beside an edit to another page that is not pushed yet", () => {
+  const { dir, git, run, hub } = machine({ pages: PAGES });
+  const clone = join(dir, "clone");
+  run("list", "acme/app", clone);
+  commit(git, hub, join(dir, "other"), { "Spec-Other.md": "Status: open.\n" });
+  writeFileSync(join(clone, "Roadmap.md"), "Status: open.\n\nOurs.\n");
+  assert.match(run("list", "acme/app", clone).stdout, /Spec-Other/);
+  writeFileSync(join(clone, "Spec-Old.md"), "Status: open.\n");
+  const out = run("push", clone, "Spec-Old.md", "Reopen the spec");
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(git("-C", hub, "show", "HEAD:Roadmap.md"), /Moved here by hand/);
+  assert.match(readFileSync(join(clone, "Roadmap.md"), "utf8"), /Ours/);
+});
+
+test("gives a URL that opens a page with a special character in its name", () => {
+  const { run } = machine({ pages: { "Spec-C#-bindings.md": "Status: open.\n" } });
+  assert.match(run("list", "acme/app").stdout, /wiki\/Spec-C%23-bindings\n/);
+});
+
 test("refuses a page that the list would not find or could not give a state", () => {
   const { dir, run } = machine({ pages: PAGES });
   const clone = join(dir, "clone");

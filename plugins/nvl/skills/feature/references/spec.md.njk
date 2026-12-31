@@ -163,7 +163,8 @@ gh discussion view <n> -R {{ specs }} --comments -L 100
 
 {% if not plan.copied %}
   Edit a page on the wiki in the clone, show the user the change, and push it with the `push` command.
-  If the push reports a conflict, keep both sessions' changes, and ask the user if they contradict each other.
+  If the push reports a conflict, resolve it in the file so that both sessions' changes stay, and run the same push again.
+  Ask the user if the changes contradict each other.
 {% endif %}
 - **When you revise what an open issue asks for,** update that issue too.
 - **Replies on the thread** go up only when the user asks for one.

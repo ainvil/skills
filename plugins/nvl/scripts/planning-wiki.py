@@ -19,6 +19,8 @@ With <clone>, it clones the wiki there, or updates the clone that is there.
 
 The command push commits one file, takes in what others pushed, and pushes.
 It prints the page's URL.
+If someone else changed the same lines, it stops with the conflict in the file.
+Resolve the conflict there and run the same push again.
 
 Both exit with status 1 when git or gh fails, and with 2 on wrong arguments.
 A failure never means that the wiki is off or empty.
@@ -31,9 +33,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import quote
 
 KIND = re.compile(r"^(roadmap)(?:-.+)?\.md$|^(spec)-.+\.md$", re.I)
 STATUS = re.compile(r"^Status: (\w+)", re.M)
+MARKER = re.compile(r"^(?:<{7}|>{7}) ", re.M)
 HEAD = 10  # the lines at the top of a page that may hold its status line
 ENV = {**os.environ, "LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0"}
 
@@ -61,7 +65,7 @@ def status(path):
 
 
 def url(repo, path):
-    return f"https://github.com/{repo}/wiki/{path.stem}"
+    return f"https://github.com/{repo}/wiki/{quote(path.stem)}"
 
 
 def state(repo):
@@ -78,9 +82,29 @@ def state(repo):
     return "empty"
 
 
+def rebasing(clone):
+    return (clone / ".git/rebase-merge").exists()
+
+
+def rebase(clone, *command):
+    """Run a git command that rebases, and stop with what to do on a conflict."""
+    out = run("git", "-C", str(clone), "-c", "core.editor=true", *command)
+    if rebasing(clone):
+        sys.exit("Someone else changed the same lines. Resolve the conflict in the file, "
+                 f"then run the same push again:\n{out.stderr.strip()}")
+    if out.returncode:
+        sys.exit(f"git {' '.join(command)}: {out.stderr.strip()}")
+    # The edits that are not committed yet can conflict too, and git still reports success.
+    left = must("git", "-C", str(clone), "diff", "--name-only", "--diff-filter=U")
+    if left:
+        print(f"Resolve the conflict in the edits not pushed yet: {left}", file=sys.stderr)
+
+
 def update(repo, clone):
     if (clone / ".git").exists():
-        must("git", "-C", str(clone), "pull", "-q", "--rebase")
+        if rebasing(clone):
+            sys.exit(f"{clone} holds a push that stopped on a conflict. Finish that push first.")
+        rebase(clone, "pull", "-q", "--rebase", "--autostash")
     else:
         must("git", "clone", "-q", f"https://github.com/{repo}.wiki.git", str(clone))
 
@@ -102,11 +126,15 @@ def push(clone, name, message):
         sys.exit(f"{name} is neither Roadmap.md, Roadmap-<project>.md nor Spec-<name>.md")
     if status(path) == "none":
         sys.exit(f"{name} has no status line in its first {HEAD} lines, as \"Status: open.\"")
+    if MARKER.search(path.read_text(encoding="utf-8")):
+        sys.exit(f"{name} still has conflict markers")
     git = ("git", "-C", str(clone))
     must(*git, "add", "--", name)
-    if run(*git, "diff", "--cached", "--quiet").returncode:
+    if rebasing(clone):
+        rebase(clone, "rebase", "--continue")
+    elif run(*git, "diff", "--cached", "--quiet").returncode:
         must(*git, "commit", "-q", "-m", message)
-    must(*git, "pull", "-q", "--rebase")
+    rebase(clone, "pull", "-q", "--rebase", "--autostash")
     must(*git, "push", "-q")
     origin = must(*git, "config", "remote.origin.url")
     print(url(re.sub(r"^.*github\.com[:/]|\.wiki\.git$", "", origin), path))
