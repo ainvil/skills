@@ -1,4 +1,5 @@
 {% import "vars.njk" as v with context %}
+{% import layer_file("planning/vars.njk") as plan with context %}
 {% set ref = '"' + skill_dir + '/../../scripts/render-skill.sh" "' + skill_dir + '" references/' %}
 {% block intro %}
 A rewrite is a change too big for one spec: it reaches across repos, runs for months, and needs designs of its own before anything is built.
@@ -157,6 +158,9 @@ End with the next step in dependency order: the first contract still open, a par
    ```sh
    gh discussion list -R {{ v.specs }} --category {{ v.category }} \
      --search "<keywords>" --json number,title --jq '.discussions[]'
+{% if not plan.copied %}
+   {{ plan.script }} list {{ v.specs }}   # the specs on the wiki
+{% endif %}
    ```
 
 2. **Problem first,** as in `/feature`: agree on the problem and its conditions before drafting a proposal.
@@ -172,6 +176,9 @@ End with the next step in dependency order: the first contract still open, a par
 
 5. **Break it down.** Fill the Parts table, then draft the parts one at a time in the order they can start, each with the design pages its proposal needs.
    A spec the rewrite absorbs closes as outdated, with a comment linking the page that takes it over.
+{% if not plan.copied %}
+   For a spec on the wiki, the reason on its status line holds that link.
+{% endif %}
 {% endblock %}
 
 {% block writing_page %}

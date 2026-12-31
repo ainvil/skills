@@ -58,6 +58,8 @@ jobs:
         run: node --test tests/hooks/worktree.test.mjs
       - name: Run the tests of the scripts that pick the audit's code files
         run: node --test tests/hooks/audit-files.test.mjs
+      - name: Run the tests of the script that pushes plans to a wiki
+        run: node --test tests/hooks/planning-wiki.test.mjs
       - name: Run the tests of task envs with a language per repo
         run: node --test tests/hooks/work-languages.test.mjs
       - name: Run the pi extension's tests
