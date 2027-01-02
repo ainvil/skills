@@ -3,7 +3,7 @@ The R layer adds to the env:
 
 ```
 .tasks/<id>/
-  .Renviron         # TMPDIR=/tmp/tk-*, a short link to scratch/
+  .Renviron         # TMPDIR=/tmp/tk-*, the env's TMPDIR
   .Rprofile         # task library first, then ~/.Renviron and ~/.Rprofile
   library/          # symlinks to baseline; installs replace symlinks
 ```
@@ -11,5 +11,5 @@ The R layer adds to the env:
 - **Library isolation**: `library/` starts as symlinks to every package in the baseline R user library (`.libPaths()[[1L]]`).
   Installing a package into the task library replaces its symlink with the real install; the baseline stays untouched.
 - **Unmodified packages** are read through their symlinked library entry, i.e. from the baseline.
-- **R sessions**: start R from `.tasks/<id>/`, so the local `.Rprofile` puts the task library first and the local `.Renviron` puts R's temp files in `scratch/`.
+- **R sessions**: start R from `.tasks/<id>/`, so the local `.Rprofile` puts the task library first and the local `.Renviron` puts R's temp files in the env's `TMPDIR`.
   The library can also be set explicitly, `.libPaths("<workspace>/.tasks/<id>/library")`, but the temp location cannot: R fixes it at startup.
