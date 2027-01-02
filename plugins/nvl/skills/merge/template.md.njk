@@ -225,8 +225,7 @@ First run `/work finish "$ID"`, which reads the state of every PR of the env:
 
 - **PRs still in flight:** keep the env, and name the repos that the script names.
   The `/merge` that lands the last one cleans it.
-- **All merged:** `cd` to the main checkout, since the worktree you may be in goes away.
-  Run `/work clean "$ID"`, and say in the report that the env is gone.
+- **All merged:** run `/work clean "$ID"`, and say in the report that the env is gone.
   Its own check stops on uncommitted or unpushed work.
 
 **The exception is a merge that is one of a `release`'s steps**, the user's `/merge` of a release's prep PR in the session that ran `/release`. The `release` skill cleans its env itself once the release is through.

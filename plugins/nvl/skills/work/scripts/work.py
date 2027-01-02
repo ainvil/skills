@@ -488,6 +488,13 @@ def clean(args, lang):
     if unknown:
         die(f"Could not read the PR state of {', '.join(unknown)}, so the issues its merge left open "
             "are unknown. Tell the user, and remove nothing.")
+    # Claude Code can refuse to remove an env if the session stands inside it
+    # when the call starts, so a `cd` in the same call comes too late.
+    print("---")
+    print("Run this first, in a call of its own:")
+    print()
+    print(f"  cd {WORKSPACE}")
+    print()
     if to_close:
         print("---")
         print("Issues a merged PR left open (close them before removing):")
