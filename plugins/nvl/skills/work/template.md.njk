@@ -54,7 +54,9 @@ Every file a session creates outside a worktree goes in the scratch directory of
 Never loose in `/tmp`, never in the home directory, never in the workspace root.
 Removing the env then removes everything the session produced, so a finished session needs no cleanup beyond `/work clean <id>`.
 
-That includes the temp files tools create on their own: point them at the scratch directory, as `TMPDIR="$SCRATCH"` or `mktemp -d -p "$SCRATCH"`, with `SCRATCH=<workspace>/.tasks/<id>/scratch`.
+For the temp files that tools create on their own, each env has a directory `/tmp/tk-<suffix>`, which `create`, `info` and `continue` print as `TMPDIR`.
+Set it on each command that writes temp files, such as a test run or `mktemp -d`: `TMPDIR=/tmp/tk-<suffix> <command>`.
+Never set `TMPDIR` to the scratch directory: the path of a Unix socket holds at most 107 bytes, so tests that make a socket fail there.
 {% for part in lang_parts("work/scratch.njk") %}
 {{ part.heading }}{% include part.file %}
 {% endfor %}
@@ -220,12 +222,9 @@ Then:
    # for each branch whose PR has merged with all of its commits:
    git -C <workspace>/<repo> branch -D <branch>
 
-   # what the language layer adds, such as a link in /tmp:
-   rm /tmp/tk-<suffix>
-
    # finally, since `rm` cannot delete from a read-only directory:
-   find <workspace>/.tasks/<id> -type d -exec chmod u+w {} +
-   rm -rf <workspace>/.tasks/<id>
+   find /tmp/tk-<suffix> <workspace>/.tasks/<id> -type d -exec chmod u+w {} +
+   rm -rf /tmp/tk-<suffix> <workspace>/.tasks/<id>
    ```
 
    A worktree still holding initialised submodules (e.g. a test framework vendored as a submodule, once set up there) makes `worktree remove` fail even when clean.
@@ -235,9 +234,9 @@ Then:
    {{ f.repo }}'s worktree is one such, with {{ f.why }}.
 {% endfor %}
 
-   The `find` and the `rm -rf` are scoped to **exactly one path**, `<workspace>/.tasks/<id>`.
+   The `find` and the `rm -rf` are scoped to **exactly two paths**, `<workspace>/.tasks/<id>` and the env's own `TMPDIR`.
    Never touch any other directory under `.tasks/`: sibling envs may belong to other in-flight work.
-   If the computed path does not start with `<workspace>/.tasks/<id>/` (or equal it without the trailing slash), STOP.
+   If the printed commands name any other path, STOP.
 3. **If the `retro` skill is installed, look back over the session with `/retro`.**
    Most sessions surface no lesson, and then the report says nothing about it.
 {% endblock %}

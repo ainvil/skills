@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Task envs for /work: git worktrees per repo, a scratch directory and a
-manifest, under <workspace>/.tasks/<id>/. The subcommands are create, add,
+manifest, under <workspace>/.tasks/<id>/, and a directory in /tmp for the
+env's TMPDIR. The subcommands are create, add,
 list, info, continue, finish and clean; run without one, the script prints
 the usage of each.
 
@@ -9,7 +10,7 @@ is <workspace>/<repo>, unless `add --clone` names a clone elsewhere. The
 manifest then records that clone for the later subcommands. With --lang, the language layer's env hook
 (layers/lang/<language>/env.*, if there is one) provisions the env,
 describes it in info and continue, and names its own removals in
-clean: `env <setup|describe|clean> <task dir>`, run with Rscript for .R,
+clean: `env <setup|describe|clean> <task dir> [<TMPDIR>]`, run with Rscript for .R,
 python3 for .py and sh for .sh. Its output goes to the user as it is.
 
 The value of --lang is one language for every repo, or the languages of
@@ -20,7 +21,7 @@ The manifest records the env's languages, and the later subcommands take them
 from there over --lang. An older manifest records one `language`. An env from
 before that record, with an R library or .Renviron, counts as R.
 
-Only create, add and finish write, and only into the env. The clean
+Only create, add and finish write, and only into the env and its TMPDIR. The clean
 subcommand prints the removal commands for the caller to run; it removes
 nothing.
 """
@@ -31,6 +32,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 LAYERS = os.path.join(HERE, "..", "..", "..", "layers", "lang")
@@ -68,6 +70,19 @@ def write_manifest(d, m):
         f.write("\n")
 
 
+def make_tmpdir(m):
+    """Makes the env's TMPDIR, if it does not exist, and names it in the manifest `m`.
+
+    A Unix socket's path holds at most 107 bytes, and tools put sockets in
+    folders below TMPDIR, so the path of scratch/ is too long for them. A short
+    link to scratch/ does not help a program that resolves the real path of its
+    temporary folder."""
+    if not m.get("tmpdir"):
+        m["tmpdir"] = tempfile.mkdtemp(prefix="tk-", dir="/tmp")
+    elif not os.path.isdir(m["tmpdir"]):
+        os.mkdir(m["tmpdir"], 0o700)
+
+
 def run(args, cwd=None):
     """Runs a command; returns (exit status, stdout lines)."""
     try:
@@ -93,14 +108,14 @@ def env_hook(lang):
     return None
 
 
-def hook(lang, action, d):
+def hook(lang, action, d, *args):
     """Runs the env hook; its output passes through. Returns its exit status."""
     cmd = env_hook(lang)
     if not cmd:
         return 0
     sys.stdout.flush()
     try:
-        return subprocess.run([*cmd, action, d]).returncode
+        return subprocess.run([*cmd, action, d, *args]).returncode
     except OSError as e:
         print(f"  (the {lang} layer's env hook could not run: {e.strerror}: {cmd[0]})")
         return 127
@@ -199,17 +214,20 @@ def create(args, lang):
             "created it: adopting it needs explicit operator approval, so ask the user before touching it.")
     if isinstance(lang, dict):
         lang = None  # The env has no repo yet, so add provisions it.
-    for sub in ("worktrees", "scratch"):
-        os.makedirs(os.path.join(d, sub))
-    write_manifest(d, {
+    m = {
         "id": env_id,
         "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "status": "active",
         "languages": [lang] if lang else [],
         "packages": {},
-    })
+    }
+    make_tmpdir(m)
+    for sub in ("worktrees", "scratch"):
+        os.makedirs(os.path.join(d, sub))
+    write_manifest(d, m)
     print(f"Work environment '{env_id}' created at {d}")
-    if hook(lang, "setup", d):
+    print(f"TMPDIR:  {m['tmpdir']}")
+    if hook(lang, "setup", d, m["tmpdir"]):
         die(f"The {lang} layer could not provision the env; it is created without it.")
 
 
@@ -265,7 +283,9 @@ def add(args, lang):
     if not own or own in langs:
         return
     # Recorded only once the setup has worked, so that the next add tries it again.
-    if hook(own, "setup", d):
+    make_tmpdir(m)
+    write_manifest(d, m)
+    if hook(own, "setup", d, m["tmpdir"]):
         die(f"The {own} layer could not provision the env; '{repo}' is added without it.")
     m.pop("language", None)
     m["languages"] = [*langs, own]
@@ -293,6 +313,10 @@ def header(m, d, langs):
     print(f"Status:  {m.get('status')}")
     print(f"Created: {m.get('created')}")
     print(f"Scratch: {os.path.join(d, 'scratch')}")
+    tmpdir = m.get("tmpdir")
+    if tmpdir:
+        print(f"TMPDIR:  {tmpdir}"
+              + ("" if os.path.isdir(tmpdir) else f" (missing: run 'mkdir -m 700 {tmpdir}' first)"))
     for lang in langs:
         hook(lang, "describe", d)
     print()
@@ -515,8 +539,10 @@ def clean(args, lang):
     # Tools leave read-only directories, such as Go's module cache, and `rm`
     # cannot delete from them. The `find` command does not follow symlinks, so
     # it does not change anything outside the env.
-    print(f"  find {d} -type d -exec chmod u+w {{}} +")
-    print(f"  rm -rf {d}")
+    tmpdir = m.get("tmpdir")
+    dirs = f"{tmpdir} {d}" if tmpdir and os.path.isdir(tmpdir) else d
+    print(f"  find {dirs} -type d -exec chmod u+w {{}} +")
+    print(f"  rm -rf {dirs}")
 
 
 USAGE = """Usage: python3 work.py [--lang <language>|<repo>=<language>,...] <subcommand> [args...]

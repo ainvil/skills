@@ -1,5 +1,5 @@
 
-Run R from the task root, `{{ task_envs | home }}/$ID`, so that its temp files land in the env's scratch and the task library comes first.
+Run R from the task root, `{{ task_envs | home }}/$ID`, so that its temp files land in the env's `TMPDIR` and the task library comes first.
 For dependent-package work, install the worktree into the task library:
 
 ```sh

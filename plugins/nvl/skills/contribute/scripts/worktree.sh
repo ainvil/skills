@@ -23,6 +23,7 @@ branch="$issue-$4"
 
 err=$(mktemp)
 env=""
+tmpdir=""
 # Until the run has printed its results, the env, its worktree and its branch
 # are this run's own and hold no work, so a run that stops removes them.
 undo() {
@@ -30,7 +31,7 @@ undo() {
   [ -n "$env" ] || return
   git -C "$clone" worktree remove --force "$env/worktrees/$name" 2>/dev/null
   git -C "$clone" branch -D "$branch" >/dev/null 2>&1
-  rm -rf "$env"
+  rm -rf "$env" ${tmpdir:+"$tmpdir"}
 }
 trap undo EXIT
 trap 'exit 1' INT TERM
@@ -72,6 +73,7 @@ name=${repo##*/}
 python3 "$work" create "$branch" >/dev/null || exit 1
 env="${WORK_WORKSPACE:-$HOME/projects}/.tasks/$branch"
 [ -d "$env/scratch" ] || { env=""; die "The work skill created the env $branch somewhere other than $env."; }
+tmpdir=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["tmpdir"])' "$env/manifest.json")
 python3 "$work" add "$branch" "$name" "$branch" --clone "$clone" >/dev/null ||
   die "Could not add a worktree of $clone to the env $branch, so the env is removed again."
 result="env: $env

@@ -12,7 +12,9 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const script = path.join(root, "plugins", "nvl", "skills", "contribute", "scripts", "worktree.sh");
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nvl-worktree-")));
-process.on("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
+// The TMPDIRs of the envs that this file makes, which lie outside `tmp`.
+const tmpdirs = new Set();
+process.on("exit", () => [tmp, ...tmpdirs].forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
 const bin = path.join(tmp, "bin");
 fs.mkdirSync(bin);
 // The repo o/r. Issue 9 makes the call fail.
@@ -55,6 +57,8 @@ function push(s, message) {
 }
 function run(s, ...args) {
   const r = spawnSync(script, args, { encoding: "utf8", timeout: 60000, env: { ...env, ORIGIN: s.origin, WORK_WORKSPACE: s.workspace } });
+  const made = r.stdout.match(/^env: (.*)$/m);
+  if (made) tmpdirs.add(JSON.parse(fs.readFileSync(path.join(made[1], "manifest.json"), "utf8")).tmpdir);
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 const envOf = (s, id) => path.join(s.workspace, ".tasks", id);
@@ -87,7 +91,7 @@ test("work list, info and clean find the clone that the manifest records", () =>
   const r = work(s, "clean", "1-x");
   assert.equal(r.code, 0, r.err);
   assert.ok(r.out.includes(`  git -C ${s.clone} worktree remove ${worktreeOf(s, "1-x")}\n`), r.out);
-  assert.ok(r.out.includes(`  rm -rf ${envOf(s, "1-x")}\n`), r.out);
+  assert.match(r.out, new RegExp(`^  rm -rf /tmp/tk-\\w+ ${envOf(s, "1-x")}$`, "m"));
 });
 
 test("without an open issue nothing is made, and the message gives the reason", () => {
@@ -164,11 +168,14 @@ test("a run that fails after it created the env removes the env, the worktree an
   const s = setup();
   execFileSync("git", ["clone", "-q", s.origin, s.clone], { env });
   // A post-checkout hook that fails makes `git worktree add` fail after it made the worktree.
-  fs.writeFileSync(path.join(s.clone, ".git", "hooks", "post-checkout"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  // The hook keeps a copy of the manifest, which names the env's TMPDIR.
+  fs.writeFileSync(path.join(s.clone, ".git", "hooks", "post-checkout"), `#!/bin/sh\ncp ../../manifest.json ${s.ws}/manifest.json\nexit 1\n`, { mode: 0o755 });
   const r = run(s, "o/r", s.clone, "1", "x");
   assert.equal(r.code, 1);
   assert.match(r.err, /Could not add a worktree/);
   assert.ok(!fs.existsSync(envOf(s, "1-x")));
+  const { tmpdir } = JSON.parse(fs.readFileSync(path.join(s.ws, "manifest.json"), "utf8"));
+  assert.ok(tmpdir && !fs.existsSync(tmpdir));
   assert.equal(git(s.clone, "branch", "--list", "1-x"), "");
   assert.equal(git(s.clone, "worktree", "list").split("\n").length, 1);
 });

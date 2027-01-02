@@ -1,12 +1,13 @@
-# The R layer's env hook for /work: Rscript env.R <setup|describe|clean> <task dir>
+# The R layer's env hook for /work:
+# Rscript env.R <setup|describe|clean> <task dir> [<TMPDIR>]
 #
 # Setup gives the env a task library of symlinks to the baseline (user)
 # library. It also writes an .Rprofile and an .Renviron, which R reads when
 # it starts from the task root: the first puts the library first, the second
-# puts temp files in scratch/.
+# sets the env's TMPDIR, which work.py makes and passes to setup.
 # Describe prints the lines that `work info` and `work continue` add.
 # Clean prints the removal commands the env needs beyond `rm -rf` of the
-# task dir: the TMPDIR link in /tmp.
+# task dir and its TMPDIR: the link in /tmp that an older env has.
 
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) < 2L) {
@@ -28,17 +29,8 @@ setup <- function() {
 
   # R reads .Renviron from its working directory before it creates the
   # session tempdir, so R started from the task root writes its temp files
-  # into scratch/. It gets there through a short link in /tmp. Chromium puts
-  # a lock socket under TMPDIR, and a socket path holds at most 107
-  # characters. E2e test setups can nest Chromium's TMPDIR two levels under
-  # R's tempdir, so a TMPDIR inside the task is too long for Chromium.
-  tmp_link <- tempfile("tk-", tmpdir = "/tmp")
-
-  if (!file.symlink(file.path(task_dir, "scratch"), tmp_link)) {
-    stop("Could not link ", tmp_link, " to the task's scratch/")
-  }
-
-  writeLines(sprintf("TMPDIR=%s", tmp_link), file.path(task_dir, ".Renviron"))
+  # into the env's TMPDIR.
+  writeLines(sprintf("TMPDIR=%s", args[[3L]]), file.path(task_dir, ".Renviron"))
 
   # The task's .Renviron and .Rprofile shadow the user's, so load those
   # back, after the task library is in place: whatever ~/.Rprofile loads must
@@ -62,8 +54,8 @@ describe <- function() {
   cat("R env:   start R from ", task_dir, "\n", sep = "")
 }
 
-# The TMPDIR link that setup puts in /tmp; an env older than it points
-# TMPDIR inside the task, which the caller's rm -rf covers.
+# An older env's .Renviron names a link in /tmp that leads to scratch/. The
+# caller removes the directory that a newer env names.
 clean <- function() {
 
   renviron <- file.path(task_dir, ".Renviron")
@@ -73,7 +65,8 @@ clean <- function() {
     "^TMPDIR=", "", grep("^TMPDIR=", readLines(renviron), value = TRUE)
   )
 
-  if (length(tmp_dir) && nzchar(Sys.readlink(tmp_dir))) {
+  # Sys.readlink() returns NA for a path that does not exist.
+  if (length(tmp_dir) && isTRUE(nzchar(Sys.readlink(tmp_dir), keepNA = TRUE))) {
     cat("  rm ", tmp_dir, "\n", sep = "")
   }
 }
