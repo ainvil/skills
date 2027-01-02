@@ -203,9 +203,14 @@ Then:
 1. **If any worktree has uncommitted changes or unpushed commits**, STOP.
    Surface the report and let the user decide: that work would be destroyed.
    The authorisation covers tearing down a finished env, not destroying in-flight work.
-2. **Otherwise**, immediately execute the printed commands, and say in the report which issues you closed:
+2. **Otherwise**, immediately execute the printed commands, and say in the report which issues you closed.
+   Run the `cd` in a call of its own, and the other commands in later calls.
+   Claude Code can refuse to remove an env if the session stands inside it when the call starts, so a `cd` in the same call comes too late.
 
    ```bash
+   # in a call of its own:
+   cd <workspace>
+
    # for each issue a merged PR left open:
    gh issue close <n> --repo <owner>/<repo> --reason completed --comment 'Fixed by #<pr>.'
 

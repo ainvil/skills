@@ -314,6 +314,16 @@ test("work clean deletes a merged PR's branch after its worktree", () => {
   assert.equal(git(s.main, "branch", "--format=%(refname:short)"), "main");
 });
 
+test("work clean names the cd to the workspace before every other command", () => {
+  const s = setup();
+  land(s);
+  const r = clean(s, merged);
+  assert.equal(r.code, 0, r.err);
+  const commands = r.out.split("\n").filter((l) => /^  (cd|git|find|rm) /.test(l));
+  assert.equal(commands[0], `  cd ${s.ws}`);
+  assert.match(r.out, /in a call of its own[^]*  cd /);
+});
+
 test("work clean removes an env with a read-only directory, and leaves a linked one alone", () => {
   const s = setup();
   land(s);
