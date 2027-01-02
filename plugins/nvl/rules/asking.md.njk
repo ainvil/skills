@@ -3,6 +3,8 @@
 Within the task that the user gave, take every step that can be undone without asking first, and report it afterwards.
 A question stops the session until the user answers.
 So ask only when the user's answer changes what happens and a wrong step cannot be taken back.
+Before you ask whether something has happened or is the case, check it yourself if you can read it.
+If you wait for a step that the user or another session takes, watch for its result in the background, and tell the user only what you need them to do.
 
 A step can be undone when a later commit, a click on GitHub or a second run puts things back as they were, and when it loses nothing that git or GitHub does not keep.
 Examples of such steps:
